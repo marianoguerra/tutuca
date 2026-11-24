@@ -4,7 +4,15 @@
 import { immerable, produce } from "../../deps/immer.js";
 import { mint } from "../tree/index.js";
 import { toMeta } from "./model/component-meta.js";
-import { QuerySpec, scopeSym, specSym, toAnswers, toMessages, toQueries } from "./model/spec.js";
+import {
+	MakeContext,
+	QuerySpec,
+	scopeSym,
+	specSym,
+	toAnswers,
+	toMessages,
+	toQueries,
+} from "./model/spec.js";
 import { compileShape, compileType, prefixed } from "./model/types.js";
 import { enabledTarget, enabledTargetNames } from "./view/targets.js";
 import { toNode, ViewNode } from "./view/view.js";
@@ -90,7 +98,7 @@ export class ComponentSpec {
 			}
 		}
 		if (typeof this.init !== "function") return state;
-		const ctx = new InitContext(this.name, scope);
+		const ctx = new MakeContext(this.name, scope);
 		try {
 			return produce(state, (draft) => {
 				this.init.call(state, draft, ctx);
@@ -101,17 +109,6 @@ export class ComponentSpec {
 	}
 }
 // What an init reads: it makes the components its instance holds, in the scope it's made in.
-export class InitContext {
-	constructor(name, scope) {
-		this.name = name;
-		this.scope = scope;
-	}
-	make(name, fields = {}) {
-		if (this.scope === null)
-			throw new Error(`ctx.make(${name}): ${this.name} is made with no scope`);
-		return this.scope.make(name, fields);
-	}
-}
 const ownEntries = (record) => Object.assign(Object.create(null), record); // no toString &c in entries
 // A name is one thing: a field (a public one is also its query), a query, a method or a message.
 const collisions = (name, fields, queries, methods) => {

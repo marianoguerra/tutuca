@@ -7,6 +7,21 @@ export const scopeSym = Symbol("TutucaScope");
 export const specOf = (v) => v?.[specSym];
 export const scopeOf = (v) => v?.[scopeSym] ?? null;
 export const isComponent = (v) => specOf(v) !== undefined;
+// What init and a pure message get as ctx: they make components, from the scope the component
+// is made in (init) or lives in (a pure message), and do nothing else.
+export class MakeContext {
+	constructor(name, scope) {
+		this.name = name;
+		this.scope = scope;
+	}
+	make(name, fields = {}) {
+		if (this.scope === null)
+			throw new Error(`ctx.make(${name}): ${this.name} has no scope to make it in`);
+		return this.scope.make(name, fields);
+	}
+}
+// The ctx a pure message of the component c gets.
+export const makeContextOf = (c) => new MakeContext(specOf(c)?.name ?? "?", scopeOf(c));
 // A component this version doesn't define, kept as it came (sync/unknown.js): its spec says so.
 export const isUnknownComponent = (v) => specOf(v)?.unknown === true;
 // A ComponentSpec: its prototype's spec is itself.
@@ -18,10 +33,11 @@ export const specOrSelf = (c) => specOf(c) ?? c;
 // nothing; a swap's run may return the component its own becomes instead (nothing keeps it,
 // with what next has), and anything else a run returns fails its task (tree-binding.js). args types the send/notify arguments,
 // sourceKey the child key it arrives from, pre and post are conditions on the instance (why,
-// given self and args, says in words why pre doesn't hold), and emits lists what it may send
-// as { notify, ask, sendAt } name arrays. A pure one runs as run(next, args),
-// without a ctx: it can't send or read the world, so it can also be applied (contract.js) to a
-// component synchronously, in whatever transaction the caller is in.
+// given self and args, or as a string, says in words why pre doesn't hold), and emits lists
+// what it may send as { notify, ask, sendAt } name arrays. A pure one runs as
+// run(next, args, ctx) with a ctx that only makes components (MakeContext): it can't send or
+// read the world, so it can also be applied (contract.js) to a component synchronously, in
+// whatever transaction the caller is in.
 //
 // run may also be source text, a pure-js program (tutuca/pure): source keeps it, and run is a
 // function that compiles it the first time it runs, with what enableHandlerSources was given,
@@ -40,7 +56,9 @@ export class HandlerSpec {
 		this.sourceKey =
 			spec.sourceKey === undefined ? undefined : type(spec.sourceKey, `${name}.sourceKey`);
 		this.pre = spec.pre;
-		this.why = spec.why;
+		// A string why is the same words whatever the state and args.
+		const why = spec.why;
+		this.why = typeof why === "string" ? () => why : why;
 		this.post = spec.post;
 		this.emits = spec.emits;
 		this.pure = spec.pure === true;
@@ -82,10 +100,10 @@ const sourceRun = (handler) => {
 	}
 	const compiled = (self) =>
 		compiler.compile(handler, { spec: specOf(self), scope: scopeOf(self) });
-	// A pure handler gets no ctx, and its run says so as its arity.
+	// A pure handler's ctx only makes (MakeContext); its run says it's pure by its arity.
 	return handler.pure
-		? function (next, args) {
-				return compiled(this).call(this, next, args);
+		? function (next, args, ...ctx) {
+				return compiled(this).call(this, next, args, ...ctx);
 			}
 		: function (next, args, ctx) {
 				return compiled(this).call(this, next, args, ctx);

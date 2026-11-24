@@ -374,8 +374,13 @@ export class Lint extends Walker {
 		}
 		if (typeof run === "function") this.lintWorldReads(label, run);
 		if (message.pure) {
-			if (typeof run === "function" && (run.length > 2 || /\bctx\b/.test(String(run)))) {
-				const text = `${label} is pure: it gets no ctx, pass what it needs as args`;
+			// Its ctx only makes components (MakeContext): anything else it needs comes as args.
+			const other = /\bctx\b(?!\s*\.\s*make\s*\()/;
+			if (
+				typeof run === "function" &&
+				(run.length > 3 || other.test(String(run).replace(/^[^)]*\)/, "")))
+			) {
+				const text = `${label} is pure: its ctx only makes components, pass what else it needs as args`;
 				this.report("error", "pure-uses-ctx", null, text);
 			}
 			if (emits !== undefined) {

@@ -6,7 +6,15 @@
 import { current, freeze, isDraft, produce } from "../../../deps/immer.js";
 import { idOf } from "../../tree/index.js";
 import { Interface, interfaceProblems, resolveImplements } from "./interface.js";
-import { HandlerSpec, isComponent, isSpec, QuerySpec, scopeOf, specOf } from "./spec.js";
+import {
+	HandlerSpec,
+	isComponent,
+	isSpec,
+	MakeContext,
+	QuerySpec,
+	scopeOf,
+	specOf,
+} from "./spec.js";
 import { argIssues, brokenInvariants, postHolds, preHolds } from "./validate.js";
 
 // Calling an interface operation a component doesn't support, or with what breaks its contract.
@@ -74,8 +82,10 @@ export const apply = (c, name, ...args) => {
 	checkCall(spec, name, handler, prev, args, scopeOf(c));
 	applied?.add(idOf(c));
 	let next;
+	// It makes what it holds in the scope c lives in, as its init does.
+	const ctx = new MakeContext(spec.name, scopeOf(c) ?? scopeOf(prev));
 	const ran = (draft) => {
-		const result = handler.run.call(prev, draft, args);
+		const result = handler.run.call(prev, draft, args, ctx);
 		if (result === undefined || result === draft) return draft;
 		if (!handler.swap || !isComponent(result))
 			throw new ContractError(spec.name, name, ["returned"]);

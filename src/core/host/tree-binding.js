@@ -4,7 +4,7 @@
 import { current, isDraft, produce } from "../../../deps/immer.js";
 import { HOST, hidden, KeyPath, MessageContext, Scheduler, Task } from "../../tree/index.js";
 import { metaOf } from "../model/component-meta.js";
-import { isComponent, scopeOf, specOf } from "../model/spec.js";
+import { isComponent, makeContextOf, scopeOf, specOf } from "../model/spec.js";
 
 // The handlers of a component: its spec's on (sends and notifications) and answers, and its
 // scope's ask handlers.
@@ -43,7 +43,7 @@ const swapChecked = (handler) => {
 		run: {
 			value: handler.pure
 				? function (next, args) {
-						return result(run.call(this, next, args), next);
+						return result(run.call(this, next, args, makeContextOf(this)), next);
 					}
 				: function (next, args, ctx) {
 						return result(run.call(this, next, args, ctx), next);

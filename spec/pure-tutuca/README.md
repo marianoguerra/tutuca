@@ -51,7 +51,7 @@ pure-js checks each entry against the signature its path gives it:
 
 | Path | this | Parameters | Result |
 |---|---|---|---|
-| `C.on.m.run` | read C | `next`: draft C, the args (the run's annotation, `[]: []`, `[a]: [T]`), `ctx` unless `pure` | void |
+| `C.on.m.run` | read C | `next`: draft C, the args (the run's annotation, `[]: []`, `[a]: [T]`), `ctx` (a `pure` message's only makes) | void |
 | `C.on.m.pre` | read C | prev: read C, the args, info | boolean |
 | `C.on.m.post` | read C | prev, next: read C, the args, info | boolean |
 | `C.queries.q` | read C | as annotated | inferred |
@@ -73,7 +73,10 @@ error, issues } }` (test `r.err !== undefined`: pure-js has no `in`), `component
 the names the handler's scope can make, sorted, with `walk` its parents' too, and `metaOf(name,
 uri)`, what the type the scope makes as `name` says under `uri` (over its meta schema's
 defaults), null when the scope can't make it. A message's handle is `Ctx_<C>_<message>`, an
-answer's `Ctx_<C>_<ask>Answer` (a message and an answer may share a name).
+answer's `Ctx_<C>_<ask>Answer` (a message and an answer may share a name). A `pure` message's
+handle, as `init`'s, only makes (`ctx.make(name, fields)`, in the scope its component lives in):
+what it makes it holds, and it reaches nothing else, so a holder applying it
+(`tutuca.apply`) and an agent host running it get the same component.
 
 A module's other top-level names: `register` (`{ Component: "name it's registered as" }`),
 `askHandlers` (a namespace whose methods answer asks now, wherever the module is registered:

@@ -1,7 +1,7 @@
 // The core: components, views, schemas, specs, paths, tasks and the host. Each lives in its own module;
 // this one is the public surface npm consumers and dist/ bundle.
 
-export { ComponentSpec, component, InitContext } from "./core/component.js";
+export { ComponentSpec, component } from "./core/component.js";
 export { DRAG_EVENTS, DROP_EVENTS, Drag } from "./core/host/drag.js";
 export { browserEnv, Host } from "./core/host/host.js";
 export { HostEvent } from "./core/host/host-event.js";
@@ -40,6 +40,7 @@ export {
 	HandlerSpec,
 	handlerSourcesEnabled,
 	isComponent,
+	MakeContext,
 	QuerySpec,
 	scopeOf,
 	scopeSym,

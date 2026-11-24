@@ -189,7 +189,38 @@ test("a post that doesn't hold is reported", () => {
 	throwsCode(() => apply(Liar.make(), "setDone", true), "post");
 });
 
-test("a sent pure message runs without a ctx", () => {
+test("a pure message makes what it holds in its component's scope, applied or sent", () => {
+	const Note = component({ name: "Note", fields: { text: t.string() } });
+	const Notes = component({
+		name: "Notes",
+		fields: { notes: t.array(t.component("Note")) },
+		on: {
+			add: {
+				pure: true,
+				args: [t.string()],
+				run(next, [text], ctx) {
+					next.notes.push(ctx.make("Note", { text }));
+				},
+			},
+		},
+	});
+	const scope = new Scope();
+	const { Notes: makeNotes } = scope.register({ Note, Notes });
+	const applied = apply(makeNotes(), "add", "a");
+	assert.deepEqual(
+		applied.notes.map((n) => n.text),
+		["a"],
+	);
+	const host = new Host();
+	host.scope.register({ Note, Notes });
+	host.start(host.scope.make("Notes", {}));
+	host.send("add", ["b"], { now: true });
+	assert.deepEqual(
+		host.root.notes.map((n) => n.text),
+		["b"],
+	);
+});
+test("a sent pure message gets a ctx that only makes", () => {
 	const host = new Host();
 	host.scope.registerInterfaces({ TodoItem });
 	const { Card: makeCard } = host.scope.register({ Card });
@@ -209,7 +240,9 @@ test("a sent pure message runs without a ctx", () => {
 	const { Spy: makeSpy } = host.scope.register({ Spy });
 	host.start(makeSpy());
 	host.send("poke", [], { now: true });
-	assert.equal(got, undefined);
+	assert.equal(typeof got.make, "function");
+	assert.equal(got.notify, undefined);
+	assert.equal(got.ask, undefined);
 	host.start(makeCard({ text: "x" }));
 	host.apply("setDone", [true]);
 	assert.equal(host.query("label"), "✓ x");
@@ -378,4 +411,25 @@ test("a query that takes no args is a get query, whatever it's written as", () =
 	assert.equal(s.thrice, 6);
 	assert.equal(query(s, "twice"), 4);
 	assert.equal(query(s, "plus", 1), 3);
+});
+
+test("a message's why may be a string: the same words whatever the state and args", () => {
+	const Box = component({
+		name: "Box",
+		fields: { n: t.number() },
+		on: {
+			set: {
+				pure: true,
+				args: [t.number()],
+				pre: (_prev, [n]) => n >= 0,
+				why: "n can't be negative",
+				run(next, [n]) {
+					next.n = n;
+				},
+			},
+		},
+	});
+	const scope = new Scope();
+	const { Box: makeBox } = scope.register({ Box });
+	assert.throws(() => apply(makeBox(), "set", -1), /Box\.set: pre \(n can't be negative\)/);
 });

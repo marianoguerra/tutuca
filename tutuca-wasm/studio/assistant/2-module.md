@@ -70,7 +70,8 @@ when more than one place uses them.
   push to its lists) and reads the state before in `this`; `changes` lists the only fields it may
   change (`[]` for none); `pre(prev, [args])` is a guard on the state, `post(prev, next, [args])`
   relates the state after to the one before; `constraints` constrain the arguments, by name.
-  `pure: true` makes a message whose `run` takes no `ctx`: it changes only this state, so a
+  `pure: true` makes a message whose `ctx` only makes components (`ctx.make("Note", { text })`):
+  it changes only this state and what it holds, so a
   component holding this one can apply it with `tutuca.apply(child, "name", args...)` (make every
   message that doesn't need `ctx` pure). `swap: true` makes `run` return the component that takes
   this one's place (`return ctx.make("Other")`), or nothing to stay. `sourceKey: { keyOf: "items"

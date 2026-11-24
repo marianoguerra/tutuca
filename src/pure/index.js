@@ -308,8 +308,8 @@ export const pureHandlers = ({ deterministic = false } = {}) => {
 			});
 			if (!c.ok) throw new HandlerSourceError(spec, handler, c.diagnostics);
 			const fn = handler.pure
-				? function (next, args) {
-						return c.fn.call(this, next, args);
+				? function (next, args, ...ctx) {
+						return c.fn.call(this, next, args, ...ctx);
 					}
 				: function (next, args, ctx) {
 						return c.fn.call(this, next, args, ctx);

@@ -464,6 +464,11 @@ const buildHost = (decl, hostModules = []) => {
 				const sk = info.sourceKey?.keyOf !== undefined ? "number | undefined" : "unknown";
 				// An answer's handle is its own: a message and an answer may share a name.
 				const name = ctxName(c.name, group === "answers" ? `${h.name}Answer` : h.name);
+				// A pure message's ctx makes components, and nothing else, as init's.
+				if (group === "on" && literal(propertyOf(h.node, "pure")?.value) === true) {
+					handles[name] = `{ ${makes.join("; ")} }`;
+					continue;
+				}
 				handles[name] =
 					`{ readonly sourceKey: ${sk}; readonly drag: { type: string | null; value: unknown; key: number | string | null } | null; notify(name: ${quoted(notifiesOf(c.name))}, args?: unknown[]): void; ask(name: ${quoted(asksOf(c.name))}, args?: unknown[], options?: { detached?: boolean }): number; reply(name: string, args?: unknown[]): void; cancel(id: number): void; readonly request: number | null; stopNext(): void; uuid(): string; now(): number; log(value: unknown): void; tryMake(name: string, fields?: unknown): { ok: unknown; err?: undefined } | { ok?: undefined; err: { error: string; issues: unknown[] } }; componentNames(walk?: boolean): string[]; metaOf(name: string, uri: string): unknown; sendAt(name: string, args: unknown[], path: string | number | { item: string; key: number | string } | { seqItem: string; keyField: string } | (string | number | { item: string; key: number | string } | { seqItem: string; keyField: string })[], watch?: { settled?: string; progress?: string; timeout?: number; detached?: boolean }): number | undefined; ${makes.join("; ")} }`;
 				nondeterministic.push(`${name}.uuid`, `${name}.now`);
@@ -557,14 +562,13 @@ const signatures = (decl) => {
 				const outcome =
 					group === "answers" && path.length === 4 ? propertyOf(h.node, fn)?.value : undefined;
 				const args = outcome === undefined ? argsText(h.node) : fnArgsText(outcome);
-				const pure = literal(propertyOf(h.node, "pure")?.value) === true;
 				const ctx = ctxName(name, group === "answers" ? `${member}Answer` : member);
 				// A swap's run gives what the component becomes (or nothing: it stays).
 				const swap = literal(propertyOf(h.node, "swap")?.value) === true;
 				if (fn === "run" || outcome !== undefined)
 					return {
 						this: read(name),
-						params: pure ? [draft(name), args] : [draft(name), args, ctx],
+						params: [draft(name), args, ctx],
 						result: swap ? "unknown" : "void",
 					};
 				if (fn === "pre")

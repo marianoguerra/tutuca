@@ -379,6 +379,6 @@ test("init finishes a component made from its fields, making what it holds in it
 	);
 	assert.throws(
 		() => Board.make(),
-		/^Error: Board\.init: ctx\.make\(Lane\): Board is made with no scope/,
+		/^Error: Board\.init: ctx\.make\(Lane\): Board has no scope to make it in/,
 	);
 });

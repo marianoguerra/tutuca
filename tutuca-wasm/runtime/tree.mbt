@@ -275,6 +275,9 @@ fn World::deliver(self : World, task : Task) -> Unit {
         )
         obj_put(fields, "request", request)
         params.push(v_handle(ctx_name, fields))
+      } else {
+        // A pure message's ctx only makes, as an init's does.
+        params.push(v_handle(ctx_name, obj_new()))
       }
       self.ctxs.push(ctx)
       ran = try {

@@ -72,6 +72,11 @@
 
 ### Changed
 
+- **A pure message's ctx makes components** (`ctx.make(name, fields)`, in the scope its
+  component lives in) and does nothing else, as `init`'s does: one `MakeContext` for both
+  (was `InitContext`, renamed). `apply`, a sent pure message and tutuca-wasm give it; lint's
+  `pure-uses-ctx` allows `ctx.make`; pure-tutuca types a pure message's handle as init's.
+
 - **Morph walks the two renders once and reads the DOM only where they differ**
   (`tutuca/vdom`). It no longer compares a subtree (`isEqualTo`) before morphing it, which
   walked a changed one again at every level; an element is looked up among its parent's

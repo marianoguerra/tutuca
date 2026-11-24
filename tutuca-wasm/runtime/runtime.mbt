@@ -579,13 +579,18 @@ fn Scope::apply(self : Scope, c : Val, name : String, args : Array[Val]) -> Val 
   if handler.pre && !holds("\{at}.pre", prev, [prev, arg_list, obj_new()]) {
     fail(spec.name, ["pre"])
   }
+  // Its ctx only makes, in the scope c lives in, as an init's does.
+  let ctx = v_handle("Ctx_\{spec.name}_\{name}", obj_new())
   let run = (draft : Val) => {
-    let result = call_entry("\{at}.run", prev, [draft, arg_list]) catch {
+    making.push(scope_of(c))
+    let result = call_entry("\{at}.run", prev, [draft, arg_list, ctx]) catch {
       Fault(message, ..) => {
+        ignore(making.pop())
         throw_ffi("Error", message)
         return draft
       }
     }
+    ignore(making.pop())
     if is_undefined(result) || v_same(result, draft) {
       return draft
     }
