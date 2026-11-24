@@ -33,6 +33,7 @@ say what isn't code, methods and getters are its entries.
 | `defaults` | each field's default, typed as the state's fields (all optional) |
 | `constraints` | per field: `int`, `min`, `max`, `minLength`, `maxLength`, `pattern`, `keyOf: "f"` (an index of field `f`), tutuca's type options by the same names (a field's type is its state member's type with them, its default, sync and public: data `componentModule` hands to `component()` as it is); a getter's, under its name, constrain what it gives (`share: { min: 0, max: 1 }`) |
 | `sync`, `public` | per field: its sync level; the fields that are also queries |
+| | a data member may name a module constant, as it may any data of its own (`constraints: LIMITS`, `const LIMITS = { total: { max: 1000 } }`) |
 | `queries` | getters (`get q(): T`) and methods with arguments |
 | `on` | messages: `{ run, pure?, changes?, constraints?, why?, pre?, post?, sourceKey?, swap? }`; `constraints` are the arguments', by name, as a component's are its fields' (`{ n: { int: true } }`, `{ from: { keyOf: "items" } }`); a `swap` message's `run` returns the component it becomes (`ctx.make(...)`), or nothing to stay; what a message emits is read from its literal `ctx.notify`, `ctx.ask` and `ctx.make` calls |
 | `answers` | an ask's answers: `{ a: { ok(next, [value], ctx), error(next, [error], ctx), unhandled(next, [], ctx) } }`, each as `run` |
@@ -89,13 +90,17 @@ sends nothing) and `hostAsks` (the names of the asks the host answers). `compone
 ## Types
 
 A field's type is its state member's TypeScript type, as tutuca's type data: `number`,
-`string`, `boolean`, a union of strings (an `enum`), `T | null` (an `option`), `T[]`, `{ [key:
+`string`, `boolean`, a union of strings or of numbers (an `enum`: `2 | 1 | 4 | 8`), `T | null` (an `option`), `T[]`, `{ [key:
 string]: T }`, a record, `unknown` (any), a component or interface of the module by its name,
 and `Component`, the host's type for any component (its members can't be read). A union of
 components and interfaces (`JsonNull | JsonValue`) is one component type of those names
 (tutuca's `t.component(names)`): any of them, made as the first when it's a component and the
 field isn't given, so `JsonNull | JsonValue` reads "a JsonNull unless another JsonValue is
-given".
+given". A message every member of such a union takes (a component's pure message, an
+interface's `Pure` method) can be applied to it (`tutuca.apply(this.child, "setOpen", open)` on
+`child: Box | Node`), and gives the union. A component's type isn't the interface it implements
+in pure-js's types (it has the interface's queries, not its messages): read a union's members
+through it, or type the field by the interface.
 
 ## Interfaces
 
@@ -120,8 +125,9 @@ export const TodoItem = { implements: ["TodoItem"], ... };
 
 tutuca reads that import, not pure-js, whose modules share one namespace of types (a module
 couldn't implement an interface of the name of its own component): each type it names is a type
-of the module's code by its local name, an interface among them a component type (made by its
-own name: `ctx.make("TodoItem")`), and the loader takes the other module's interfaces
+of the module's code by its local name, an interface or a component among them a component type
+(made by its own name: `ctx.make("TodoItem")`; a field of it is made as it when it isn't given),
+whose pure messages `tutuca.apply` takes as the module's own, and the loader takes the other module's interfaces
 and meta schemas (`implements` and `meta` are checked against them as the module is built). Only types are imported; a value import is rejected
 (`pure-tutuca::import`), as is a name the other module doesn't declare.
 

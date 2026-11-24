@@ -1,0 +1,144 @@
+{
+ "codes": [],
+ "model": {
+  "format": 2,
+  "components": [
+   {
+    "name": "Holder",
+    "fields": [
+     {
+      "name": "leaf",
+      "type": "Leaf",
+      "constraints": null,
+      "default": null,
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "shape",
+      "type": "Square | Shape",
+      "constraints": null,
+      "default": null,
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "total",
+      "type": "number",
+      "constraints": {
+       "min": 0,
+       "max": 1000
+      },
+      "default": 0,
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "width",
+      "type": "2 | 1 | 4 | 8",
+      "constraints": null,
+      "default": 2,
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "names",
+      "type": "string[]",
+      "constraints": null,
+      "default": [
+       "a",
+       "b",
+       "c"
+      ],
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "pick",
+      "type": "number | null",
+      "constraints": {
+       "keyOf": "names"
+      },
+      "default": null,
+      "sync": null,
+      "public": false
+     }
+    ],
+    "queries": [],
+    "messages": [
+     {
+      "name": "bump",
+      "args": "[]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "grow",
+      "args": "[]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "sum",
+      "args": "[]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "setWidth",
+      "args": "[2 | 1 | 4 | 8]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "choose",
+      "args": "[number | null]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     }
+    ],
+    "invariants": [],
+    "views": [
+     "main"
+    ],
+    "meta": null,
+    "implements": []
+   }
+  ],
+  "interfaces": [],
+  "metaSchemas": [],
+  "register": null,
+  "entries": {
+   "Holder.on.bump.run": "void",
+   "Holder.on.grow.run": "void",
+   "Holder.on.sum.run": "void",
+   "Holder.on.setWidth.run": "void",
+   "Holder.on.choose.run": "void"
+  }
+ }
+}

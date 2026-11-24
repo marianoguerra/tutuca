@@ -231,6 +231,9 @@ const literal = (node) => {
 		}
 		case "UnaryExpression":
 			return node.operator === "-" ? -literal(node.argument) : undefined;
+		case "Identifier":
+			// A name of an object or array constant (inlineConsts).
+			return node[constDataKey] === undefined ? undefined : literal(node[constDataKey]);
 		default:
 			return undefined;
 	}
@@ -291,21 +294,38 @@ const constLiteral = (node, consts, depth = 0) => {
 	}
 	return null;
 };
+// The object or array literal a name of the module's constants stands for, through names of
+// names: what literal() reads for it (constraints: CONSTRAINTS). The node stays as it is, for
+// pure-js, which types the constant by its own annotation.
+const constData = (node, consts, depth = 0) => {
+	if (depth > 16 || node?.type !== "Identifier" || !consts.has(node.name)) return null;
+	const init = consts.get(node.name);
+	if (init?.type === "ObjectExpression" || init?.type === "ArrayExpression") return init;
+	return constData(init, consts, depth + 1);
+};
+const constDataKey = Symbol("constData");
 // The data of an object literal (not its methods, whose code reads constants as it runs), with
-// the constants it names replaced by their literals.
+// the constants it names replaced by their literals, and names of object or array constants
+// marked with what they stand for.
 const inlineConsts = (node, consts) => {
+	const mark = (e) => {
+		const data = constData(e, consts);
+		if (data !== null) e[constDataKey] = data;
+	};
 	if (node?.type === "ArrayExpression") {
 		node.elements = node.elements.map((e) =>
 			e?.type === "Identifier" || e?.type === "TemplateLiteral"
 				? (constLiteral(e, consts) ?? e)
 				: e,
 		);
+		for (const e of node.elements) mark(e);
 		for (const e of node.elements) inlineConsts(e, consts);
 	} else if (node?.type === "ObjectExpression") {
 		for (const p of node.properties) {
 			if (p.type !== "Property" || p.method || p.kind !== "init") continue;
 			if (p.value.type === "Identifier" || p.value.type === "TemplateLiteral")
 				p.value = constLiteral(p.value, consts) ?? p.value;
+			mark(p.value);
 			inlineConsts(p.value, consts);
 		}
 	}
@@ -445,12 +465,13 @@ const buildHost = (decl, hostModules = []) => {
 	const known = new Set([...comps.map((c) => c.name), ...decl.types.keys()]);
 	const notifiesOf = (name) => membersOf(decl.types.get(`${name}Notifies`)).map((m) => m.name);
 	const asksOf = (name) => membersOf(decl.types.get(`${name}Asks`)).map((m) => m.name);
-	// [name made by, its type]: the components, the interfaces, the imported interfaces.
+	// [name made by, its type]: the components, the interfaces, the imported ones.
 	const madeBy = [...known]
 		.filter((n) => comps.some((c) => c.name === n) || isComponentInterface(decl, n))
 		.map((n) => [n, n]);
-	for (const [local, { name, interface: isIface }] of decl.imported)
-		if (isIface && !madeBy.some(([n]) => n === name)) madeBy.push([name, local]);
+	for (const [local, { name, interface: isIface, component }] of decl.imported)
+		if ((isIface || component !== null) && !madeBy.some(([n]) => n === name))
+			madeBy.push([name, local]);
 	const makes = madeBy.map(
 		([n, ty]) => `make(name: ${JSON.stringify(n)}, fields?: { [key: string]: unknown }): ${ty}`,
 	);
@@ -481,28 +502,83 @@ const buildHost = (decl, hostModules = []) => {
 		if (propertyOf(c.literal, "init") !== undefined)
 			handles[ctxName(c.name, "init")] = `{ ${makes.join("; ")} }`;
 	}
-	// tutuca.apply: a component's pure messages, and an interface's methods marked Pure.
+	// tutuca.apply: a component's pure messages, and an interface's methods marked Pure, each
+	// typed by the component (or interface) it's applied to.
 	const applies = [];
-	const typed = [...decl.types, ...[...decl.imported].map(([local, { node }]) => [local, node])];
-	for (const [name, node] of typed)
-		for (const m of membersOf(node))
-			if (isMarked(m, "Pure")) {
-				const params = m.params.map((p) => `${p.name}: ${printNode(p.value, { types: true })}`);
-				applies.push(
-					`(component: ${name}, message: ${JSON.stringify(m.name)}${params.map((p) => `, ${p}`).join("")}) => ${name}`,
-				);
-			}
-	for (const c of comps)
-		for (const h of handlerNames(c, "on"))
-			if (literal(propertyOf(h.node, "pure")?.value) === true) {
-				const args = argsText(h.node);
-				const tuple = args.startsWith("[") ? args.slice(1, -1).trim() : "";
-				const params =
-					tuple === "" ? [] : tuple.split(/,(?![^[{(]*[\]})])/).map((x, i) => `a${i}: ${x.trim()}`);
-				applies.push(
-					`(component: ${c.name}, message: ${JSON.stringify(h.name)}${params.map((p) => `, ${p}`).join("")}) => ${c.name}`,
-				);
-			}
+	const overload = (on, message, params) =>
+		`(component: ${on}, message: ${JSON.stringify(message)}${params.map((p) => `, ${p}`).join("")}) => ${on}`;
+	// What applies to a type by its name: { message: params } of a component's pure messages (the
+	// module's or an imported one's) or an interface's Pure methods; null when it names neither.
+	const appliesTo = new Map();
+	const pureOf = (c) =>
+		Object.fromEntries(
+			handlerNames(c, "on")
+				.filter((h) => literal(propertyOf(h.node, "pure")?.value) === true)
+				.map((h) => {
+					const args = argsText(h.node);
+					const tuple = args.startsWith("[") ? args.slice(1, -1).trim() : "";
+					const params =
+						tuple === ""
+							? []
+							: tuple.split(/,(?![^[{(]*[\]})])/).map((x, i) => `a${i}: ${x.trim()}`);
+					return [h.name, params];
+				}),
+		);
+	const markedOf = (node) =>
+		Object.fromEntries(
+			membersOf(node)
+				.filter((m) => isMarked(m, "Pure"))
+				.map((m) => [
+					m.name,
+					m.params.map((p) => `${p.name}: ${printNode(p.value, { types: true })}`),
+				]),
+		);
+	for (const [name, node] of decl.types) appliesTo.set(name, markedOf(node));
+	for (const c of comps) appliesTo.set(c.name, pureOf(c));
+	for (const [local, imp] of decl.imported)
+		appliesTo.set(local, imp.component === null ? markedOf(imp.node) : pureOf(imp.component));
+	// A field's union of components and interfaces (Box | Node): a message all of them take,
+	// applied to the union, gives the union. First, so a member that merely looks like another
+	// isn't picked for it.
+	const unions = new Map();
+	const unionsIn = (node) => {
+		if (node === undefined || node === null) return;
+		if (node.type === "TypeArray") unionsIn(node.element);
+		else if (node.type === "TypeReadonly") unionsIn(node.operand);
+		else if (node.type === "TypeObject") for (const m of node.members) unionsIn(m.value);
+		else if (node.type === "TypeUnion") {
+			const rest = node.types.filter((u) => !(u.type === "TypeKeyword" && u.name === "null"));
+			if (rest.length > 1 && rest.every((u) => u.type === "TypeRef" && appliesTo.has(u.name))) {
+				const text = rest.map((u) => u.name).join(" | ");
+				if (!unions.has(text))
+					unions.set(
+						text,
+						rest.map((u) => u.name),
+					);
+			} else for (const u of rest) unionsIn(u);
+		}
+	};
+	for (const c of comps) unionsIn(c.state);
+	// pure-js takes the first overload that fits: a type's own before the unions it is in, and a
+	// union's right after its members', before other components that merely look like it.
+	const done = new Set();
+	const own = (name) => {
+		if (done.has(name)) return;
+		done.add(name);
+		for (const [message, params] of Object.entries(appliesTo.get(name)))
+			applies.push(overload(name, message, params));
+	};
+	// An interface's first: a value typed by one fits any component that only has its queries.
+	for (const name of appliesTo.keys())
+		if (isComponentInterface(decl, name) || decl.imported.get(name)?.interface) own(name);
+	for (const [text, names] of unions) {
+		for (const n of names) own(n);
+		const [first, ...others] = names.map((n) => appliesTo.get(n));
+		for (const [message, params] of Object.entries(first))
+			if (others.every((o) => Object.hasOwn(o, message)))
+				applies.push(overload(text, message, params));
+	}
+	for (const name of appliesTo.keys()) own(name);
 	const tutuca = { errorMessage: "(error: unknown) => string" };
 	if (applies.length > 0) tutuca.apply = applies;
 	const page = pageDeclaration(hostModules);
@@ -812,6 +888,8 @@ const toT = (node, decl, components, seen = new Set()) => {
 				return t.option(rest.length === 1 ? to(rest[0]) : to({ ...node, types: rest }));
 			if (rest.every((u) => u.type === "TypeLiteral" && typeof u.value === "string"))
 				return t.enum(rest.map((u) => u.value));
+			if (rest.every((u) => u.type === "TypeLiteral" && typeof u.value === "number"))
+				return t.enum(rest.map((u) => u.value));
 			// Components (or interfaces) by name: one component type, any of them, made as the
 			// first by default.
 			const types = rest.map(to);
@@ -829,10 +907,10 @@ const toT = (node, decl, components, seen = new Set()) => {
 		}
 		case "TypeRef": {
 			if (components.has(node.name)) return t.component(node.name);
-			// An imported interface, by the name it's registered as.
+			// An imported interface or component, by the name it's registered as.
 			const imported = decl.imported.get(node.name);
 			if (imported !== undefined)
-				return imported.interface
+				return imported.interface || imported.component !== null
 					? t.component(imported.name)
 					: toT(imported.node, decl, components, seen);
 			const aliased = decl.types.get(node.name);
@@ -866,10 +944,12 @@ const fieldsOf = (c, decl, components, data) => {
 	for (const m of membersOf(c.state)) {
 		if (m.type !== "TypeProperty" || queries.has(m.name) || RESERVED.has(m.name)) continue;
 		const cons = data.constraints?.[m.name];
+		const declared = toT(m.value, decl, components);
+		// An index of another field, or null when the state says T | null.
+		const index = () =>
+			declared.type === "option" ? t.option(t.index(cons.keyOf)) : t.index(cons.keyOf);
 		const type = {
-			...(cons?.keyOf !== undefined
-				? t.index(cons.keyOf)
-				: constrained(toT(m.value, decl, components), cons)),
+			...(cons?.keyOf !== undefined ? index() : constrained(declared, cons)),
 		};
 		if (data.defaults && Object.hasOwn(data.defaults, m.name)) type.default = data.defaults[m.name];
 		if (data.sync?.[m.name] !== undefined) type.sync = data.sync[m.name];
@@ -1099,6 +1179,8 @@ const componentImports = (module, resolve) => {
 					name: sp.imported.name,
 					node,
 					interface: isInterfaceName(theirs.interfaces, sp.imported.name),
+					// The other module's component of that name: a component type here too.
+					component: componentsOf(theirs).find((c) => c.name === sp.imported.name) ?? null,
 				});
 		}
 		return false;

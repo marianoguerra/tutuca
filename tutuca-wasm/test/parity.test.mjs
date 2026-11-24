@@ -415,3 +415,17 @@ describe("tutuca-wasm reads where the pointer is as tutuca does", () => {
 			["fill", ["sent"]],
 		]));
 });
+
+describe("tutuca-wasm holds another module's components as tutuca does", () => {
+	test("holder: imported components made and applied, a union applied, enums, an option index, constant constraints", () =>
+		walk(["parts", "holder"], "Holder", { width: 3, pick: 7, total: 5000 }, [
+			["bump"],
+			["grow"],
+			["sum"],
+			["setWidth", [8]],
+			["setWidth", [3]],
+			["choose", [1]],
+			["choose", [null]],
+			["choose", [9]],
+		]));
+});

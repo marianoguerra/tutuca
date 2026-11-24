@@ -31,8 +31,19 @@ const pageModules = () =>
 		.filter((f) => f.endsWith(".json") && f !== "data.json")
 		.sort()
 		.map((f) => JSON.parse(readFileSync(join(root, "host", f), "utf8")));
+// The component modules a case imports types from: the corpus's, beside it.
+const resolverOf = (c) => (spec) => {
+	try {
+		return readFileSync(
+			join(root, "conformance", c.dir, spec.endsWith(".ts") ? spec : `${spec}.ts`),
+			"utf8",
+		);
+	} catch {
+		return null;
+	}
+};
 export const evaluateCorpusCase = (c) => {
-	const r = componentModule(c.source, { hostModules: pageModules() });
+	const r = componentModule(c.source, { hostModules: pageModules(), resolve: resolverOf(c) });
 	return { codes: r.diagnostics.map((d) => d.code), model: r.model };
 };
 export const goldenPath = (c) => join(root, "golden", `${c.dir}-${c.name}.json`);

@@ -4,6 +4,7 @@
 
 ### Added
 
+- pure-tutuca: a union of numbers is an enum (`width: 2 | 1 | 4 | 8`), as `t.enum([2, 1, 4, 8])`.
 - **Send args that say where the pointer is**, read by the page as the event arrives
   (`src/core/view/geometry.js`, the same in tutuca-wasm), so a handler gets plain values and
   never the DOM: `dropHalf(axis = "y")` (`"before"` or `"after"`: the half of the element with
@@ -253,6 +254,19 @@
   (`ajv`, `jq`, `jsonpath`, `picomatch`, `vega`, `echarts`) and packages.
 
 ### Fixed
+
+- pure-tutuca's loader:
+  - **An imported component is a component type.** A module that imports another's component
+    state type (`import type { JsonNull } from "./json.tutuca"`) holds that component, made as
+    it when the field isn't given. It used to be a plain record of its fields and queries.
+  - **Messages apply across modules and through unions.** `tutuca.apply` takes an imported
+    component's pure messages. It also takes a message every member of a field's union of
+    components and interfaces has (`Box | Node`), and gives the union back. The overloads are
+    ordered so that a value typed by an interface, or by a component that merely looks like
+    another, gets its own.
+  - **Constants in data are read.** A data member that names a module constant
+    (`constraints: LIMITS`) is read as the constant. It used to be ignored without a word.
+  - **`keyOf` keeps the null.** `keyOf` on a `T | null` field is an index or null.
 
 - tutuca-wasm reports an error thrown inside a handler by its message, as tutuca does, not
   prefixed with its kind ("Error: ...").
