@@ -13,6 +13,11 @@
   happened in capture the pointer. Lint rejects the three outside mouse, pointer and drag
   events (`position-outside-pointer-event`) and a `dropIndex` with no selector. In
   pure-tutuca's `tutuca/view` too.
+- Pure-tutuca ports, next to their JavaScript originals: 40 `*.tutuca.ts` modules (166
+  components) across `components/`, `demos/` and `site/examples/`, each checked against the
+  original and, by `tutuca-wasm/test/sweep.test.mjs` (which now walks `demos/` and
+  `site/examples/` too, with the render targets enabled), in both runtimes.
+  `docs/pure-porting-report.md` says what's left and what it needs.
 - The paths tour (`demos/paths/`): eighteen examples, one kind of path step at a time and then
   together, each live next to its path tree. Hovering a step outlines what it rendered and
   hovering the app lights its step, a switch outlines what each marker comment covers, and a
