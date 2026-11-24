@@ -6,6 +6,8 @@ import {
 	$if,
 	component,
 	dragKey,
+	dropHalf,
+	dropIndex,
 	each,
 	field,
 	Host,
@@ -19,6 +21,7 @@ import {
 	send,
 	seqItem,
 	sourceKey,
+	svgPoint,
 	t,
 	targetValue,
 	withBinds,
@@ -232,6 +235,22 @@ const cases = [
 		[
 			"error drag-key-outside-action DragOutside.main > div > dragKey",
 			"error drag-key-outside-drag-event DragOutside.main > div > [on:click] > send(pick) > dragKey",
+		],
+	],
+	[
+		"pointer positions outside events that have one, and dropIndex without a selector",
+		{
+			name: "Position",
+			view: h("div", {
+				"on:click": send("pick", dropHalf(), dropIndex("li"), svgPoint()),
+				"on:keydown": send("pick", svgPoint()),
+				"on:drop": send("pick", dropIndex()),
+			}),
+			on: { pick() {} },
+		},
+		[
+			"error position-outside-pointer-event Position.main > div > [on:keydown] > send(pick) > svgPoint",
+			"error drop-index-selector Position.main > div > [on:drop] > send(pick) > dropIndex",
 		],
 	],
 	[

@@ -3,6 +3,7 @@
 
 import { Address, DispatchPath } from "../../tree/index.js";
 import { specOf } from "../model/spec.js";
+import { capturePointer } from "../view/geometry.js";
 import {
 	frameOfMarker,
 	isComponentMarker,
@@ -125,6 +126,7 @@ export const eventSend = (event, rootNode, root, drag, bubbles = false) => {
 	const { binding, to, node } = found;
 	if (binding.prevent) event.preventDefault?.();
 	if (binding.stop) event.stopPropagation?.();
+	if (binding.capture) capturePointer(event);
 	return {
 		name: binding.action.name,
 		args: eventArgs(binding.action, to, event, node, drag),

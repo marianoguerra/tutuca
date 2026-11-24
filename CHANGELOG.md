@@ -4,6 +4,15 @@
 
 ### Added
 
+- **Send args that say where the pointer is**, read by the page as the event arrives
+  (`src/core/view/geometry.js`, the same in tutuca-wasm), so a handler gets plain values and
+  never the DOM: `dropHalf(axis = "y")` (`"before"` or `"after"`: the half of the element with
+  the binding), `dropIndex(selector)` (how many of the elements it matches inside are before
+  the pointer: where a drop goes in a list) and `svgPoint()` (`[x, y]` in the svg's viewBox
+  coordinates, to a tenth, or null). The `+capture` event modifier has the svg the event
+  happened in capture the pointer. Lint rejects the three outside mouse, pointer and drag
+  events (`position-outside-pointer-event`) and a `dropIndex` with no selector. In
+  pure-tutuca's `tutuca/view` too.
 - The paths tour (`demos/paths/`): eighteen examples, one kind of path step at a time and then
   together, each live next to its path tree. Hovering a step outlines what it rendered and
   hovering the app lights its step, a switch outlines what each marker comment covers, and a
@@ -242,7 +251,6 @@
 
 - tutuca-wasm reports an error thrown inside a handler by its message, as tutuca does, not
   prefixed with its kind ("Error: ...").
-
 - `render(field("x"))` of a null, an option component field with none, renders nothing
   instead of throwing in `getBestViewFor`; the deps walker skips it too.
 

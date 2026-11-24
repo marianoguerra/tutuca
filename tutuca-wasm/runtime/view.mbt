@@ -18,6 +18,8 @@ priv struct Binding {
   held : Array[String]
   prevent : Bool
   stop : Bool
+  /// +capture: the svg the event happened in captures the pointer.
+  capture : Bool
 }
 
 ///|
@@ -183,6 +185,7 @@ fn event_binding(spec : String, action : View) -> Binding raise Fault {
   let held = []
   let mut prevent = false
   let mut stop = false
+  let mut capture = false
   for i in 1..<parts.length() {
     let m = parts[i]
     match (key_modifiers.get(m), held_modifiers.get(m)) {
@@ -193,12 +196,15 @@ fn event_binding(spec : String, action : View) -> Binding raise Fault {
           prevent = true
         } else if m == "stop" {
           stop = true
+        } else if m == "capture" {
+          capture = true
         } else {
           let known = [
             ..key_modifiers.keys().collect(),
             ..held_modifiers.keys().collect(),
             "prevent",
             "stop",
+            "capture",
           ]
           raise fault(
             "Unknown event modifier \{m} in on:\{spec} (one of \{known.join(", ")})",
@@ -206,7 +212,7 @@ fn event_binding(spec : String, action : View) -> Binding raise Fault {
         }
     }
   }
-  { type_: parts[0], action, key, held, prevent, stop, }
+  { type_: parts[0], action, key, held, prevent, stop, capture }
 }
 
 ///|
@@ -353,7 +359,10 @@ fn view_call(name : String, args : Array[Val]) -> Val raise Fault {
     "pushView" => PushView(to_node(arg(0)), to_node(arg(1)))
     "send" => Send(text(0), rest(1))
     "targetValue" | "eventKey" | "sourceKey" | "dragKey" => EventArg(name, None)
-    "eventProperty" => EventArg(name, opt(0))
+    "eventProperty" | "dropIndex" => EventArg(name, opt(0))
+    // Where the pointer is, read by the page as the event arrives (src/core/view/geometry.js).
+    "dropHalf" => EventArg(name, Some(opt(0).unwrap_or("y")))
+    "svgPoint" => EventArg(name, None)
     "lookupBind" => LookupBind(text(0))
     "h" => {
       let children = if args.length() > 2 { args[2:].to_owned() } else { [] }

@@ -4,6 +4,7 @@ import { DispatchPath, Frame, selectorOfPath } from "../../tree/index.js";
 import { addChild, toVChildren, VFragment, VNode } from "../../vdom/index.js";
 import { isComponent, specOf } from "../model/spec.js";
 import { planElement } from "./element-plan.js";
+import * as geometry from "./geometry.js";
 import { frameOpen, wrapOpen } from "./markers.js";
 import { addDep, NULL_CACHE, providesAny } from "./render-cache.js";
 
@@ -114,7 +115,8 @@ export class ElementNode extends ViewNode {
 // on:type+modifier...: the modifiers are what the event must also be for the binding to take it
 // (a key held: ctrl, alt, shift, meta; the key pressed: enter, escape, tab, space, up, down,
 // left, right, delete, backspace) and what's done to it when it does (prevent:
-// preventDefault(), stop: stopPropagation()), as tutuca-wasm's.
+// preventDefault(), stop: stopPropagation(), capture: the svg it happened in captures the
+// pointer, geometry.js's capturePointer), as tutuca-wasm's.
 const KEY_MODIFIERS = {
 	enter: "Enter",
 	escape: "Escape",
@@ -129,21 +131,31 @@ const KEY_MODIFIERS = {
 	backspace: "Backspace",
 };
 const HELD_MODIFIERS = { ctrl: "ctrlKey", alt: "altKey", shift: "shiftKey", meta: "metaKey" };
-// The binding of on:spec: { type, action, key, held, prevent, stop }.
+// The binding of on:spec: { type, action, key, held, prevent, stop, capture }.
 const eventBinding = (spec, action) => {
 	const [type, ...modifiers] = spec.split("+");
-	const binding = { type, action, key: null, held: [], prevent: false, stop: false };
+	const binding = {
+		type,
+		action,
+		key: null,
+		held: [],
+		prevent: false,
+		stop: false,
+		capture: false,
+	};
 	for (const m of modifiers) {
 		if (Object.hasOwn(KEY_MODIFIERS, m)) binding.key = KEY_MODIFIERS[m];
 		else if (Object.hasOwn(HELD_MODIFIERS, m)) binding.held.push(HELD_MODIFIERS[m]);
 		else if (m === "prevent") binding.prevent = true;
 		else if (m === "stop") binding.stop = true;
+		else if (m === "capture") binding.capture = true;
 		else {
 			const known = [
 				...Object.keys(KEY_MODIFIERS),
 				...Object.keys(HELD_MODIFIERS),
 				"prevent",
 				"stop",
+				"capture",
 			];
 			throw new Error(`Unknown event modifier ${m} in on:${spec} (one of ${known.join(", ")})`);
 		}
@@ -372,6 +384,12 @@ const EVENT_ARGS = {
 	// The key of the child the dragged element is in, as sourceKey is for the event's element;
 	// null when nothing, or something from outside the component, is dragged.
 	dragKey: (ctx) => ctx.drag?.sourceKeyIn(ctx.path) ?? null,
+	// Where the pointer is on the element with the binding (geometry.js): the half it's in
+	// ("before" or "after", along "y" or "x"), how many of the elements a selector matches in it
+	// are before it, and its point in the svg's viewBox coordinates.
+	dropHalf: (ctx, axis) => geometry.dropHalf(ctx.event, ctx.node, axis ?? "y"),
+	dropIndex: (ctx, selector) => geometry.dropIndex(ctx.event, ctx.node, selector),
+	svgPoint: (ctx) => geometry.svgPoint(ctx.event),
 };
 // A send arg that reads the event, not the state: one of EVENT_ARGS, by name (and its arg, the
 // property eventProperty reads).
@@ -391,6 +409,9 @@ export const eventKey = () => new EventArgNode("eventKey");
 export const sourceKey = () => new EventArgNode("sourceKey");
 export const dragKey = () => new EventArgNode("dragKey");
 export const eventProperty = (name) => new EventArgNode("eventProperty", name);
+export const dropHalf = (axis = "y") => new EventArgNode("dropHalf", axis);
+export const dropIndex = (selector) => new EventArgNode("dropIndex", selector);
+export const svgPoint = () => new EventArgNode("svgPoint");
 export class LookupBindNode extends ViewNode {
 	static kind = "lookupBind";
 	constructor(name) {

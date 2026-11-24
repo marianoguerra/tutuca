@@ -1,0 +1,154 @@
+{
+ "codes": [],
+ "model": {
+  "format": 2,
+  "components": [
+   {
+    "name": "Board",
+    "fields": [
+     {
+      "name": "notes",
+      "type": "Note[]",
+      "constraints": null,
+      "default": [],
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "log",
+      "type": "string[]",
+      "constraints": null,
+      "default": [],
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "point",
+      "type": "number[]",
+      "constraints": null,
+      "default": [],
+      "sync": null,
+      "public": false
+     }
+    ],
+    "queries": [],
+    "messages": [
+     {
+      "name": "add",
+      "args": "[string]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "half",
+      "args": "[number, \"before\" | \"after\"]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "at",
+      "args": "[number]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "press",
+      "args": "[[number, number] | null]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     }
+    ],
+    "invariants": [],
+    "views": [
+     "main"
+    ],
+    "meta": null,
+    "implements": []
+   },
+   {
+    "name": "Holder",
+    "fields": [
+     {
+      "name": "board",
+      "type": "Board",
+      "constraints": null,
+      "default": null,
+      "sync": null,
+      "public": false
+     }
+    ],
+    "queries": [],
+    "messages": [
+     {
+      "name": "fill",
+      "args": "[string]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     }
+    ],
+    "invariants": [],
+    "views": [
+     "main"
+    ],
+    "meta": null,
+    "implements": []
+   },
+   {
+    "name": "Note",
+    "fields": [
+     {
+      "name": "text",
+      "type": "string",
+      "constraints": null,
+      "default": "",
+      "sync": null,
+      "public": false
+     }
+    ],
+    "queries": [],
+    "messages": [],
+    "invariants": [],
+    "views": [
+     "main"
+    ],
+    "meta": null,
+    "implements": []
+   }
+  ],
+  "interfaces": [],
+  "metaSchemas": [],
+  "register": null,
+  "entries": {
+   "Board.on.add.run": "void",
+   "Board.on.half.run": "void",
+   "Board.on.at.run": "void",
+   "Board.on.press.run": "void",
+   "Holder.on.fill.run": "void"
+  }
+ }
+}

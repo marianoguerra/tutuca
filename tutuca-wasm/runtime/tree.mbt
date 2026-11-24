@@ -463,6 +463,15 @@ extern "wasm" fn event_prevent() = "tutuca" "event_prevent"
 extern "wasm" fn event_stop() = "tutuca" "event_stop"
 
 ///|
+/// What the page reads of where the event happened, by the send arg's name
+/// (dropHalf, dropIndex, svgPoint) and its arg, on the element with the
+/// binding, the eid-th the event went through.
+extern "wasm" fn event_geometry(name : String, arg : String, eid : Double) -> Val = "tutuca" "event_geometry"
+
+///|
+extern "wasm" fn event_capture() = "tutuca" "event_capture"
+
+///|
 /// An event of the page: { type, key, held: [names], markers, eids: [{ eid,
 /// level, value }] }, what the page found walking up from its target. The
 /// first binding that takes it sends its message to the component the
@@ -499,6 +508,13 @@ fn World::event(self : World, e : Map[String, Json]) -> Unit {
       if b.stop {
         event_stop()
       }
+      if b.capture {
+        event_capture()
+      }
+      let eid = match found.get("eid") {
+        Some(Number(n, ..)) => n
+        _ => -1.0
+      }
       let path = to_node_path(to)
       let source_key = source_key_in(to, path)
       let args = arg_views.map(a => {
@@ -509,6 +525,9 @@ fn World::event(self : World, e : Map[String, Json]) -> Unit {
           EventArg("eventKey", _) =>
             from_json(e.get("key").unwrap_or(Json::null()))
           EventArg("eventProperty", Some(p)) => event_property(p)
+          EventArg("dropHalf" | "dropIndex" as g, a) =>
+            event_geometry(g, a.unwrap_or(""), eid)
+          EventArg("svgPoint", _) => event_geometry("svgPoint", "", eid)
           EventArg("sourceKey", _) => from_json(source_key)
           EventArg("dragKey", _) =>
             match self.drag {

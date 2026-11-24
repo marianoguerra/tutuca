@@ -109,6 +109,9 @@ const EVENT_ARG_TITLES = {
 	sourceKey: "the key the event came from",
 	dragKey: "the key the dragged element came from",
 	eventProperty: "a property of the event",
+	dropHalf: "the half of the element the pointer is in",
+	dropIndex: "how many of the matching elements are before the pointer",
+	svgPoint: "the pointer's point in the svg",
 };
 const sourceWords = (node) => (node instanceof ViewNode ? astTitle(node) : brief(node));
 const astTitle = (node) => {

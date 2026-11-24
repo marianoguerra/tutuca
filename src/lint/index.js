@@ -44,6 +44,13 @@ const RENDER_KINDS = new Set([
 const LOOP_HOOKS = ["prepare", "filter", "iter", "key", "enrich"];
 const EMIT_KINDS = new Set(["notify", "ask", "sendAt"]);
 const KEY_EVENTS = new Set(["keydown", "keyup", "keypress"]);
+// The events that say where the pointer is (clientX, clientY).
+const POSITION_EVENT = /^(click|dblclick|auxclick|contextmenu|mouse|pointer|drag|drop|wheel)/;
+const positionless = (lint, name) =>
+	!POSITION_EVENT.test(lint.eventType ?? "") && [
+		"position-outside-pointer-event",
+		`${name} reads where the pointer is: only mouse, pointer and drag events say, not on:${lint.eventType}`,
+	];
 // Per event arg: the prefix of its lint codes and where it can be used beyond send args.
 const EVENT_ARG_RULES = {
 	targetValue: { code: "target" },
@@ -62,6 +69,18 @@ const EVENT_ARG_RULES = {
 		check: (lint) =>
 			!lint.env.loop && ["source-key-outside-loop", "sourceKey is only set inside an each body"],
 	},
+	// The pointer's position: mouse, pointer and drag events have one.
+	dropHalf: { code: "drop-half", check: (lint) => positionless(lint, "dropHalf") },
+	dropIndex: {
+		code: "drop-index",
+		check: (lint, node) =>
+			positionless(lint, "dropIndex") ||
+			(typeof node.arg !== "string" && [
+				"drop-index-selector",
+				"dropIndex takes the selector of the elements it counts, a string",
+			]),
+	},
+	svgPoint: { code: "svg-point", check: (lint) => positionless(lint, "svgPoint") },
 	// Only drag events happen with something dragged.
 	dragKey: {
 		code: "drag-key",
@@ -605,7 +624,7 @@ export class Lint extends Walker {
 			const text = `${name} is only valid in send arguments`;
 			this.report("error", `${code ?? name}-outside-action`, node, text);
 		} else {
-			const issue = check?.(this);
+			const issue = check?.(this, node);
 			if (issue) this.report("error", issue[0], node, issue[1]);
 		}
 		super.node(node);

@@ -11,6 +11,7 @@
 // the methods of strings and numbers, the standard host, tutuca/data and the page's own modules.
 // The state, the components' code and the runtime are WebAssembly.
 
+import { capturePointer, dropHalf, dropIndex, svgPoint } from "../../src/core/view/geometry.js";
 import { componentModuleSource } from "../../src/pure/module.js";
 import { load as loadPureJs, withDirectives } from "../dist/pure-js/pure-js.js";
 import { compileBytes, Fail, Instance } from "../dist/pure-js/pure-js-run.js";
@@ -199,6 +200,7 @@ export async function createRuntime({
 	const values = seeded.exports;
 	const entries = new Map(); // An entry's path -> the function of the module that has it.
 	let modules = 0;
+	let eventNodes = new Map(); // During an event, its elements with bindings by eid.
 	let entryError = "";
 	let rt = null;
 	let event = null; // The event being handled, for what its handler's arguments read of it.
@@ -272,6 +274,15 @@ export async function createRuntime({
 			event_property: (name) => seeded.toValue(event?.[name] ?? null),
 			event_prevent: () => event?.preventDefault?.(),
 			event_stop: () => event?.stopPropagation?.(),
+			event_capture: () => capturePointer(event),
+			// Where the event happened, as tutuca's view.js reads it (src/core/view/geometry.js), on
+			// the element with the binding: the one of the event's elements with that eid.
+			event_geometry(name, arg, eid) {
+				const node = eventNodes.get(eid) ?? null;
+				if (name === "dropHalf") return seeded.toValue(dropHalf(event, node, arg || "y"));
+				if (name === "dropIndex") return seeded.toValue(dropIndex(event, node, arg));
+				return seeded.toValue(svgPoint(event));
+			},
 			text_of: (v) => String(seeded.fromValue(v)),
 			now: () => env.now(),
 			uuid: () => env.uuid(),
@@ -352,10 +363,12 @@ export async function createRuntime({
 		const found = walkUp(e.target, rootNode);
 		if (found !== null) {
 			event = e;
+			eventNodes = new Map(found.eids.map(({ eid }, i) => [eid, found.nodes[i]]));
 			try {
 				rt.tw_event(described(e, found));
 			} finally {
 				event = null;
+				eventNodes = new Map();
 			}
 		}
 		if (e.type === "dragend") endDrag();

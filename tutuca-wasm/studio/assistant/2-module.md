@@ -148,10 +148,14 @@ an `each` body, the item's).
   send("inc")`, `"on:input": send("setText", targetValue())`, `"on:change":
   send("setDone", targetValue())` (a checkbox's target value is a boolean). Arguments are
   literals and what the event gives: `targetValue()`, `sourceKey()`, `dragKey()`, `eventKey()`,
-  `eventProperty("detail")`. They can't read the state (`field`, `query`): send the item's
+  `eventProperty("detail")`, and where the pointer is: `dropHalf()` ("before" or "after": the
+  half of the element it's in, `dropHalf("x")` left and right), `dropIndex(".card")` (how many
+  of the matching elements inside are before it: where a drop goes in a list), `svgPoint()`
+  (`[x, y]` in the svg's coordinates, or null). They can't read the state (`field`, `query`): send the item's
   `sourceKey()` and read the item in the handler (`const item = this.items[at]`). Modifiers
   follow the event: `"on:keydown+enter+prevent": send("add")`, `"on:keydown+escape":
-  send("cancel")`.
+  send("cancel")`, `"on:pointerdown+capture": send("press", svgPoint())` (the svg captures the
+  pointer, so the drag's moves and release reach it).
 - Attributes: `class`, `style`, `value`, `checked`, `placeholder`, `title`, `type`, `role`, ...
   take a string, `field(x)`, `lookupBind(x)` or a `when` of them. A class is a string constant,
   or a `when` of constants (a template of the module's constants is one too).

@@ -158,6 +158,7 @@ async function sides(modules, type, fields, { asks = {} } = {}) {
 			js.drain();
 			await wasm.idle();
 		},
+		roots: () => ({ js: js.rootNode, wasm: wasmNode }),
 		js: () => JSON.parse(JSON.stringify(js.state)),
 		wasm: () => wasm.state(),
 		html: () => ({ js: shown(js.rootNode), wasm: shown(wasmNode) }),
@@ -364,5 +365,53 @@ describe("tutuca-wasm drags and drops what tutuca does", () => {
 			["drag", [".kanban-card", 0], [".kanban-lane h3", 1]],
 			["drag", [".kanban-card", 2], [".kanban-card", 3]],
 			["drag", [".kanban-card", 1], [".kanban-lane h3", 2]],
+		]));
+});
+
+// Each element's box, the same in both pages: 20 high, 100 wide, below its previous siblings.
+const stubBoxes = (root) => {
+	const { Element } = root.ownerDocument.defaultView;
+	Element.prototype.getBoundingClientRect = function () {
+		const i = this.parentNode ? [...this.parentNode.children].indexOf(this) : 0;
+		return { top: 20 * i, left: 0, width: 100, height: 20, bottom: 20 * i + 20, right: 100 };
+	};
+};
+describe("tutuca-wasm reads where the pointer is as tutuca does", () => {
+	test("pointer: pure messages make what they hold, dropHalf, dropIndex and svgPoint", async () => {
+		const s = await sides(["pointer"], "Board", {});
+		const { js, wasm } = s.roots();
+		stubBoxes(js);
+		stubBoxes(wasm);
+		const click = (selector, n, type, init) => {
+			for (const root of [js, wasm]) {
+				const node = root.querySelectorAll(selector)[n];
+				const { MouseEvent } = node.ownerDocument.defaultView;
+				node.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, ...init }));
+			}
+		};
+		const same = async (at) => {
+			await s.idle();
+			assert.deepEqual(s.wasm(), s.js(), at);
+			assert.equal(s.html().wasm, s.html().js, `${at}: what the page shows`);
+		};
+		for (let i = 0; i < 3; i++) click("button", 0, "click", {});
+		await same("three notes, made by a pure message");
+		assert.equal(s.js().notes.length, 3);
+		click("li", 1, "click", { clientX: 10, clientY: 25 });
+		click("li", 1, "click", { clientX: 10, clientY: 35 });
+		click("li", 2, "dblclick", { clientX: 80, clientY: 45 });
+		click("ul", 0, "click", { clientX: 10, clientY: 31 });
+		click("ul", 0, "click", { clientX: 10, clientY: 0 });
+		await same("halves and indexes");
+		assert.deepEqual(s.js().log, ["1 before", "1 after", "2 after", "at 2", "at 0"]);
+		click("rect", 0, "pointerdown", { clientX: 12.34, clientY: 56.78 });
+		await same("a point in the svg");
+		assert.deepEqual(s.js().point, [12.3, 16.8]);
+	});
+	test("pointer: a holder applies a pure message that makes, in the child's scope", () =>
+		walk(["pointer"], "Holder", {}, [
+			[0, "click"],
+			[0, "click"],
+			["fill", ["sent"]],
 		]));
 });
