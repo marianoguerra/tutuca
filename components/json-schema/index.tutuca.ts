@@ -13,10 +13,9 @@
 // node without an open state does nothing with them) and says allOpen, its open states and
 // those below it, depth first (JS: allOpen(node)).
 //
-// A node field is SchemaObject | SchemaAny | SchemaNode, where JS says t.component(SCHEMA_NAMES):
-// the same type (any node, a SchemaObject when none is given), with SchemaAny named only so that
-// tutuca.apply's result can be put back (see the report: on SchemaObject | SchemaNode, apply
-// resolves to SchemaAny's overload, and SchemaAny isn't assignable to that union).
+// A node field is SchemaObject | SchemaNode, where JS says t.component(SCHEMA_NAMES): any node,
+// a SchemaObject when none is given. A JSON value field is JsonNull | JsonValue, where JS says
+// t.component(VALUE_NAMES): any value, a JsonNull when none is given.
 
 import {
 	button,
@@ -36,7 +35,7 @@ import {
 	span,
 	when,
 } from "tutuca/view";
-import type { JsonValue } from "../json/index.tutuca.ts";
+import type { JsonNull, JsonValue } from "../json/index.tutuca.ts";
 
 /** What every schema node is. */
 export interface SchemaNode {
@@ -452,7 +451,7 @@ export const SchemaPager = {
 
 /** The entry point of a schema tree: a toolbar and one node. */
 export type SchemaRoot = {
-	node: SchemaObject | SchemaAny | SchemaNode;
+	node: SchemaObject | SchemaNode;
 	view: "main" | "format";
 	/** No toolbar: what holds it has its own. */
 	bare: boolean;
@@ -683,7 +682,7 @@ export const SchemaObject = {
 export type SchemaProperty = {
 	name: string;
 	required: boolean;
-	schema: SchemaObject | SchemaAny | SchemaNode;
+	schema: SchemaObject | SchemaNode;
 	readonly mark: string;
 	readonly allOpen: boolean[];
 };
@@ -1229,7 +1228,7 @@ export const SchemaEnum = {
 export type SchemaConst = {
 	title: string;
 	description: string;
-	value: JsonValue;
+	value: JsonNull | JsonValue;
 	readonly toSchema: unknown;
 	readonly allOpen: boolean[];
 };
@@ -1544,7 +1543,7 @@ export const SchemaOneOf = {
 export type SchemaNot = {
 	title: string;
 	description: string;
-	schema: SchemaObject | SchemaAny | SchemaNode;
+	schema: SchemaObject | SchemaNode;
 	readonly toSchema: unknown;
 	readonly allOpen: boolean[];
 };

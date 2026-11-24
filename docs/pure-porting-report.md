@@ -48,14 +48,14 @@ What that unblocked:
 Each port was checked against its original with stubbed element boxes (`parity-geo.mjs`).
 
 Still differing in those shape ports (gap A8):
-- **Stroke width:** an invalid width is kept, with a failing invariant, where JS falls back to
-  the default.
+- **Stroke width (since fixed, see below):** an invalid width was kept, with a failing
+  invariant, where JS falls back to the default.
 - **Polyline:** one with odd or no points is made, with a failing invariant, where JS throws.
 
 New loader findings:
-- **L4.** `constraints: C`, where `C` is a module const, is ignored silently. Only constraints
+- **L4 (fixed).** `constraints: C`, where `C` is a module const, is ignored silently. Only constraints
   written inline are enforced. Repro: `scratchpad/shapes/ctest.tutuca.ts`.
-- **L5.** A holder in another module can't `tutuca.apply` on components typed by
+- **L5 (fixed).** A holder in another module can't `tutuca.apply` on components typed by
   `import type` of their state types, or as `Component[]`: "the module tutuca has no apply".
 
 Drawing (Drawing) is closer, but still needs:
@@ -63,6 +63,45 @@ Drawing (Drawing) is closer, but still needs:
 - Helpers that take a draft (A14).
 - A conditional `preventDefault` (A14).
 - A `why` computed from the args (A7).
+
+## Update: the loader bugs and the small type gaps
+
+Fixed in the loader (`src/pure/module.js`); the corpus holds each one
+(`spec/pure-tutuca/conformance/accept/parts.tutuca.ts` and `holder.tutuca.ts`), and the parity
+test walks the holder in both runtimes:
+- **L2:** an imported component's state type is that component's type, so a field of it is
+  made as it.
+- **L5:** `tutuca.apply` takes an imported component's pure messages.
+- **L3:** it also takes a message every member of a field's union of components and interfaces
+  has, giving the union back. Overloads are ordered so that interface-typed values, and
+  look-alike components, get their own.
+- **L4:** a data member naming a module constant is read as the constant.
+- **A8:**
+  - number-literal unions are enums;
+  - `keyOf` on `T | null` keeps the null;
+  - types an imported type names, of its own module, come along (`Todo`'s `tags: Tag[]`, an
+    alias `W = 1 | 2`).
+
+Still open:
+- **L3's other half:** a component's type isn't assignable to the interface it implements in
+  pure-js's types: read through the union, or type the field by the interface.
+- **A8's pure-js rules:** `[]` defaults for `unknown` fields, and optional message args.
+
+Ports simplified with these:
+- **json-schema:** its fields are the natural `SchemaObject | SchemaNode`, and `SchemaConst`'s
+  value is `JsonNull | JsonValue`, made as `JsonNull` when not given.
+- **thing-tracker:** the tag and thing editors hold an `EmojiPicker` made by default, as JS
+  does. Their stand-in interface and its `init` are gone.
+- **paths workspace:** it imports the 6 components it used to copy.
+- **The shapes:** `width: 2 | 1 | 4 | 8`. An invalid width falls back to 2, and `setStyle`
+  with width 3 fails as `arg:2`, both as in JS.
+- **todo:**
+  - `priority: 4 | 1 | 2 | 3` and `moveTask`'s `-1 | 1`;
+  - `labelIndex` is an index or null: an out-of-range one on make falls back to null, and
+    `openLabel(9)` reports it, both as in JS.
+
+Still differing in todo: `set_priority` with a bad priority reports `arg:1`, where JS reports
+the arg and then fails when the child's `apply` throws.
 
 ## Ported
 
@@ -186,11 +225,12 @@ kanban, music and drawing.
 **A8. Types and checks.**
 - Named `checks` as module helpers referenced from constraints (`{ check: "iso" }`).
 - Per-item constraints (`{ items: { minLength: 1 } }`).
-- Unions of number literals as enums.
-- `keyOf` on `T | null` keeping the null.
-- `[]`/`{}` defaults taking the field's type.
-- An interface-typed field defaulting by making that name in scope.
-- Optional message args.
+- Unions of number literals as enums (done).
+- `keyOf` on `T | null` keeping the null (done).
+- `[]`/`{}` defaults taking the field's type (a pure-js typing rule).
+- An interface-typed field defaulting by making that name in scope. Covered for components:
+  import the component's type instead (done, with L2).
+- Optional message args (a pure-js typing rule).
 
 **A9. tutuca/data and std additions,** deterministic and shared by both runtimes:
 - Text: `split`/`matches` (no regex values), `foldText`/`words`/`compareText`, `padStart`.
@@ -225,10 +265,10 @@ Loader (src/pure):
 - **L1 (fixed).** A literal `why: "..."` is passed on unchanged, and tutuca calls it, so a failing
   `pre` throws `handler.why?.call is not a function`. A `why` method is rejected instead.
   Repro: `scratchpad/repro/why.tutuca.ts`.
-- **L2.** `import type { JsonNull } from "...tutuca"` of a *component* is accepted but typed
+- **L2 (fixed).** `import type { JsonNull } from "...tutuca"` of a *component* is accepted but typed
   as a plain record: a field's default becomes a data object. Make it a component type, or
   reject it.
-- **L3.** A union field `SchemaObject | SchemaNode` (the component implements the interface)
+- **L3 (fixed in part).** A union field `SchemaObject | SchemaNode` (the component implements the interface)
   isn't assignable to `SchemaNode`. `tutuca.apply` on it picks another component's overload.
   Repro: `scratchpad/B/r1.tutuca.ts`.
 

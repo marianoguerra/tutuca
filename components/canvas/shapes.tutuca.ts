@@ -13,11 +13,9 @@
 import { field, send, svgPoint, text } from "tutuca/view";
 
 const SIZE = 20;
-const WIDTHS = [2, 1, 4, 8];
-
-function isWidth(width: number): boolean {
-	return WIDTHS.includes(width);
-}
+// A color like #1f2937, or none, as SVG's fill and stroke take them.
+const PAINT = { pattern: "^(none|#[0-9a-f]{6})$" };
+const COORD = { min: -10000, max: 10000 };
 
 export interface TextNotifies {
 	shapeDown(id: string, x: number, y: number): void;
@@ -30,7 +28,7 @@ export type Text = {
 	id: string;
 	fill: string;
 	stroke: string;
-	width: number;
+	width: 2 | 1 | 4 | 8;
 	x: number;
 	y: number;
 	text: string;
@@ -43,17 +41,11 @@ export type Text = {
 };
 export const Text = {
 	defaults: { id: "", fill: "none", stroke: "#000000", width: 2, x: 0, y: 0, text: "Text" },
-	// fill and stroke are a color like #1f2937, or none.
 	constraints: {
-		fill: { pattern: "^(none|#[0-9a-f]{6})$" },
-		stroke: { pattern: "^(none|#[0-9a-f]{6})$" },
-		x: { min: -10000, max: 10000 },
-		y: { min: -10000, max: 10000 },
-	},
-	invariants: {
-		strokeWidth() {
-			return isWidth(this.width);
-		},
+		fill: PAINT,
+		stroke: PAINT,
+		x: COORD,
+		y: COORD,
 	},
 	queries: {
 		get color(): string {
@@ -96,14 +88,10 @@ export const Text = {
 		setStyle: {
 			pure: true,
 			constraints: {
-				fill: { pattern: "^(none|#[0-9a-f]{6})$" },
-				stroke: { pattern: "^(none|#[0-9a-f]{6})$" },
+				fill: PAINT,
+				stroke: PAINT,
 			},
-			pre(prev, [fill, stroke, width]: [string, string, number], info) {
-				return isWidth(width);
-			},
-			why: "a stroke width is 1, 2, 4 or 8",
-			run(next, [fill, stroke, width]: [string, string, number]) {
+			run(next, [fill, stroke, width]: [string, string, 2 | 1 | 4 | 8]) {
 				next.fill = fill;
 				next.stroke = stroke;
 				next.width = width;

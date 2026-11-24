@@ -3,17 +3,20 @@
 //
 // Where the original reads the pointer's point off ctx.event (svgPoint) and captures it, the
 // view sends svgPoint() on "on:pointerdown+capture", so down and move take the point as an arg.
-// shapes.js's named checks are data here: paint is a pattern, a stroke width one of 1, 2, 4 or
-// 8 and a polyline's points even x, y pairs in range are invariants (and setStyle's pre), so
-// what's generated for them isn't said. toSvg and isEmpty are queries.
+// shapes.js's named checks are data here: paint is a pattern and a polyline's points even x, y
+// pairs in range are an invariant, so what's generated for them isn't said. A stroke width is
+// one of 2, 1, 4 or 8 (widthType's enum). toSvg and isEmpty are queries.
 
 import { range } from "tutuca/data";
 import { ellipse, field, line, polyline, rect, send, svgPoint } from "tutuca/view";
 
 const COORD_MAX = 10000;
+// A color like #1f2937, or none, as SVG's fill and stroke take them.
+const PAINT = { pattern: "^(none|#[0-9a-f]{6})$" };
+// A coordinate, -COORD_MAX to COORD_MAX.
+const COORD = { min: -10000, max: 10000 };
 // Math.min() and Math.max() of no numbers, as the original's spread gives them.
 const INFINITY = 1 / 0;
-const WIDTHS = [2, 1, 4, 8];
 
 function clamp(v: number, lo: number, hi: number): number {
 	return Math.min(Math.max(v, lo), hi);
@@ -24,9 +27,6 @@ function fit(v: number): number {
 // The part of a move along one axis that keeps a shape from start, size long, within range.
 function inRange(d: number, start: number, size: number): number {
 	return clamp(d, -COORD_MAX - start, COORD_MAX - start - size);
-}
-function isWidth(width: number): boolean {
-	return WIDTHS.includes(width);
 }
 function paintAttrs(fill: string, stroke: string, width: number): string {
 	return `fill="${fill}" stroke="${stroke}" stroke-width="${width}"`;
@@ -58,7 +58,7 @@ export type Rect = {
 	id: string;
 	fill: string;
 	stroke: string;
-	width: number;
+	width: 2 | 1 | 4 | 8;
 	x0: number;
 	y0: number;
 	x1: number;
@@ -73,17 +73,12 @@ export type Rect = {
 export const Rect = {
 	defaults: { id: "", fill: "none", stroke: "#000000", width: 2, x0: 0, y0: 0, x1: 0, y1: 0 },
 	constraints: {
-		fill: { pattern: "^(none|#[0-9a-f]{6})$" },
-		stroke: { pattern: "^(none|#[0-9a-f]{6})$" },
-		x0: { min: -10000, max: 10000 },
-		y0: { min: -10000, max: 10000 },
-		x1: { min: -10000, max: 10000 },
-		y1: { min: -10000, max: 10000 },
-	},
-	invariants: {
-		strokeWidth() {
-			return isWidth(this.width);
-		},
+		fill: PAINT,
+		stroke: PAINT,
+		x0: COORD,
+		y0: COORD,
+		x1: COORD,
+		y1: COORD,
 	},
 	queries: {
 		get left(): number {
@@ -125,14 +120,10 @@ export const Rect = {
 		setStyle: {
 			pure: true,
 			constraints: {
-				fill: { pattern: "^(none|#[0-9a-f]{6})$" },
-				stroke: { pattern: "^(none|#[0-9a-f]{6})$" },
+				fill: PAINT,
+				stroke: PAINT,
 			},
-			pre(prev, [fill, stroke, width]: [string, string, number], info) {
-				return isWidth(width);
-			},
-			why: "a stroke width is 1, 2, 4 or 8",
-			run(next, [fill, stroke, width]: [string, string, number]) {
+			run(next, [fill, stroke, width]: [string, string, 2 | 1 | 4 | 8]) {
 				next.fill = fill;
 				next.stroke = stroke;
 				next.width = width;
@@ -141,7 +132,7 @@ export const Rect = {
 		// While drawing, the far corner follows the pointer.
 		dragTo: {
 			pure: true,
-			constraints: { x: { min: -10000, max: 10000 }, y: { min: -10000, max: 10000 } },
+			constraints: { x: COORD, y: COORD },
 			run(next, [x, y]: [number, number]) {
 				next.x1 = x;
 				next.y1 = y;
@@ -181,7 +172,7 @@ export type Ellipse = {
 	id: string;
 	fill: string;
 	stroke: string;
-	width: number;
+	width: 2 | 1 | 4 | 8;
 	x0: number;
 	y0: number;
 	x1: number;
@@ -200,17 +191,12 @@ export type Ellipse = {
 export const Ellipse = {
 	defaults: { id: "", fill: "none", stroke: "#000000", width: 2, x0: 0, y0: 0, x1: 0, y1: 0 },
 	constraints: {
-		fill: { pattern: "^(none|#[0-9a-f]{6})$" },
-		stroke: { pattern: "^(none|#[0-9a-f]{6})$" },
-		x0: { min: -10000, max: 10000 },
-		y0: { min: -10000, max: 10000 },
-		x1: { min: -10000, max: 10000 },
-		y1: { min: -10000, max: 10000 },
-	},
-	invariants: {
-		strokeWidth() {
-			return isWidth(this.width);
-		},
+		fill: PAINT,
+		stroke: PAINT,
+		x0: COORD,
+		y0: COORD,
+		x1: COORD,
+		y1: COORD,
 	},
 	queries: {
 		get left(): number {
@@ -264,14 +250,10 @@ export const Ellipse = {
 		setStyle: {
 			pure: true,
 			constraints: {
-				fill: { pattern: "^(none|#[0-9a-f]{6})$" },
-				stroke: { pattern: "^(none|#[0-9a-f]{6})$" },
+				fill: PAINT,
+				stroke: PAINT,
 			},
-			pre(prev, [fill, stroke, width]: [string, string, number], info) {
-				return isWidth(width);
-			},
-			why: "a stroke width is 1, 2, 4 or 8",
-			run(next, [fill, stroke, width]: [string, string, number]) {
+			run(next, [fill, stroke, width]: [string, string, 2 | 1 | 4 | 8]) {
 				next.fill = fill;
 				next.stroke = stroke;
 				next.width = width;
@@ -279,7 +261,7 @@ export const Ellipse = {
 		},
 		dragTo: {
 			pure: true,
-			constraints: { x: { min: -10000, max: 10000 }, y: { min: -10000, max: 10000 } },
+			constraints: { x: COORD, y: COORD },
 			run(next, [x, y]: [number, number]) {
 				next.x1 = x;
 				next.y1 = y;
@@ -318,7 +300,7 @@ export type Line = {
 	id: string;
 	fill: string;
 	stroke: string;
-	width: number;
+	width: 2 | 1 | 4 | 8;
 	x0: number;
 	y0: number;
 	x1: number;
@@ -333,17 +315,12 @@ export type Line = {
 export const Line = {
 	defaults: { id: "", fill: "none", stroke: "#000000", width: 2, x0: 0, y0: 0, x1: 0, y1: 0 },
 	constraints: {
-		fill: { pattern: "^(none|#[0-9a-f]{6})$" },
-		stroke: { pattern: "^(none|#[0-9a-f]{6})$" },
-		x0: { min: -10000, max: 10000 },
-		y0: { min: -10000, max: 10000 },
-		x1: { min: -10000, max: 10000 },
-		y1: { min: -10000, max: 10000 },
-	},
-	invariants: {
-		strokeWidth() {
-			return isWidth(this.width);
-		},
+		fill: PAINT,
+		stroke: PAINT,
+		x0: COORD,
+		y0: COORD,
+		x1: COORD,
+		y1: COORD,
 	},
 	queries: {
 		get left(): number {
@@ -385,14 +362,10 @@ export const Line = {
 		setStyle: {
 			pure: true,
 			constraints: {
-				fill: { pattern: "^(none|#[0-9a-f]{6})$" },
-				stroke: { pattern: "^(none|#[0-9a-f]{6})$" },
+				fill: PAINT,
+				stroke: PAINT,
 			},
-			pre(prev, [fill, stroke, width]: [string, string, number], info) {
-				return isWidth(width);
-			},
-			why: "a stroke width is 1, 2, 4 or 8",
-			run(next, [fill, stroke, width]: [string, string, number]) {
+			run(next, [fill, stroke, width]: [string, string, 2 | 1 | 4 | 8]) {
 				next.fill = fill;
 				next.stroke = stroke;
 				next.width = width;
@@ -400,7 +373,7 @@ export const Line = {
 		},
 		dragTo: {
 			pure: true,
-			constraints: { x: { min: -10000, max: 10000 }, y: { min: -10000, max: 10000 } },
+			constraints: { x: COORD, y: COORD },
 			run(next, [x, y]: [number, number]) {
 				next.x1 = x;
 				next.y1 = y;
@@ -441,7 +414,7 @@ export type Polyline = {
 	id: string;
 	fill: string;
 	stroke: string;
-	width: number;
+	width: 2 | 1 | 4 | 8;
 	points: number[];
 	readonly pointsAttr: string;
 	readonly xs: number[];
@@ -456,13 +429,10 @@ export type Polyline = {
 export const Polyline = {
 	defaults: { id: "", fill: "none", stroke: "#000000", width: 2, points: [] },
 	constraints: {
-		fill: { pattern: "^(none|#[0-9a-f]{6})$" },
-		stroke: { pattern: "^(none|#[0-9a-f]{6})$" },
+		fill: PAINT,
+		stroke: PAINT,
 	},
 	invariants: {
-		strokeWidth() {
-			return isWidth(this.width);
-		},
 		// x, y pairs, at least one of them.
 		pairs() {
 			return evenPairs(this.points, 1);
@@ -520,14 +490,10 @@ export const Polyline = {
 		setStyle: {
 			pure: true,
 			constraints: {
-				fill: { pattern: "^(none|#[0-9a-f]{6})$" },
-				stroke: { pattern: "^(none|#[0-9a-f]{6})$" },
+				fill: PAINT,
+				stroke: PAINT,
 			},
-			pre(prev, [fill, stroke, width]: [string, string, number], info) {
-				return isWidth(width);
-			},
-			why: "a stroke width is 1, 2, 4 or 8",
-			run(next, [fill, stroke, width]: [string, string, number]) {
+			run(next, [fill, stroke, width]: [string, string, 2 | 1 | 4 | 8]) {
 				next.fill = fill;
 				next.stroke = stroke;
 				next.width = width;
@@ -536,14 +502,14 @@ export const Polyline = {
 		// While drawing, the last point follows the pointer.
 		dragTo: {
 			pure: true,
-			constraints: { x: { min: -10000, max: 10000 }, y: { min: -10000, max: 10000 } },
+			constraints: { x: COORD, y: COORD },
 			run(next, [x, y]: [number, number]) {
 				next.points.splice(-2, 2, x, y);
 			},
 		},
 		addPoint: {
 			pure: true,
-			constraints: { x: { min: -10000, max: 10000 }, y: { min: -10000, max: 10000 } },
+			constraints: { x: COORD, y: COORD },
 			run(next, [x, y]: [number, number]) {
 				next.points.push(x, y);
 			},

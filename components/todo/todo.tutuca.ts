@@ -12,7 +12,6 @@
 // - Dates are ISO strings checked by a pattern (the format) and an invariant (a real date),
 //   not by a named check (the original's checks option); `today` defaults to a fixed date,
 //   not the day the module loads.
-// - A priority is a whole number from 1 to 4, not an enum of numbers.
 // - Pure messages are applied by name through a switch over the ones the agent's tools use
 //   (applyOp), not by any name with spread args; whether a call fits is checked the same way.
 // - The tasks under a task are walked through its rows query (each task gives its own and its
@@ -470,7 +469,7 @@ export type TodoTask = {
 	description: string;
 	projectId: string;
 	due: string;
-	priority: number;
+	priority: 4 | 1 | 2 | 3;
 	labels: string[];
 	isCompleted: boolean;
 	isEditing: boolean;
@@ -523,6 +522,14 @@ function fits(name: string, args: Readonly<unknown[]>): boolean {
 	if (name === "setLabels") return stringsOf(a) !== null;
 	return false;
 }
+// A priority select's value as the priority, null for a value it doesn't offer.
+function priorityOf(value: string): 1 | 2 | 3 | 4 | null {
+	if (value === "1") return 1;
+	if (value === "2") return 2;
+	if (value === "3") return 3;
+	if (value === "4") return 4;
+	return null;
+}
 // The pure message name(...args) applied to task; task as it was when it takes no such call.
 function applyOp(task: TodoTask, name: string, args: Readonly<unknown[]>): TodoTask {
 	const a = args[0];
@@ -535,7 +542,7 @@ function applyOp(task: TodoTask, name: string, args: Readonly<unknown[]>): TodoT
 		if (name === "setDue") return tutuca.apply(task, "setDue", a);
 		if (name === "setToday") return tutuca.apply(task, "setToday", a);
 	}
-	if (name === "setPriorityLevel" && typeof a === "number")
+	if (name === "setPriorityLevel" && (a === 1 || a === 2 || a === 3 || a === 4))
 		return tutuca.apply(task, "setPriorityLevel", a);
 	const labels = stringsOf(a);
 	if (name === "setLabels" && labels !== null) return tutuca.apply(task, "setLabels", labels);
@@ -561,7 +568,6 @@ export const TodoTask = {
 	},
 	constraints: {
 		due: { pattern: ISO_OR_EMPTY },
-		priority: { int: true, min: 1, max: 4 },
 		today: { pattern: ISO },
 	},
 	queries: {
@@ -793,7 +799,8 @@ export const TodoTask = {
 		// From a select: values it doesn't offer are ignored.
 		setPriority: {
 			run(next, [priority]: [string]) {
-				if (["1", "2", "3", "4"].includes(priority)) next.priority = Number(priority);
+				const level = priorityOf(priority);
+				if (level !== null) next.priority = level;
 			},
 		},
 		setLabelsText: {
@@ -806,8 +813,7 @@ export const TodoTask = {
 		// What an agent sets: a priority as a number, the labels as a list, and reopening.
 		setPriorityLevel: {
 			pure: true,
-			constraints: { priority: { int: true, min: 1, max: 4 } },
-			run(next, [priority]: [number]) {
+			run(next, [priority]: [1 | 2 | 3 | 4]) {
 				next.priority = priority;
 			},
 		},
@@ -933,14 +939,12 @@ export const TodoTask = {
 				ctx.stopNext();
 			},
 		},
-		// -1 or 1 (the original's enum of numbers: here a whole number, 0 doing nothing).
 		moveTask: {
 			sourceKey: { keyOf: "subtasks" },
-			constraints: { delta: { int: true, min: -1, max: 1 } },
-			run(next, [delta]: [number], ctx) {
+			run(next, [delta]: [-1 | 1], ctx) {
 				ctx.stopNext();
 				const i = ctx.sourceKey;
-				if (i === undefined || delta === 0) return;
+				if (i === undefined) return;
 				const j = i + delta;
 				const a = this.subtasks[i];
 				const b = this.subtasks[j];
@@ -1359,8 +1363,7 @@ export const TodoApp = {
 		today: { pattern: ISO },
 		projects: { minLength: 1 },
 		projectIndex: { keyOf: "projects" },
-		// The original's: an index of labels, or null.
-		labelIndex: { int: true, min: 0 },
+		labelIndex: { keyOf: "labels" },
 	},
 	sync: {
 		view: "local",
@@ -1734,12 +1737,11 @@ export const TodoApp = {
 		},
 		set_priority: {
 			pure: true,
-			constraints: { priority: { int: true, min: 1, max: 4 } },
-			pre(prev, [id, priority]: [string, number], info) {
+			pre(prev, [id, priority]: [string, 1 | 2 | 3 | 4], info) {
 				return hasTask(prev.tasks, id);
 			},
 			why: "there's no task with that id",
-			run(next, [id, priority]: [string, number]) {
+			run(next, [id, priority]: [string, 1 | 2 | 3 | 4]) {
 				onTask(this.tasks, next.tasks, id, "setPriorityLevel", [priority]);
 			},
 		},
@@ -1828,21 +1830,22 @@ export const TodoApp = {
 				ctx.stopNext();
 			},
 		},
-		// Moves past the next task in the same project; -1 or 1 (0 does nothing).
+		// Moves past the next task in the same project.
 		moveTask: {
 			sourceKey: { keyOf: "tasks" },
-			constraints: { delta: { int: true, min: -1, max: 1 } },
-			run(next, [delta]: [number], ctx) {
+			run(next, [delta]: [-1 | 1], ctx) {
 				ctx.stopNext();
 				const i = ctx.sourceKey;
-				if (i === undefined || delta === 0) return;
+				if (i === undefined) return;
 				const task = this.tasks[i];
 				if (task === undefined) return;
 				const same = task.projectId;
-				const j =
-					delta > 0
-						? this.tasks.findIndex((t, k) => k > i && t.projectId === same)
-						: this.tasks.findLastIndex((t, k) => k < i && t.projectId === same);
+				// The first from i + delta on, stepping by delta, as the original's neighbor.
+				const found = range(1, this.tasks.length + 1)
+					.map((n) => i + n * delta)
+					.filter((k) => k >= 0 && k < this.tasks.length)
+					.find((k) => this.tasks.at(k)?.projectId === same);
+				const j = found === undefined ? -1 : found;
 				const other = this.tasks[j];
 				if (j >= 0 && other !== undefined) {
 					next.tasks[i] = other;

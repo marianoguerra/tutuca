@@ -25,7 +25,7 @@ import {
 	ul,
 	when,
 } from "tutuca/view";
-import type { EmojiPicker } from "./tag-editor.tutuca.ts";
+import type { EmojiPicker } from "../emoji-picker.tutuca.ts";
 
 const MUTED = "text-base-content/60";
 const STEPS: string[] = ["Name & emoji", "What to record", "Notes"];
@@ -235,8 +235,7 @@ export type ThingEditor = {
 	description: string;
 	measurements: MeasureRef[];
 	pickerOpen: boolean;
-	/** null only until init makes it: a field of an imported interface has no default. */
-	picker: EmojiPicker | null;
+	picker: EmojiPicker;
 	clash: string;
 	confirming: boolean;
 	readonly confirmText: string;
@@ -274,15 +273,10 @@ export const ThingEditor = {
 		description: "",
 		measurements: [],
 		pickerOpen: false,
-		picker: null,
 		clash: "",
 		confirming: false,
 	},
 	constraints: { step: { int: true, min: 0, max: 2 } },
-	/** The picker, when it wasn't given: tutuca JS's t.component("EmojiPicker") makes one. */
-	init(next, ctx) {
-		if (this.picker === null) next.picker = ctx.make("EmojiPicker", {});
-	},
 	queries: {
 		get confirmText(): string {
 			return "Nothing has been saved yet.";

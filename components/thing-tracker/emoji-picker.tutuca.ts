@@ -15,7 +15,6 @@ import {
 	targetValue,
 	when,
 } from "tutuca/view";
-import type { EmojiPicker as EmojiPickerInterface } from "./panels/tag-editor.tutuca.ts";
 
 export type Category =
 	| "Common"
@@ -385,8 +384,6 @@ export interface EmojiPickerNotifies {
 }
 
 export const EmojiPicker = {
-	/** What the tag and thing editors hold it as. */
-	implements: ["EmojiPicker"],
 	meta: {
 		"https://tutuca.dev/meta/classes": { classes: `${CELL_ON} ${CELL_OFF} ${CHIP_ON} ${CHIP_OFF}` },
 	},

@@ -23,14 +23,9 @@ import {
 	ul,
 	when,
 } from "tutuca/view";
+import type { EmojiPicker } from "../emoji-picker.tutuca.ts";
 
 const MUTED = "text-base-content/60";
-
-/** What the tag and thing editors hold to pick an emoji with (emoji-picker.tutuca.ts's
- * EmojiPicker implements it); it tells them emojiPicked. */
-export interface EmojiPicker {
-	readonly value: string;
-}
 
 /** Accented Latin letters and what they read as without their marks: model.js's normalize
  * strips every diacritic (NFD, \p{Diacritic}), which pure-js can't; these are the common ones. */
@@ -187,8 +182,7 @@ export type TagEditor = {
 	emoji: string;
 	title: string;
 	pickerOpen: boolean;
-	/** null only until init makes it: a field of an imported interface has no default. */
-	picker: EmojiPicker | null;
+	picker: EmojiPicker;
 	query: string;
 	members: Member[];
 	confirming: boolean;
@@ -215,14 +209,9 @@ export const TagEditor = {
 		emoji: "",
 		title: "",
 		pickerOpen: false,
-		picker: null,
 		query: "",
 		members: [],
 		confirming: false,
-	},
-	/** The picker, when it wasn't given: tutuca JS's t.component("EmojiPicker") makes one. */
-	init(next, ctx) {
-		if (this.picker === null) next.picker = ctx.make("EmojiPicker", {});
 	},
 	queries: {
 		get confirmText(): string {
