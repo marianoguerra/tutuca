@@ -456,6 +456,31 @@ const ctxName = (component, message) =>
 const quoted = (names) =>
 	names.length === 0 ? "string" : names.map((n) => JSON.stringify(n)).join(" | ");
 
+// The host types of what a module imports: each type by its local name, and the other module's
+// types those name (a field's item type, Tag of Todo's tags: Tag[]), by their own names, unless
+// this module has a type of that name.
+const importedTypes = (decl) => {
+	const out = {};
+	const refsIn = (node, found = []) => {
+		if (Array.isArray(node)) for (const x of node) refsIn(x, found);
+		else if (node !== null && typeof node === "object") {
+			if (node.type === "TypeRef") found.push(node.name);
+			for (const v of Object.values(node))
+				if (v !== null && typeof v === "object") refsIn(v, found);
+		}
+		return found;
+	};
+	const add = (name, node, from) => {
+		if (Object.hasOwn(out, name)) return;
+		out[name] = printNode(node, { types: true });
+		for (const ref of refsIn(node))
+			if (!decl.types.has(ref) && !decl.imported.has(ref) && from.has(ref))
+				add(ref, from.get(ref), from);
+	};
+	for (const [local, { node, from }] of decl.imported) add(local, node, from);
+	return out;
+};
+
 // The pure-js host of a module's components: the standard host, the markers, the view module
 // (tutuca/view), the tutuca module, a ctx handle for each handler, and the types the component
 // modules it imports give it.
@@ -590,9 +615,7 @@ const buildHost = (decl, hostModules = []) => {
 				Notify: "{ readonly notify: true }",
 				// Any component: every one fits it, and nothing of it can be read.
 				Component: "{}",
-				...Object.fromEntries(
-					[...decl.imported].map(([local, { node }]) => [local, printNode(node, { types: true })]),
-				),
+				...importedTypes(decl),
 			},
 			handles,
 			modules: {
@@ -1181,6 +1204,8 @@ const componentImports = (module, resolve) => {
 					interface: isInterfaceName(theirs.interfaces, sp.imported.name),
 					// The other module's component of that name: a component type here too.
 					component: componentsOf(theirs).find((c) => c.name === sp.imported.name) ?? null,
+					// The other module's types, for the ones this one's names (a field's item type).
+					from: theirs.types,
 				});
 		}
 		return false;

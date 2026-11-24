@@ -34,7 +34,7 @@ export const Holder = {
 		sum: {
 			pure: true,
 			run(next, []: []) {
-				next.total = this.shape.area + this.leaf.twice;
+				next.total = this.shape.area + this.leaf.twice + this.leaf.tags.length;
 			},
 		},
 		setWidth: {

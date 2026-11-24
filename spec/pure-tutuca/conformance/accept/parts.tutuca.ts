@@ -7,9 +7,12 @@ export interface Shape {
 	grow(by: number): Pure;
 }
 
-export type Leaf = { n: number; readonly twice: number };
+/** A type of this module a component's field names: a module importing Leaf reads it too. */
+export type Tag = { label: string };
+
+export type Leaf = { n: number; tags: Tag[]; readonly twice: number };
 export const Leaf = {
-	defaults: { n: 1 },
+	defaults: { n: 1, tags: [{ label: "a" }] },
 	queries: {
 		get twice(): number {
 			return this.n * 2;
