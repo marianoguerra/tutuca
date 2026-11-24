@@ -75,7 +75,12 @@
 						"noUnresolvedImports": "off",
 						"noEmptyPattern": "off",
 						"noUnusedFunctionParameters": "off",
-						"noUndeclaredVariables": "off"
+						"noUndeclaredVariables": "off",
+						"noUnusedImports": "off"
+					},
+					"complexity": {
+						"useLiteralKeys": "off",
+						"useOptionalChain": "off"
 					}
 				}
 			}

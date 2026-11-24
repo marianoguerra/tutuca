@@ -235,6 +235,9 @@
 
 ### Fixed
 
+- tutuca-wasm reports an error thrown inside a handler by its message, as tutuca does, not
+  prefixed with its kind ("Error: ...").
+
 - `render(field("x"))` of a null, an option component field with none, renders nothing
   instead of throwing in `getBestViewFor`; the deps walker skips it too.
 

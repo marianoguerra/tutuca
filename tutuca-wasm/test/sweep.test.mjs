@@ -6,17 +6,37 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { docxTarget } from "../../src/docx/target.js";
+import { jsTarget } from "../../src/jsast/target.js";
+import { llmContextTarget, llmToolsTarget } from "../../src/llm/target.js";
+import { mdTarget } from "../../src/mdast/target.js";
+import { psTarget } from "../../src/ps/target.js";
 import { componentModule } from "../../src/pure/module.js";
 import { Driver, testEnv } from "../../src/testing/driver.js";
-import { Scope } from "../../src/tutuca.js";
+import { tuiTarget } from "../../src/tui/target.js";
+import { enableTargets, Scope } from "../../src/tutuca.js";
 import { dom } from "../../test/helpers.js";
 import { createRuntime } from "../js/tutuca-wasm.js";
+
+// Modules with renders for other targets load only when tutuca knows the targets; tutuca-wasm
+// renders HTML alone, so only the HTML is compared.
+enableTargets(
+	tuiTarget,
+	jsTarget,
+	mdTarget,
+	psTarget,
+	docxTarget,
+	llmContextTarget,
+	llmToolsTarget,
+);
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 // Where the modules are.
 const DIRS = [
 	"spec/pure-tutuca/conformance/accept",
 	"components",
+	"demos",
+	"site/examples",
 	"tutuca-wasm/components",
 	"tutuca-wasm/studio",
 ];

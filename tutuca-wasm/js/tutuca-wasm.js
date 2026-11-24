@@ -224,7 +224,8 @@ export async function createRuntime({
 					return result;
 				} catch (e) {
 					if (!(e instanceof Fail) && !(e instanceof WebAssembly.RuntimeError)) throw e;
-					entryError = e.message || "failed";
+					// What tutuca says of a throw: its message, without the error's kind.
+					entryError = e.outcome?.message ?? (e.message || "failed");
 					return values.v_const(0);
 				}
 			},
