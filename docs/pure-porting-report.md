@@ -1,0 +1,267 @@
+# Porting tutuca JS components to pure-tutuca: status and gaps
+
+Survey of 2026-11-24 over `components/`, `demos/` and `site/examples/`: 94 JS modules, 54 of
+them ported whole, 19 in part, 21 blocked (see the update below for what changed since). 40 `*.tutuca.ts` files hold 166
+components. Each
+port sits next to its JS original, which is unchanged; no story, demo or storybook is wired to
+the ports yet. Every port was checked two ways:
+
+- **Parity** against its JS original in tutuca JS. The same state and HTML from defaults and
+  from the stories' or fixtures' states, then 40–300 fuzzed events, plus driven drags, sends
+  and ask answers where the unit has them.
+- **Both runtimes**: `tutuca-wasm/test/sweep.test.mjs`, which now also walks `demos/` and
+  `site/examples/` (66/66 pass).
+
+## Update: A1 and A3 implemented
+
+Two of the gaps are now filled, in tutuca JS and in tutuca-wasm (tests: `test/core/contract.test.js`,
+`test/lint/lint.test.js`, `tutuca-wasm/test/parity.test.mjs` "reads where the pointer is", the
+conformance module `spec/pure-tutuca/conformance/accept/pointer.tutuca.ts`):
+
+- **A1: a pure message's ctx makes components.** `run(next, args, ctx)` with `ctx.make(name, fields)`,
+  in the scope its component lives in, and nothing else: the `MakeContext` init already had
+  (was `InitContext`). The same handle in `apply`, in a sent pure message, through
+  `planToolCall`, and in tutuca-wasm (`making` pushed with the component's scope, as init does).
+- **A3: where the pointer is, as send args.** `dropHalf(axis)`, `dropIndex(selector)`,
+  `svgPoint()` and the `+capture` modifier, computed by `src/core/view/geometry.js`, which
+  tutuca-wasm's page glue imports too (`event_geometry`/`event_capture`). Lint rejects them in
+  events with no position.
+- **L1 fixed:** a string `why` is the same words whatever the state and args (`HandlerSpec`).
+
+What that unblocked:
+- **notes:** `add_notes` is pure again.
+- **drag-and-drop:** drops after a planet on its lower half. That example is now fully ported.
+- **kanban:**
+  - `rename_card`, `add_column` and `load` are pure again; their agent tools run as pure
+    through `planToolCall`.
+  - A drop on a card goes before or after it (`dropHalf`), and a drop on a column goes at its
+    index (`dropIndex`).
+  - Only the non-HTML renders are left.
+- **lang:** `moveStatement` drops on the lower half. Drag-into-hole still needs `ctx.path`.
+- **New ports:**
+  - `components/drawing/shapes.tutuca.ts`: Rect, Ellipse, Line, Polyline.
+  - `components/canvas/shapes.tutuca.ts`: Text.
+  - Their pointer messages take `svgPoint()` with `+capture`.
+  - Arrow stays out: without exact `atan2`/`cos`/`sin`, 23.7% of its head point strings differ
+    from the JS output, by up to 1.1e-13.
+
+Each port was checked against its original with stubbed element boxes (`parity-geo.mjs`).
+
+Still differing in those shape ports (gap A8):
+- **Stroke width:** an invalid width is kept, with a failing invariant, where JS falls back to
+  the default.
+- **Polyline:** one with odd or no points is made, with a failing invariant, where JS throws.
+
+New loader findings:
+- **L4.** `constraints: C`, where `C` is a module const, is ignored silently. Only constraints
+  written inline are enforced. Repro: `scratchpad/shapes/ctest.tutuca.ts`.
+- **L5.** A holder in another module can't `tutuca.apply` on components typed by
+  `import type` of their state types, or as `Component[]`: "the module tutuca has no apply".
+
+Drawing (Drawing) is closer, but still needs:
+- `nameOf`/`fieldsOf` for a held shape (A5), or a Shape interface the shapes implement.
+- Helpers that take a draft (A14).
+- A conditional `preventDefault` (A14).
+- A `why` computed from the args (A7).
+
+## Ported
+
+| Module(s) | Port | Components |
+|---|---|---|
+| site/examples/{counter,async,composed,mistakes,todo-list,web-component}.js | site/examples/*.tutuca.ts | 7 |
+| site/examples/drag-and-drop.js (partial: see A3) | site/examples/drag-and-drop.tutuca.ts | 1 |
+| demos/paths/examples.js | demos/paths/examples.tutuca.ts + examples-workspace.tutuca.ts | 34 (two `Page`s, so two modules) |
+| demos/workshop/shelf.js | demos/workshop/shelf.tutuca.ts | 2 |
+| demos/renders/examples/{counter,composed,todo-list}.js | demos/renders/examples/*.tutuca.ts | 4, all 7 targets via `h(...)` |
+| components/todo/* (6 files) | components/todo/todo.tutuca.ts | 4 |
+| components/notes (add_notes made non-pure) | components/notes/notes.tutuca.ts | 2 |
+| components/kanban (HTML only) | components/kanban/kanban.tutuca.ts | 3 |
+| components/math/* | components/math/workbench.tutuca.ts | 4 |
+| components/music/* (6 files) | components/music/index.tutuca.ts | 9 |
+| components/canvas/layout.js | components/canvas/layout.tutuca.ts | 5 |
+| components/thing-tracker: prompt, rows, emoji-picker, 5 panels | next to each, `*.tutuca.ts` | 12 |
+| components/json/index.js (no load/renders) | components/json/index.tutuca.ts | 10 |
+| components/json-schema/index.js (no load) | components/json-schema/index.tutuca.ts | 20 |
+| components/data-views (JsonView, DataTable) | components/data-views/index.tutuca.ts | 2 |
+| components/http (HttpHeader), components/llm (3 messages) | index.tutuca.ts in each | 4 |
+| components/lang (no drag-into-hole) | components/lang/index.tutuca.ts | 13 |
+| components/markdown, tree-spec, tutuca-dev/path-tree-app | index / path-tree-app .tutuca.ts | 17 |
+| components/trail/tree.js, traces.js | tree.tutuca.ts, traces.tutuca.ts | 3 |
+
+Rewrites that were needed to port faithfully, in many modules:
+- `ctx.event` reads became send args.
+- Recursion became queries that compose their children's answers, or explicit stacks.
+- Regex and Date became string and civil-date code, fuzzed against the originals (dates on
+  11k–50k inputs, lang on 6000 programs).
+- Helper files were folded into the module that uses them.
+
+Behaviour that still differs is listed per unit in the agents' JSON reports (see the end).
+
+## Not ported, closest first
+
+| Closeness | Module | Components | What's missing |
+|---|---|---|---|
+| 95 | components/drawing/tools.js | helpers | value imports between modules (A6) |
+| 85 | components/todo (index, task, common) | TodoApp, TodoTask | named checks, number enums, apply by computed name, a clock default (A8, A5) |
+| 85 | components/lang (drag a node into a hole) | Hole, Editor | `ctx.path`/`ctx.drag.path` (A11), method on a union (A13) |
+| 75 | components/json, json-schema (load) | JsonRoot, SchemaRoot | make in pure (A1), recursion (A2), render targets (A4) |
+| 70 | components/data-views/index.js | List | computed notify names, drop geometry, a pager mixin (A3, A6) |
+| 70 | components/canvas/shapes.js | Arrow | exact `atan2/cos/sin`: a vector rewrite differs by up to 1e-13 |
+| 65 | components/thing-tracker/index.js | TrackerApp | file handles (A10), a structural MakeCtx for shared helpers (A14), text and date helpers (A9) |
+| 55 | components/drawing/index.js | Drawing | `svgPoint`, conditional `preventDefault`, `nameOf`/`fieldsOf` (A3, A5, A14) |
+| 50 | components/canvas/editor.js | ComponentEditor | reading a held component's agent meta and outline (A5) |
+| 60 | components/kanban (renders) | Board, Column, Card | render targets (A4) |
+| 45 | components/llm/transcript.js | Transcript, MessageGroup, TranscriptEntry | make in pure (A1); JsonRoot is now ported |
+| 40 | components/canvas/item.js | Item | `svgPoint`, meta and data-meta reads, focus, `foreignObject` (A3, A5) |
+| 40 | components/http/index.js | 5 of 6 | make in pure (A1), URL parsing (A9), card mixins (A6) |
+| 40 | components/trail/trail.js | Probe, Trail | `why` as an entry (A7), `extends` (A12), Agent unported |
+| 35 | components/composition | Notebook, Cell, Picker, TrackerCell | type name and meta of a held value, also in queries (A5) |
+| 35 | components/json-schema/{editor,infer}.js | JsonSchemaEditor | recursion (A2), validate as a shared member (A9) |
+| 35 | components/canvas/index.js | Canvas | everything item.js needs, plus a viewport/zoom ask and a loop `view` option |
+| 35 | components/llm/index.js | 6 of 9 | make in pure (A1), a part interface instead of `specOf`, validateJsonSchema (A9) |
+| 30 | components/json-schema/studio.js | Studio | recursion (A2), draft-taking helpers (A14) |
+| 30 | components/trail/check.js | CheckingProbe | `extends` (A12) |
+| 20 | components/agent/index.js | Agent | reflective dispatch on model-chosen names, `sendAt` settled/progress, `cancel` |
+| ≤25 | common/{data,drop,files}.js, json/renders.js, markdown/element.js | helpers, host side | host by design (files, custom element), or A1+A2, A4, A10 |
+
+## Gaps and proposals, by how much they unblock
+
+**A1. Let pure messages make components.** Add `tutuca.make(name, fields)` (and `tryMake`)
+next to `tutuca.apply`. It is deterministic and touches nothing but the draft. It would let
+agent tools and data loads stay pure, as they are in JS.
+Unblocks: notes, kanban (rename/add/load), JsonRoot/SchemaRoot.load, every llm and http tool,
+Transcript, common/data.
+
+**A2. Structural recursion in module helpers.** Today only components can recurse, through
+queries. Allow a helper to call itself on a strict part of its own `unknown` (JSON) argument:
+`get`, `itemsOf` and `keysOf` results. That terminates on finite data.
+Unblocks: fromJson, fromSchema, inferSchema/merge, validate, tree-spec layout. It would also
+undo the workarounds in todo and trail/traces.
+
+**A3. Pointer and drop geometry as send args,** computed by the host like `targetValue()`:
+- `dropHalf()`: "before" or "after".
+- `dropIndex(selector)`.
+- `svgPoint()`: the event's point in viewBox coordinates.
+- A `+capture` event modifier.
+
+Unblocks: drag-and-drop, kanban, lang, data-views List, common/drop, all shapes, drawing, and
+most of canvas.
+
+**A4. Render targets in pure-tutuca.**
+- Add tag modules `tutuca/view/{tui,md,js,ps,docx,llm}`, including llm `When`/`Unless` and
+  `toolArg`.
+- Document `renders` as a namespace member.
+- Enable targets per module (a `componentModule({ targets })` option) instead of a
+  process-wide `enableTargets`.
+- tutuca-wasm keeps rendering HTML only.
+
+The renders demos are already ported with `h(...)`, so this is about checked builders and a
+documented member. Unblocks: kanban, json/renders.js and every json component's renders.
+
+**A5. Read what a held component is.**
+- tutuca/data `nameOf(value)` and `fieldsOf(value)`.
+- A `metaOf(value, uri)` usable in queries.
+- A declared `tutuca/meta` host module for agent tools, outlines and data meta.
+- `applyNamed(child, name, args)` → `{ ok } | { err }`.
+
+Unblocks: composition, drawing duplicate/labels, canvas editor/assistant/item/index, llm part
+dispatch, and todo's computed apply. The agent component needs this plus a design decision on
+dynamic dispatch.
+
+**A6. Share code between modules.** Allow value imports of exported helpers and view
+constants from another `.tutuca` module (or `includes` mixins as data). These are copied
+today:
+- demos/workshop: about 150 lines of `src/pure/define-text.js`.
+- thing-tracker: panel chrome, ×5.
+- common/card.js.
+- the data-views pager.
+- drawing/tools.
+
+They also forced single-file ports (todo, music: 2.8k lines).
+
+**A7. `why` as an entry.** Make `why` an entry with `pre`'s signature returning a string, and
+fix the literal case (loader bug L1). Unblocks: Probe's 8 refusals, plus messages in notes,
+kanban, music and drawing.
+
+**A8. Types and checks.**
+- Named `checks` as module helpers referenced from constraints (`{ check: "iso" }`).
+- Per-item constraints (`{ items: { minLength: 1 } }`).
+- Unions of number literals as enums.
+- `keyOf` on `T | null` keeping the null.
+- `[]`/`{}` defaults taking the field's type.
+- An interface-typed field defaulting by making that name in scope.
+- Optional message args.
+
+**A9. tutuca/data and std additions,** deterministic and shared by both runtimes:
+- Text: `split`/`matches` (no regex values), `foldText`/`words`/`compareText`, `padStart`.
+- Dates: civil-date helpers (`dateParts(ms)`, days↔civil).
+- Std host: exact `Math.sqrt`, `Number.NaN`, `Object.is`, `String(unknown)`.
+- Parsing: `parseUrl`, and a `parseJson` that says why.
+- `validateJsonSchema(schema, value)`.
+
+**A10. Files as opaque handles.** Add `targetFiles()`/`droppedFiles()` send args whose items a
+handler can only pass on to a host ask (`readText`). Unblocks thing-tracker, json and schema
+file drops, common/drop and studio.
+
+**A11. Paths on the handle:** `ctx.path` and `ctx.drag.path`. Unblocks lang's drag into a
+hole and composition's own-cell check.
+
+**A12. `extends: "Probe"`,** a data-driven definition merge. Unblocks trail's `probeWith` and
+check.js.
+
+**A13. pure-js: call a method on a union** when every member has the same signature. Makes
+lang's `evaluate(env)` a direct port.
+
+**A14. Handle ergonomics.**
+- A structural `MakeCtx` type that every handler's ctx fits.
+- Helpers that take a `draft(C)` parameter.
+- `ctx.preventDefault()`, applied after the run like `stopNext`.
+- `foreignObject` and `marker` in tutuca/view.
+- `init`'s ctx gets `now()`.
+
+## Bugs found
+
+Loader (src/pure):
+- **L1 (fixed).** A literal `why: "..."` is passed on unchanged, and tutuca calls it, so a failing
+  `pre` throws `handler.why?.call is not a function`. A `why` method is rejected instead.
+  Repro: `scratchpad/repro/why.tutuca.ts`.
+- **L2.** `import type { JsonNull } from "...tutuca"` of a *component* is accepted but typed
+  as a plain record: a field's default becomes a data object. Make it a component type, or
+  reject it.
+- **L3.** A union field `SchemaObject | SchemaNode` (the component implements the interface)
+  isn't assignable to `SchemaNode`. `tutuca.apply` on it picks another component's overload.
+  Repro: `scratchpad/B/r1.tutuca.ts`.
+
+tutuca-wasm:
+- **W1.** An error thrown by a host call inside an entry was reported with its kind
+  ("TagEditor.init: Error: Component … not registered"). **Fixed here** in
+  `js/tutuca-wasm.js`; it now reports the message only, as tutuca JS does.
+- **W2.** tutuca-wasm never reports `foreign-write`, so math's Workbench was ported through
+  `ctx.make` to avoid it.
+- **W3.** A lone surrogate escape in a string literal breaks loading: `"\ud800"` fails
+  `WebAssembly.compile`, and `"\udfff"` traps in `PureJs.analyze`.
+- **W4.** `renders` are ignored. `wasm.start` drops child components given as plain records.
+
+tutuca JS (observations to confirm as intended):
+- A failing `pre` reports but doesn't stop the handler.
+- A message rejected for a bad argument still runs (`setPriorityLevel(5)`).
+- http's `HEADER_DOCS[name]` reads `Object.prototype.constructor` for "constructor".
+
+## Changes outside the ports
+- `tutuca-wasm/test/sweep.test.mjs` also walks `demos/` and `site/examples/`, and enables the
+  render targets so modules with `renders` load (it compares HTML only).
+- `tutuca-wasm/js/tutuca-wasm.js`: the W1 fix. The browser bundle `tutuca-wasm/dist` isn't
+  rebuilt.
+- `biome.json`: the `*.tutuca.ts` override turns off `noUnusedImports` (imports that exist
+  only for `implements`), and `useLiteralKeys`/`useOptionalChain` (pure-js requires
+  `out["k"]` on dictionaries and explicit narrowing).
+
+All checks pass:
+- `node --test test/*/*.test.js`: 1477 pass.
+- `node --test tutuca-wasm/test/`: 80 pass.
+- `npx biome check .`: clean.
+
+The per-unit JSON reports and repros named above (`scratchpad/...`) were kept in the
+session's scratchpad, not the repository. The per-unit JSON reports (blockers with examples, parity notes, the asks each page must
+answer) and the parity scripts are in the session's scratchpad: `reports/{A..F}.json`,
+`parity.mjs`, and the group variants under `A/`, `B/`, `d/`, `e/`.
