@@ -9,6 +9,10 @@
   error of a message refused for its `pre`, and `tutuca.apply`'s ContractError, say them after
   the issue (`Gate.raise: pre (9 + 5 is over 10)`) in tutuca-wasm too, which now knows each
   message's why. The model's `why` is the words, true for an entry, or null.
+- **pure-tutuca: `ctx.path` and `ctx.drag.path`**, the keys from the root to the handling
+  component and to the component a drag started in (`["root", "kids", 0]`), which a handler
+  compares: a drop into the dragged component's own subtree, a drop of one's own child. In
+  tutuca JS they are read from the DispatchPaths of tutuca's ctx; the same in tutuca-wasm.
 - **pure-tutuca: `tutuca.applyNamed(child, name, args)`** applies a pure message by a name the
   code computes and gives `{ ok: the child after it }` or `{ err: what its error says }`, never
   throwing and changing nothing it's given (a draft child is applied as it is now). Typed by one

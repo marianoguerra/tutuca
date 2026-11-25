@@ -556,7 +556,7 @@ const buildHost = (decl, hostModules = []) => {
 					continue;
 				}
 				handles[name] =
-					`{ readonly sourceKey: ${sk}; readonly drag: { type: string | null; value: unknown; key: number | string | null } | null; notify(name: ${quoted(notifiesOf(c.name))}, args?: unknown[]): void; ask(name: ${quoted(asksOf(c.name))}, args?: unknown[], options?: { detached?: boolean }): number; reply(name: string, args?: unknown[]): void; cancel(id: number): void; readonly request: number | null; stopNext(): void; uuid(): string; now(): number; log(value: unknown): void; tryMake(name: string, fields?: unknown): { ok: unknown; err?: undefined } | { ok?: undefined; err: { error: string; issues: unknown[] } }; componentNames(walk?: boolean): string[]; metaOf(name: string, uri: string): unknown; sendAt(name: string, args: unknown[], path: string | number | { item: string; key: number | string } | { seqItem: string; keyField: string } | (string | number | { item: string; key: number | string } | { seqItem: string; keyField: string })[], watch?: { settled?: string; progress?: string; timeout?: number; detached?: boolean }): number | undefined; ${makes.join("; ")} }`;
+					`{ readonly sourceKey: ${sk}; readonly path: readonly (string | number)[]; readonly drag: { type: string | null; value: unknown; key: number | string | null; path: readonly (string | number)[] } | null; notify(name: ${quoted(notifiesOf(c.name))}, args?: unknown[]): void; ask(name: ${quoted(asksOf(c.name))}, args?: unknown[], options?: { detached?: boolean }): number; reply(name: string, args?: unknown[]): void; cancel(id: number): void; readonly request: number | null; stopNext(): void; uuid(): string; now(): number; log(value: unknown): void; tryMake(name: string, fields?: unknown): { ok: unknown; err?: undefined } | { ok?: undefined; err: { error: string; issues: unknown[] } }; componentNames(walk?: boolean): string[]; metaOf(name: string, uri: string): unknown; sendAt(name: string, args: unknown[], path: string | number | { item: string; key: number | string } | { seqItem: string; keyField: string } | (string | number | { item: string; key: number | string } | { seqItem: string; keyField: string })[], watch?: { settled?: string; progress?: string; timeout?: number; detached?: boolean }): number | undefined; ${makes.join("; ")} }`;
 				nondeterministic.push(`${name}.uuid`, `${name}.now`);
 			}
 		}
@@ -1213,6 +1213,33 @@ const callQueries = (c, queries, decl, components) => {
 	return out;
 };
 
+// The keys from the root to the component a path reaches: what a handle's path is.
+const keysTo = (path) => [...(path?.toNodePath?.().toKeyPath().keys ?? [])];
+// A handler's ctx as a module's code reads it: tutuca's, with path the keys to its component
+// and drag's path the keys to the component the drag started in, values code can compare
+// (tutuca's are DispatchPaths). Its methods run on tutuca's.
+const moduleHandle = (ctx) => {
+	if (ctx === null || typeof ctx !== "object") return ctx;
+	let drag;
+	return new Proxy(ctx, {
+		get(target, prop) {
+			if (prop === "path") return keysTo(target.path);
+			if (prop === "drag") {
+				const d = target.drag;
+				if (d === null || d === undefined) return d;
+				drag ??= Object.freeze({ type: d.type, value: d.value, key: d.key, path: keysTo(d.path) });
+				return drag;
+			}
+			const v = Reflect.get(target, prop, target);
+			return typeof v === "function" ? v.bind(target) : v;
+		},
+	});
+};
+// A handler of a module's (not a pure one's, whose ctx only makes) given its module handle.
+const withHandle = (run) =>
+	function (next, args, ctx) {
+		return run.call(this, next, args, moduleHandle(ctx));
+	};
 // The spec options of a component, from its namespace as compiled: what component() takes.
 const specOptions = (c, ns, decl, components, data) => {
 	const { fields } = fieldsOf(c, decl, components, data);
@@ -1244,12 +1271,18 @@ const specOptions = (c, ns, decl, components, data) => {
 			...(entry.why === undefined ? {} : { why: entry.why }),
 			...(entry.pre === undefined ? {} : { pre: entry.pre }),
 			...(entry.post === undefined ? {} : { post: entry.post }),
-			run,
+			run: info.pure === true || typeof run !== "function" ? run : withHandle(run),
 		};
 	}
 	// An ask's answers: each outcome (ok, error, unhandled) a handler, as run, with tutuca's ctx.
 	const answers = {};
-	for (const h of handlerNames(c, "answers")) answers[h.name] = { ...ns.answers?.[h.name] };
+	for (const h of handlerNames(c, "answers"))
+		answers[h.name] = Object.fromEntries(
+			Object.entries({ ...ns.answers?.[h.name] }).map(([k, f]) => [
+				k,
+				typeof f === "function" ? withHandle(f) : f,
+			]),
+		);
 	return {
 		name: c.name,
 		fields,

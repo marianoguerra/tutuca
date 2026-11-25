@@ -205,6 +205,7 @@ async function walk(modules, type, fields, steps, options) {
 		const kept = (nodes) => nodes.map((n) => n.isConnected);
 		assert.deepEqual(kept(before.wasm), kept(before.js), `${at}: the elements the page kept`);
 	}
+	return s;
 }
 
 describe("tutuca-wasm does what tutuca does", () => {
@@ -530,4 +531,22 @@ describe("tutuca-wasm applies a message by a computed name as tutuca does", () =
 			["actAll", ["turn", [2]]],
 			["actAll", ["turn", [1]]],
 		]));
+});
+
+describe("tutuca-wasm gives a handler the paths tutuca does", () => {
+	test("paths: ctx.path and ctx.drag.path, a drop into its own subtree refused, a drop of its own child", async () => {
+		const s = await walk(["paths"], "Tree", {}, [
+			["drag", [".box", 0], [".box", 2]],
+			["drag", [".box", 2], [".box", 3]],
+			["drag", [".box", 1], [".box", 0]],
+			["drag", [".box", 3], [".box", 1]],
+		]);
+		const said = (box) => [box.said, ...box.kids.flatMap(said)];
+		assert.deepEqual(said(s.js().root), [
+			"already mine: root/kids/0",
+			"root/kids/1 -> root/kids/0",
+			"not into itself: root/kids/0/kids/0",
+			"root/kids/0/kids/0 -> root/kids/1",
+		]);
+	});
 });

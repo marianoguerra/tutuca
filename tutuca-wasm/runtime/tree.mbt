@@ -261,6 +261,8 @@ fn World::deliver(self : World, task : Task) -> Unit {
       if !h.pure {
         let fields = obj_new()
         obj_put(fields, "sourceKey", from_json(source_key_in(through, path)))
+        // Where it is: the keys from the root to its component.
+        obj_put(fields, "path", v_freeze(from_json(Json::array(keys))))
         obj_put(
           fields,
           "drag",
@@ -270,6 +272,14 @@ fn World::deliver(self : World, task : Task) -> Unit {
               obj_put(d, "type", drag.type_)
               obj_put(d, "value", drag.value)
               obj_put(d, "key", from_json(source_key_in(drag.path, path)))
+              // The keys to the component the drag started in.
+              obj_put(
+                d,
+                "path",
+                v_freeze(
+                  from_json(Json::array(to_key_path(to_node_path(drag.path)))),
+                ),
+              )
               d
             }
             _ => null_()

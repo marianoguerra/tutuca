@@ -1,0 +1,85 @@
+{
+ "codes": [],
+ "model": {
+  "format": 2,
+  "components": [
+   {
+    "name": "Box",
+    "fields": [
+     {
+      "name": "name",
+      "type": "string",
+      "constraints": null,
+      "default": null,
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "kids",
+      "type": "Box[]",
+      "constraints": null,
+      "default": null,
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "said",
+      "type": "string",
+      "constraints": null,
+      "default": null,
+      "sync": null,
+      "public": false
+     }
+    ],
+    "queries": [],
+    "messages": [
+     {
+      "name": "drop",
+      "args": "[]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     }
+    ],
+    "invariants": [],
+    "views": [
+     "main"
+    ],
+    "meta": null,
+    "implements": []
+   },
+   {
+    "name": "Tree",
+    "fields": [
+     {
+      "name": "root",
+      "type": "Box",
+      "constraints": null,
+      "default": null,
+      "sync": null,
+      "public": false
+     }
+    ],
+    "queries": [],
+    "messages": [],
+    "invariants": [],
+    "views": [
+     "main"
+    ],
+    "meta": null,
+    "implements": []
+   }
+  ],
+  "interfaces": [],
+  "metaSchemas": [],
+  "register": null,
+  "entries": {
+   "Box.on.drop.run": "void",
+   "Tree.init": "void"
+  }
+ }
+}

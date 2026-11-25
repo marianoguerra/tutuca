@@ -63,9 +63,11 @@ pure-js checks each entry against the signature its path gives it:
 | `C.init` | read C | `next`: draft C, `ctx`: its init handle | void |
 
 `ctx` is tutuca's handler context, typed by a handle made for each handler: `sourceKey` (a number when the handler says
-`sourceKey: { keyOf: "f" }`), `drag` (in a drag event, what is dragged: its `type`, the
-`data-dragtype`, its `value` when the drag started and its `key`, the key of the child it came
-from, null from elsewhere; null with no drag), `notify(name, args)` with the names of the `<C>Notifies`
+`sourceKey: { keyOf: "f" }`), `path` (the keys from the root to the handling component, `["root",
+"kids", 0]`, as values code compares), `drag` (in a drag event, what is dragged: its `type`, the
+`data-dragtype`, its `value` when the drag started, its `key`, the key of the child it came
+from, null from elsewhere, and its `path`, the keys to the component the drag started in, so
+`ctx.path` starting with `ctx.drag.path` is a drop into what's dragged; null with no drag), `notify(name, args)` with the names of the `<C>Notifies`
 interface, `ask(name, args)` with those of `<C>Asks` (whose results type the answers),
 `sendAt(name, args, path)` (a message to the component at path, as tutuca's: `"f"`, `{ item: "f", key }`, `{ seqItem: "f", keyField: "g" }` or an array of steps),
 `log(value)` (in the task's transition's `logs`), `stopNext()`, `uuid()` and `now()`
