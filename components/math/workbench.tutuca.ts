@@ -849,21 +849,21 @@ export const Workbench = {
 		},
 		openProblem: {
 			constraints: { i: { keyOf: "history" } },
-			run(next, [i]: [number], ctx) {
+			run(next, [i]: [number]) {
 				const problem = this.history[i];
 				if (problem === undefined) return;
 				const v = problem.values;
-				// The child made anew from its fields (all it has), not written into: a write into
-				// another component's fields is a foreign write.
-				if (problem.kind === "quadratic")
-					next.quadratic = ctx.make("Quadratic", { a: v[0] ?? 0, b: v[1] ?? 0, c: v[2] ?? 0 });
-				else
-					next.matrix = ctx.make("Matrix2", {
-						a: v[0] ?? 0,
-						b: v[1] ?? 0,
-						c: v[2] ?? 0,
-						d: v[3] ?? 0,
-					});
+				// Written into the child's fields, as JS's Object.assign: both report the foreign write.
+				if (problem.kind === "quadratic") {
+					next.quadratic.a = v[0] ?? 0;
+					next.quadratic.b = v[1] ?? 0;
+					next.quadratic.c = v[2] ?? 0;
+				} else {
+					next.matrix.a = v[0] ?? 0;
+					next.matrix.b = v[1] ?? 0;
+					next.matrix.c = v[2] ?? 0;
+					next.matrix.d = v[3] ?? 0;
+				}
 				next.tab = problem.kind;
 			},
 		},

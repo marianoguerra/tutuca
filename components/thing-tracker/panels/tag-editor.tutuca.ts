@@ -1,8 +1,7 @@
 // Creates or edits a tag and the things in it
 // (components/thing-tracker/panels/tag-editor.js as a pure-tutuca module). The panel's chrome
-// and closing messages (panel.js) and the search of model.js are this module's own: component
-// modules share only types.
-import { foldText, words } from "tutuca/data";
+// (panel.tutuca.ts) and the search of model.js (search.tutuca.ts) are imported; its closing
+// messages (panel.js's closing()) are its own.
 import {
 	button,
 	div,
@@ -24,18 +23,10 @@ import {
 	ul,
 	when,
 } from "tutuca/view";
+import { MUTED } from "../common.tutuca.ts";
 import type { EmojiPicker } from "../emoji-picker.tutuca.ts";
-
-const MUTED = "text-base-content/60";
-
-/** s as model.js's normalize gives it: lowercased, without its diacritics, trimmed. */
-function normalize(s: string): string {
-	return foldText(s);
-}
-/** The words of a query, normalized (model.js's terms). */
-function terms(q: string): string[] {
-	return words(foldText(q));
-}
+import { panel } from "../panel.tutuca.ts";
+import { normalize, terms } from "../search.tutuca.ts";
 
 export type Member = { id: string; emoji: string; title: string; checked: boolean };
 
@@ -52,86 +43,6 @@ function scoreOf(m: Readonly<Member>, query: string): number {
 			if (title.includes(part)) return score + 12;
 			return 0;
 		}, 1) - 1
-	);
-}
-
-/** The chrome of a full screen panel (panel.js); progress "" for none. */
-function panel(
-	title: unknown,
-	description: unknown,
-	extra: unknown,
-	progress: unknown,
-	body: unknown,
-	foot: unknown[],
-): unknown {
-	return div(
-		{
-			class: "absolute inset-0 z-40 flex flex-col bg-base-100",
-			role: "dialog",
-			"aria-modal": "true",
-			"on:keydown": send("key", eventKey()),
-		},
-		header(
-			{ class: "shrink-0 border-b border-base-300 pt-2 pb-2" },
-			div(
-				{ class: "mx-auto flex max-w-2xl items-center gap-2 px-3" },
-				button(
-					{
-						class: "btn btn-ghost btn-square",
-						"aria-label": "Close",
-						"on:click": send("requestClose"),
-					},
-					"✕",
-				),
-				div(
-					{ class: "min-w-0 flex-1" },
-					div({ class: "truncate text-sm font-medium" }, title),
-					when(description, div({ class: `truncate text-xs ${MUTED}` }, description), ""),
-				),
-				extra,
-			),
-		),
-		progress === ""
-			? ""
-			: div(
-					{ class: "h-0.5 bg-base-200" },
-					div({ class: "h-full bg-primary transition-all", style: progress }),
-				),
-		div(
-			{ class: "min-h-0 flex-1 overflow-y-auto overscroll-contain" },
-			div({ class: "mx-auto max-w-2xl px-4 py-4" }, body),
-		),
-		footer(
-			{ class: "shrink-0 border-t border-base-300 pt-3 pb-3" },
-			div({ class: "mx-auto flex max-w-2xl gap-2 px-4" }, ...foot),
-		),
-		when(
-			field("confirming"),
-			div(
-				{ class: "absolute inset-0 z-50 flex items-center justify-center bg-black/50 p-4" },
-				div(
-					{
-						class:
-							"grid w-full max-w-xs gap-4 rounded-lg border border-base-300 bg-base-100 p-6 shadow-lg",
-						role: "alertdialog",
-					},
-					div(
-						{ class: "flex flex-col gap-2" },
-						h2({ class: "text-lg leading-none font-semibold" }, field("confirmTitle")),
-						p({ class: `text-sm ${MUTED}` }, field("confirmText")),
-					),
-					div(
-						{ class: "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" },
-						button(
-							{ class: "btn btn-outline btn-sm", "on:click": send("keepEditing") },
-							field("keepLabel"),
-						),
-						button({ class: "btn btn-error btn-sm", "on:click": send("discard") }, "Discard"),
-					),
-				),
-			),
-			"",
-		),
 	);
 }
 

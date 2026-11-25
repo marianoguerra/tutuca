@@ -4,15 +4,16 @@
 // a view and an edit view for each notation (Lisp, Python, JavaScript and Forth), named like
 // viewLisp or editForth, and Editor pushes the one its two toggles pick above the whole tree.
 //
-// Evaluating: pure-js calls no method on a union (a field is Hole | Expr, so it starts as a
-// hole), but reads a getter on one, so each node compiles itself (its code getter) to postfix
-// code its parent's code embeds, jumps for and, or and if, and Editor runs the program's code
-// on a stack: the same values and the same first error, in the order index.js evaluates them.
+// Evaluating: every node has evaluate(env), as in index.js, a query that gives its value or the
+// error that stopped it (index.js throws a LangError), the first one in the order index.js
+// evaluates them; Program runs its statements in order, each adding its name to the env.
 //
-// Moving a node by dragging it into a hole (Hole's dropNode, Editor's placeNode, every node's
-// placeNode and placeAt) is left out: it needs the paths of the hole and of the dragged node.
+// Moving a node by dragging it into a hole: Hole's dropNode tells the editor the keys of the
+// dragged node and of the hole (ctx.drag.path, ctx.path), and Editor's placeNode puts it there
+// with placeAt, which every node takes. What index.js finds by reflection (the node at keys,
+// specOf(...).name), each node says itself: nodeAt(keys), the expression at keys below it.
 
-import { range } from "tutuca/data";
+import { nameOf, range } from "tutuca/data";
 import {
 	button,
 	div,
@@ -36,34 +37,25 @@ import {
 	when,
 } from "tutuca/view";
 
-// ---- values, code and running it ---------------------------------------------------------
+// ---- values and evaluating ------------------------------------------------------------
 export type Value = number | string | boolean;
-/** One step of a node's code: op says which, and which of the rest it reads. */
-export type Op = {
-	op: string;
-	num: number;
-	str: string;
-	bool: boolean;
-	n: number;
-};
+/** The names a program has assigned so far, and their values. */
+export type Env = { [name: string]: Value };
 export type Outcome = { value: string; error?: undefined } | { value?: undefined; error: string };
 
-/** An expression: what every node but Assign and Program is, by its code. */
+/** An expression: what every node but Assign and Program is, by what it evaluates to. */
 export interface Expr {
-	readonly code: Op[];
+	evaluate(env: Readonly<Env>): Step;
+	/** The expression at keys below it, null when there's none there. */
+	nodeAt(keys: Readonly<Keys>): Hole | Expr | null;
+	/** moved, an expression, in place of the one at keys below it. */
+	placeAt(keys: Keys, moved: Hole | Expr): Pure;
 }
-
-function op(name: string, str: string, n: number): Op {
-	return { op: name, num: 0, str, bool: false, n };
-}
-function pushNum(num: number): Op {
-	return { op: "num", num, str: "", bool: false, n: 0 };
-}
-function pushStr(str: string): Op {
-	return { op: "str", num: 0, str, bool: false, n: 0 };
-}
-function pushBool(bool: boolean): Op {
-	return { op: "bool", num: 0, str: "", bool, n: 0 };
+/** A path's keys: field names and indices. */
+export type Keys = (string | number)[];
+/** Whether keys start with prefix. */
+function startsWith(keys: Readonly<Keys>, prefix: Readonly<Keys>): boolean {
+	return prefix.length <= keys.length && prefix.every((key, i) => keys[i] === key);
 }
 
 function typeOf(v: Value): string {
@@ -80,7 +72,8 @@ function formatValue(v: Value, notation: string): string {
 	return String(v);
 }
 
-type Step = { value: Value; error: string };
+/** A value, or the error that stopped it (error is "" for none). */
+export type Step = { value: Value; error: string };
 function ok(value: Value): Step {
 	return { value, error: "" };
 }
@@ -153,54 +146,6 @@ function builtin(fn: string, args: Value[]): Step {
 	if (fn === "len") return ok(s.length);
 	if (fn === "upper") return ok(s.toUpperCase());
 	return ok(s + String(b));
-}
-
-/** What code leaves on top of the stack, or the error that stopped it. */
-function run(code: readonly Op[]): Step {
-	const stack: Value[] = [];
-	const env: { [name: string]: Value } = {};
-	let skip = 0;
-	let error = "";
-	for (const ins of code) {
-		if (error !== "") continue;
-		if (skip > 0) {
-			skip -= 1;
-			continue;
-		}
-		const kind = ins.op;
-		if (kind === "num") stack.push(ins.num);
-		else if (kind === "str") stack.push(ins.str);
-		else if (kind === "bool") stack.push(ins.bool);
-		else if (kind === "hole") error = "the program has an empty hole";
-		else if (kind === "load") {
-			const v = env[ins.str];
-			if (v === undefined) error = `${ins.str} is not defined`;
-			else stack.push(v);
-		} else if (kind === "store") env[ins.str] = stack.pop() ?? false;
-		else if (kind === "arity") {
-			if (ins.n !== arityOf(ins.str))
-				error = `${ins.str} takes ${arityOf(ins.str)} arguments, got ${ins.n}`;
-		} else if (kind === "call") {
-			const args = stack.splice(stack.length - ins.n, ins.n);
-			const r = builtin(ins.str, args);
-			if (r.error !== "") error = r.error;
-			else stack.push(r.value);
-		} else if (kind === "arith" || kind === "compare") {
-			const b = stack.pop() ?? false;
-			const a = stack.pop() ?? false;
-			const r = kind === "arith" ? arith(ins.str, a, b) : compare(ins.str, a, b);
-			if (r.error !== "") error = r.error;
-			else stack.push(r.value);
-		} else if (kind === "and" || kind === "or") {
-			// The left operand is on top: it's the value when it decides, else the right one is.
-			const a = stack.at(-1) ?? false;
-			if (truthy(a) === (kind === "or")) skip = ins.n;
-			else stack.pop();
-		} else if (kind === "jumpIfNot") {
-			if (!truthy(stack.pop() ?? false)) skip = ins.n;
-		} else if (kind === "jump") skip = ins.n;
-	}
-	return error === "" ? ok(stack.at(-1) ?? false) : fail(error);
 }
 
 // ---- looks ------------------------------------------------------------------------------
@@ -378,7 +323,7 @@ function holeView(notation: string, edit: boolean): unknown {
 		{
 			class:
 				"relative inline-block rounded data-[draggingover=node]:bg-primary/20 data-[draggingover=node]:ring-2 data-[draggingover=node]:ring-primary",
-			"on:drop": send("dropNode"),
+			"on:drop": send("dropNode", eventProperty("ctrlKey"), eventProperty("metaKey")),
 		},
 		button(
 			{
@@ -412,13 +357,24 @@ function holeView(notation: string, edit: boolean): unknown {
 	);
 }
 
-export type Hole = { open: boolean; readonly code: Op[] };
+export type Hole = {
+	open: boolean;
+	evaluate(env: Readonly<Env>): Step;
+	nodeAt(keys: Readonly<Keys>): Hole | Expr | null;
+};
+export interface HoleNotifies {
+	/** To the editor: the node at from was dropped on the hole at to, copied when copy. */
+	placeNode(from: Keys, to: Keys, copy: boolean): void;
+}
 export const Hole = {
 	implements: ["Expr"],
 	defaults: { open: false },
 	queries: {
-		get code(): Op[] {
-			return [op("hole", "", 0)];
+		nodeAt(keys: Readonly<Keys>): Hole | Expr | null {
+			return null;
+		},
+		evaluate(env: Readonly<Env>): Step {
+			return fail("the program has an empty hole");
 		},
 	},
 	views: {
@@ -433,6 +389,29 @@ export const Hole = {
 		editForth: holeView("forth", true),
 	},
 	on: {
+		// A hole's placeNode on its way up to the editor: the nodes it passes leave it alone.
+		placeNode: { changes: [], run(next, [from, to, copy]: [Keys, Keys, boolean]) {} },
+		// What the editor applies to move a node: it goes at keys below this one.
+		placeAt: {
+			pure: true,
+			changes: [],
+			pre(prev, [keys, moved]: [Keys, Hole | Expr]) {
+				return keys.length > 0 && prev.nodeAt(keys) !== null;
+			},
+			run(next, [keys, moved]: [Keys, Hole | Expr]) {
+				// Nothing below it is an expression: pre never holds.
+			},
+		},
+		// A node dropped here: the editor, which holds both places, moves it, or copies it on
+		// Ctrl. Other drags are ignored.
+		dropNode: {
+			changes: [],
+			run(next, [ctrl, meta]: [unknown, unknown], ctx) {
+				const drag = ctx.drag;
+				if (drag === null || drag.type !== "node") return;
+				ctx.notify("placeNode", [[...drag.path], [...ctx.path], ctrl === true || meta === true]);
+			},
+		},
 		toggle: {
 			post(prev, next, []: []) {
 				return next.open === !prev.open;
@@ -484,7 +463,13 @@ function numView(edit: boolean): unknown {
 }
 
 // text is what the user typed; value follows it whenever it reads as a number.
-export type Num = { value: number; text: string; readonly textClass: string; readonly code: Op[] };
+export type Num = {
+	value: number;
+	text: string;
+	readonly textClass: string;
+	evaluate(env: Readonly<Env>): Step;
+	nodeAt(keys: Readonly<Keys>): Hole | Expr | null;
+};
 export const Num = {
 	implements: ["Expr"],
 	// What textClass can be.
@@ -497,11 +482,14 @@ export const Num = {
 		},
 	},
 	queries: {
+		nodeAt(keys: Readonly<Keys>): Hole | Expr | null {
+			return null;
+		},
 		get textClass(): string {
 			return Number.isFinite(asNumber(this.text)) ? NUM_TEXT : NUM_TEXT_BAD;
 		},
-		get code(): Op[] {
-			return [pushNum(this.value)];
+		evaluate(env: Readonly<Env>): Step {
+			return ok(this.value);
 		},
 	},
 	views: {
@@ -516,6 +504,19 @@ export const Num = {
 		editForth: numView(true),
 	},
 	on: {
+		// A hole's placeNode on its way up to the editor: the nodes it passes leave it alone.
+		placeNode: { changes: [], run(next, [from, to, copy]: [Keys, Keys, boolean]) {} },
+		// What the editor applies to move a node: it goes at keys below this one.
+		placeAt: {
+			pure: true,
+			changes: [],
+			pre(prev, [keys, moved]: [Keys, Hole | Expr]) {
+				return keys.length > 0 && prev.nodeAt(keys) !== null;
+			},
+			run(next, [keys, moved]: [Keys, Hole | Expr]) {
+				// Nothing below it is an expression: pre never holds.
+			},
+		},
 		setText: {
 			post(prev, next, [text]: [string]) {
 				return next.text === text;
@@ -555,13 +556,20 @@ function boolView(notation: string, edit: boolean): unknown {
 		: span({ class: TEXT_BOOL }, text);
 }
 
-export type Bool = { value: boolean; readonly code: Op[] };
+export type Bool = {
+	value: boolean;
+	evaluate(env: Readonly<Env>): Step;
+	nodeAt(keys: Readonly<Keys>): Hole | Expr | null;
+};
 export const Bool = {
 	implements: ["Expr"],
 	defaults: { value: false },
 	queries: {
-		get code(): Op[] {
-			return [pushBool(this.value)];
+		nodeAt(keys: Readonly<Keys>): Hole | Expr | null {
+			return null;
+		},
+		evaluate(env: Readonly<Env>): Step {
+			return ok(this.value);
 		},
 	},
 	views: {
@@ -576,6 +584,19 @@ export const Bool = {
 		editForth: boolView("forth", true),
 	},
 	on: {
+		// A hole's placeNode on its way up to the editor: the nodes it passes leave it alone.
+		placeNode: { changes: [], run(next, [from, to, copy]: [Keys, Keys, boolean]) {} },
+		// What the editor applies to move a node: it goes at keys below this one.
+		placeAt: {
+			pure: true,
+			changes: [],
+			pre(prev, [keys, moved]: [Keys, Hole | Expr]) {
+				return keys.length > 0 && prev.nodeAt(keys) !== null;
+			},
+			run(next, [keys, moved]: [Keys, Hole | Expr]) {
+				// Nothing below it is an expression: pre never holds.
+			},
+		},
 		toggle: {
 			post(prev, next, []: []) {
 				return next.value === !prev.value;
@@ -615,17 +636,25 @@ function strView(notation: string, edit: boolean): unknown {
 	]);
 }
 
-export type Str = { value: string; readonly quoted: string; readonly code: Op[] };
+export type Str = {
+	value: string;
+	readonly quoted: string;
+	evaluate(env: Readonly<Env>): Step;
+	nodeAt(keys: Readonly<Keys>): Hole | Expr | null;
+};
 export const Str = {
 	implements: ["Expr"],
 	defaults: { value: "" },
 	queries: {
+		nodeAt(keys: Readonly<Keys>): Hole | Expr | null {
+			return null;
+		},
 		// JSON's escapes are close enough to Lisp's, Python's and JavaScript's.
 		get quoted(): string {
 			return JSON.stringify(this.value) ?? "";
 		},
-		get code(): Op[] {
-			return [pushStr(this.value)];
+		evaluate(env: Readonly<Env>): Step {
+			return ok(this.value);
 		},
 	},
 	views: {
@@ -640,6 +669,19 @@ export const Str = {
 		editForth: strView("forth", true),
 	},
 	on: {
+		// A hole's placeNode on its way up to the editor: the nodes it passes leave it alone.
+		placeNode: { changes: [], run(next, [from, to, copy]: [Keys, Keys, boolean]) {} },
+		// What the editor applies to move a node: it goes at keys below this one.
+		placeAt: {
+			pure: true,
+			changes: [],
+			pre(prev, [keys, moved]: [Keys, Hole | Expr]) {
+				return keys.length > 0 && prev.nodeAt(keys) !== null;
+			},
+			run(next, [keys, moved]: [Keys, Hole | Expr]) {
+				// Nothing below it is an expression: pre never holds.
+			},
+		},
 		setValue: {
 			post(prev, next, [value]: [string]) {
 				return next.value === value;
@@ -670,13 +712,21 @@ function varView(edit: boolean): unknown {
 	return edit ? node(edit, [nameInput("variable")]) : span({ class: TEXT_NAME }, field("name"));
 }
 
-export type Var = { name: string; readonly code: Op[] };
+export type Var = {
+	name: string;
+	evaluate(env: Readonly<Env>): Step;
+	nodeAt(keys: Readonly<Keys>): Hole | Expr | null;
+};
 export const Var = {
 	implements: ["Expr"],
 	defaults: { name: "x" },
 	queries: {
-		get code(): Op[] {
-			return [op("load", this.name, 0)];
+		nodeAt(keys: Readonly<Keys>): Hole | Expr | null {
+			return null;
+		},
+		evaluate(env: Readonly<Env>): Step {
+			const v = env[this.name];
+			return v === undefined ? fail(`${this.name} is not defined`) : ok(v);
 		},
 	},
 	views: {
@@ -691,6 +741,19 @@ export const Var = {
 		editForth: varView(true),
 	},
 	on: {
+		// A hole's placeNode on its way up to the editor: the nodes it passes leave it alone.
+		placeNode: { changes: [], run(next, [from, to, copy]: [Keys, Keys, boolean]) {} },
+		// What the editor applies to move a node: it goes at keys below this one.
+		placeAt: {
+			pure: true,
+			changes: [],
+			pre(prev, [keys, moved]: [Keys, Hole | Expr]) {
+				return keys.length > 0 && prev.nodeAt(keys) !== null;
+			},
+			run(next, [keys, moved]: [Keys, Hole | Expr]) {
+				// Nothing below it is an expression: pre never holds.
+			},
+		},
 		setName: {
 			post(prev, next, [name]: [string]) {
 				return next.name === name;
@@ -771,12 +834,19 @@ export type Arith = {
 	readonly pythonOp: string;
 	readonly jsOp: string;
 	readonly forthOp: string;
-	readonly code: Op[];
+	evaluate(env: Readonly<Env>): Step;
+	nodeAt(keys: Readonly<Keys>): Hole | Expr | null;
 };
 export const Arith = {
 	implements: ["Expr"],
 	defaults: { op: "+" },
 	queries: {
+		nodeAt(keys: Readonly<Keys>): Hole | Expr | null {
+			const k = keys[0];
+			const child = k === "left" ? this.left : k === "right" ? this.right : null;
+			if (child === null) return null;
+			return keys.length === 1 ? child : child.nodeAt(keys.slice(1));
+		},
 		get lispOp(): string {
 			return spelledIn(ARITH_OPS, this.op, "lisp");
 		},
@@ -789,8 +859,11 @@ export const Arith = {
 		get forthOp(): string {
 			return spelledIn(ARITH_OPS, this.op, "forth");
 		},
-		get code(): Op[] {
-			return this.left.code.concat(this.right.code, [op("arith", this.op, 0)]);
+		evaluate(env: Readonly<Env>): Step {
+			const a = this.left.evaluate(env);
+			if (a.error !== "") return a;
+			const b = this.right.evaluate(env);
+			return b.error !== "" ? b : arith(this.op, a.value, b.value);
 		},
 	},
 	views: {
@@ -805,6 +878,24 @@ export const Arith = {
 		editForth: binaryView(ARITH_OPS, "forth", true),
 	},
 	on: {
+		// A hole's placeNode on its way up to the editor: the nodes it passes leave it alone.
+		placeNode: { changes: [], run(next, [from, to, copy]: [Keys, Keys, boolean]) {} },
+		// What the editor applies to move a node: it goes at keys below this one.
+		placeAt: {
+			pure: true,
+			changes: [],
+			pre(prev, [keys, moved]: [Keys, Hole | Expr]) {
+				return keys.length > 0 && prev.nodeAt(keys) !== null;
+			},
+			run(next, [keys, moved]: [Keys, Hole | Expr]) {
+				if (keys[0] === "left")
+					next.left =
+						keys.length === 1 ? moved : tutuca.apply(this.left, "placeAt", keys.slice(1), moved);
+				else if (keys[0] === "right")
+					next.right =
+						keys.length === 1 ? moved : tutuca.apply(this.right, "placeAt", keys.slice(1), moved);
+			},
+		},
 		setOp: {
 			post(prev, next, [o]: ["+" | "-" | "*" | "/" | "%"]) {
 				return next.op === o;
@@ -830,12 +921,19 @@ export type Compare = {
 	readonly pythonOp: string;
 	readonly jsOp: string;
 	readonly forthOp: string;
-	readonly code: Op[];
+	evaluate(env: Readonly<Env>): Step;
+	nodeAt(keys: Readonly<Keys>): Hole | Expr | null;
 };
 export const Compare = {
 	implements: ["Expr"],
 	defaults: { op: "<" },
 	queries: {
+		nodeAt(keys: Readonly<Keys>): Hole | Expr | null {
+			const k = keys[0];
+			const child = k === "left" ? this.left : k === "right" ? this.right : null;
+			if (child === null) return null;
+			return keys.length === 1 ? child : child.nodeAt(keys.slice(1));
+		},
 		get lispOp(): string {
 			return spelledIn(COMPARE_OPS, this.op, "lisp");
 		},
@@ -848,8 +946,11 @@ export const Compare = {
 		get forthOp(): string {
 			return spelledIn(COMPARE_OPS, this.op, "forth");
 		},
-		get code(): Op[] {
-			return this.left.code.concat(this.right.code, [op("compare", this.op, 0)]);
+		evaluate(env: Readonly<Env>): Step {
+			const a = this.left.evaluate(env);
+			if (a.error !== "") return a;
+			const b = this.right.evaluate(env);
+			return b.error !== "" ? b : compare(this.op, a.value, b.value);
 		},
 	},
 	views: {
@@ -864,6 +965,24 @@ export const Compare = {
 		editForth: binaryView(COMPARE_OPS, "forth", true),
 	},
 	on: {
+		// A hole's placeNode on its way up to the editor: the nodes it passes leave it alone.
+		placeNode: { changes: [], run(next, [from, to, copy]: [Keys, Keys, boolean]) {} },
+		// What the editor applies to move a node: it goes at keys below this one.
+		placeAt: {
+			pure: true,
+			changes: [],
+			pre(prev, [keys, moved]: [Keys, Hole | Expr]) {
+				return keys.length > 0 && prev.nodeAt(keys) !== null;
+			},
+			run(next, [keys, moved]: [Keys, Hole | Expr]) {
+				if (keys[0] === "left")
+					next.left =
+						keys.length === 1 ? moved : tutuca.apply(this.left, "placeAt", keys.slice(1), moved);
+				else if (keys[0] === "right")
+					next.right =
+						keys.length === 1 ? moved : tutuca.apply(this.right, "placeAt", keys.slice(1), moved);
+			},
+		},
 		setOp: {
 			post(prev, next, [o]: ["<" | "<=" | ">" | ">=" | "==" | "!="]) {
 				return next.op === o;
@@ -890,12 +1009,19 @@ export type Logic = {
 	readonly pythonOp: string;
 	readonly jsOp: string;
 	readonly forthOp: string;
-	readonly code: Op[];
+	evaluate(env: Readonly<Env>): Step;
+	nodeAt(keys: Readonly<Keys>): Hole | Expr | null;
 };
 export const Logic = {
 	implements: ["Expr"],
 	defaults: { op: "and" },
 	queries: {
+		nodeAt(keys: Readonly<Keys>): Hole | Expr | null {
+			const k = keys[0];
+			const child = k === "left" ? this.left : k === "right" ? this.right : null;
+			if (child === null) return null;
+			return keys.length === 1 ? child : child.nodeAt(keys.slice(1));
+		},
 		get lispOp(): string {
 			return spelledIn(LOGIC_OPS, this.op, "lisp");
 		},
@@ -908,9 +1034,12 @@ export const Logic = {
 		get forthOp(): string {
 			return spelledIn(LOGIC_OPS, this.op, "forth");
 		},
-		get code(): Op[] {
-			const right = this.right.code;
-			return this.left.code.concat([op(this.op, "", right.length)], right);
+		// and and or short-circuit and give back one of their operands, as in Python.
+		evaluate(env: Readonly<Env>): Step {
+			const a = this.left.evaluate(env);
+			if (a.error !== "") return a;
+			if (this.op === "and") return truthy(a.value) ? this.right.evaluate(env) : a;
+			return truthy(a.value) ? a : this.right.evaluate(env);
 		},
 	},
 	views: {
@@ -925,6 +1054,24 @@ export const Logic = {
 		editForth: binaryView(LOGIC_OPS, "forth", true),
 	},
 	on: {
+		// A hole's placeNode on its way up to the editor: the nodes it passes leave it alone.
+		placeNode: { changes: [], run(next, [from, to, copy]: [Keys, Keys, boolean]) {} },
+		// What the editor applies to move a node: it goes at keys below this one.
+		placeAt: {
+			pure: true,
+			changes: [],
+			pre(prev, [keys, moved]: [Keys, Hole | Expr]) {
+				return keys.length > 0 && prev.nodeAt(keys) !== null;
+			},
+			run(next, [keys, moved]: [Keys, Hole | Expr]) {
+				if (keys[0] === "left")
+					next.left =
+						keys.length === 1 ? moved : tutuca.apply(this.left, "placeAt", keys.slice(1), moved);
+				else if (keys[0] === "right")
+					next.right =
+						keys.length === 1 ? moved : tutuca.apply(this.right, "placeAt", keys.slice(1), moved);
+			},
+		},
 		setOp: {
 			post(prev, next, [o]: ["and" | "or"]) {
 				return next.op === o;
@@ -996,20 +1143,29 @@ export type If = {
 	cond: Hole | Expr;
 	ifTrue: Hole | Expr;
 	ifFalse: Hole | Expr;
-	readonly code: Op[];
+	evaluate(env: Readonly<Env>): Step;
+	nodeAt(keys: Readonly<Keys>): Hole | Expr | null;
 };
 export const If = {
 	implements: ["Expr"],
 	queries: {
-		get code(): Op[] {
-			const yes = this.ifTrue.code;
-			const no = this.ifFalse.code;
-			return this.cond.code.concat(
-				[op("jumpIfNot", "", yes.length + 1)],
-				yes,
-				[op("jump", "", no.length)],
-				no,
-			);
+		nodeAt(keys: Readonly<Keys>): Hole | Expr | null {
+			const k = keys[0];
+			const child =
+				k === "cond"
+					? this.cond
+					: k === "ifTrue"
+						? this.ifTrue
+						: k === "ifFalse"
+							? this.ifFalse
+							: null;
+			if (child === null) return null;
+			return keys.length === 1 ? child : child.nodeAt(keys.slice(1));
+		},
+		evaluate(env: Readonly<Env>): Step {
+			const cond = this.cond.evaluate(env);
+			if (cond.error !== "") return cond;
+			return truthy(cond.value) ? this.ifTrue.evaluate(env) : this.ifFalse.evaluate(env);
 		},
 	},
 	views: {
@@ -1024,6 +1180,27 @@ export const If = {
 		editForth: ifView("forth", true),
 	},
 	on: {
+		// A hole's placeNode on its way up to the editor: the nodes it passes leave it alone.
+		placeNode: { changes: [], run(next, [from, to, copy]: [Keys, Keys, boolean]) {} },
+		// What the editor applies to move a node: it goes at keys below this one.
+		placeAt: {
+			pure: true,
+			changes: [],
+			pre(prev, [keys, moved]: [Keys, Hole | Expr]) {
+				return keys.length > 0 && prev.nodeAt(keys) !== null;
+			},
+			run(next, [keys, moved]: [Keys, Hole | Expr]) {
+				if (keys[0] === "cond")
+					next.cond =
+						keys.length === 1 ? moved : tutuca.apply(this.cond, "placeAt", keys.slice(1), moved);
+				else if (keys[0] === "ifTrue")
+					next.ifTrue =
+						keys.length === 1 ? moved : tutuca.apply(this.ifTrue, "placeAt", keys.slice(1), moved);
+				else if (keys[0] === "ifFalse")
+					next.ifFalse =
+						keys.length === 1 ? moved : tutuca.apply(this.ifFalse, "placeAt", keys.slice(1), moved);
+			},
+		},
 		clear: {
 			swap: true,
 			run(next, []: [], ctx) {
@@ -1056,16 +1233,34 @@ function callView(notation: string, edit: boolean): unknown {
 	]);
 }
 
-export type Call = { fn: Builtin; args: (Hole | Expr)[]; readonly code: Op[] };
+export type Call = {
+	fn: Builtin;
+	args: (Hole | Expr)[];
+	evaluate(env: Readonly<Env>): Step;
+	nodeAt(keys: Readonly<Keys>): Hole | Expr | null;
+};
 export const Call = {
 	implements: ["Expr"],
 	defaults: { fn: "max", args: [] },
 	queries: {
-		get code(): Op[] {
-			const args = this.args.flatMap((arg) => arg.code);
-			return [op("arity", this.fn, this.args.length)].concat(args, [
-				op("call", this.fn, this.args.length),
-			]);
+		nodeAt(keys: Readonly<Keys>): Hole | Expr | null {
+			const i = keys[1];
+			const arg = keys[0] === "args" && typeof i === "number" ? this.args[i] : undefined;
+			if (arg === undefined) return null;
+			return keys.length === 2 ? arg : arg.nodeAt(keys.slice(2));
+		},
+		evaluate(env: Readonly<Env>): Step {
+			const fn: string = this.fn;
+			const arity = arityOf(fn);
+			if (this.args.length !== arity)
+				return fail(`${fn} takes ${arity} arguments, got ${this.args.length}`);
+			const values: Value[] = [];
+			for (const arg of this.args) {
+				const r = arg.evaluate(env);
+				if (r.error !== "") return r;
+				values.push(r.value);
+			}
+			return builtin(fn, values);
 		},
 	},
 	// Loop state for commas: an argument is last when no other follows it.
@@ -1091,6 +1286,23 @@ export const Call = {
 		editForth: callView("forth", true),
 	},
 	on: {
+		// A hole's placeNode on its way up to the editor: the nodes it passes leave it alone.
+		placeNode: { changes: [], run(next, [from, to, copy]: [Keys, Keys, boolean]) {} },
+		// What the editor applies to move a node: it goes at keys below this one.
+		placeAt: {
+			pure: true,
+			changes: [],
+			pre(prev, [keys, moved]: [Keys, Hole | Expr]) {
+				return keys.length > 0 && prev.nodeAt(keys) !== null;
+			},
+			run(next, [keys, moved]: [Keys, Hole | Expr]) {
+				const i = keys[1];
+				const arg = typeof i === "number" ? this.args[i] : undefined;
+				if (keys[0] !== "args" || typeof i !== "number" || arg === undefined) return;
+				next.args[i] =
+					keys.length === 2 ? moved : tutuca.apply(arg, "placeAt", keys.slice(2), moved);
+			},
+		},
 		// Keeps the arguments that fit the new function and fills the rest with holes.
 		setFn: {
 			post(prev, next, [fn]: [Builtin]) {
@@ -1124,12 +1336,24 @@ function assignView(notation: string, edit: boolean): unknown {
 	return span(value, " ", keyword("VALUE"), " ", name);
 }
 
-export type Assign = { name: string; value: Hole | Expr; readonly code: Op[] };
+export type Assign = {
+	name: string;
+	value: Hole | Expr;
+	execute(env: Readonly<Env>): Step;
+	nodeAt(keys: Readonly<Keys>): Hole | Expr | null;
+};
 export const Assign = {
 	defaults: { name: "x" },
 	queries: {
-		get code(): Op[] {
-			return this.value.code.concat([op("store", this.name, 0)]);
+		nodeAt(keys: Readonly<Keys>): Hole | Expr | null {
+			const k = keys[0];
+			const child = k === "value" ? this.value : null;
+			if (child === null) return null;
+			return keys.length === 1 ? child : child.nodeAt(keys.slice(1));
+		},
+		/** The value its name gets (index.js sets it in env). */
+		execute(env: Readonly<Env>): Step {
+			return this.value.evaluate(env);
 		},
 	},
 	views: {
@@ -1144,6 +1368,21 @@ export const Assign = {
 		editForth: assignView("forth", true),
 	},
 	on: {
+		// A hole's placeNode on its way up to the editor: the nodes it passes leave it alone.
+		placeNode: { changes: [], run(next, [from, to, copy]: [Keys, Keys, boolean]) {} },
+		// What the editor applies to move a node: it goes at keys below this one.
+		placeAt: {
+			pure: true,
+			changes: [],
+			pre(prev, [keys, moved]: [Keys, Hole | Expr]) {
+				return keys.length > 0 && prev.nodeAt(keys) !== null;
+			},
+			run(next, [keys, moved]: [Keys, Hole | Expr]) {
+				if (keys[0] === "value")
+					next.value =
+						keys.length === 1 ? moved : tutuca.apply(this.value, "placeAt", keys.slice(1), moved);
+			},
+		},
 		setName: {
 			post(prev, next, [name]: [string]) {
 				return next.name === name;
@@ -1209,13 +1448,32 @@ function programView(notation: string, edit: boolean): unknown {
 	return div(each(field("statements"), row), ...add, div({ class: "mt-2" }, ...result));
 }
 
-export type Program = { statements: Assign[]; result: Hole | Expr; readonly code: Op[] };
+export type Program = {
+	statements: Assign[];
+	result: Hole | Expr;
+	readonly executed: Step;
+	nodeAt(keys: Readonly<Keys>): Hole | Expr | null;
+};
 export const Program = {
 	defaults: { statements: [] },
 	queries: {
-		// Every statement, in order, then the result.
-		get code(): Op[] {
-			return this.statements.flatMap((s) => s.code).concat(this.result.code);
+		nodeAt(keys: Readonly<Keys>): Hole | Expr | null {
+			if (keys[0] === "result")
+				return keys.length === 1 ? this.result : this.result.nodeAt(keys.slice(1));
+			const i = keys[1];
+			const statement =
+				keys[0] === "statements" && typeof i === "number" ? this.statements[i] : undefined;
+			return statement === undefined || keys.length === 2 ? null : statement.nodeAt(keys.slice(2));
+		},
+		// The value of the result once every statement ran, in order (index.js: execute()).
+		get executed(): Step {
+			const env: Env = {};
+			for (const statement of this.statements) {
+				const r = statement.execute(env);
+				if (r.error !== "") return r;
+				env[statement.name] = r.value;
+			}
+			return this.result.evaluate(env);
 		},
 	},
 	views: {
@@ -1230,6 +1488,27 @@ export const Program = {
 		editForth: programView("forth", true),
 	},
 	on: {
+		// A hole's placeNode on its way up to the editor: the nodes it passes leave it alone.
+		placeNode: { changes: [], run(next, [from, to, copy]: [Keys, Keys, boolean]) {} },
+		// What the editor applies to move a node: it goes at keys below this one.
+		placeAt: {
+			pure: true,
+			changes: [],
+			pre(prev, [keys, moved]: [Keys, Hole | Expr]) {
+				return keys.length > 0 && prev.nodeAt(keys) !== null;
+			},
+			run(next, [keys, moved]: [Keys, Hole | Expr]) {
+				if (keys[0] === "result") {
+					next.result =
+						keys.length === 1 ? moved : tutuca.apply(this.result, "placeAt", keys.slice(1), moved);
+					return;
+				}
+				const i = keys[1];
+				const statement = typeof i === "number" ? this.statements[i] : undefined;
+				if (keys[0] === "statements" && typeof i === "number" && statement !== undefined)
+					next.statements[i] = tutuca.apply(statement, "placeAt", keys.slice(2), moved);
+			},
+		},
 		add: {
 			post(prev, next, []: []) {
 				return next.statements.length === prev.statements.length + 1;
@@ -1262,7 +1541,10 @@ export const Program = {
 			},
 			run(next, [from, onto, half]: [number | null, number, "before" | "after"], ctx) {
 				if (from === null || from === onto) return;
-				if (ctx.drag === null || ctx.drag.type !== "statement") return;
+				// Only this program's own statements: the drag started in it.
+				const drag = ctx.drag;
+				if (drag === null || drag.type !== "statement") return;
+				if (drag.path.length !== ctx.path.length || !startsWith(drag.path, ctx.path)) return;
 				const at = half === "after" ? onto + 1 : onto;
 				const to = from < at ? at - 1 : at;
 				const moved = next.statements.splice(from, 1);
@@ -1323,17 +1605,22 @@ export type Editor = {
 	readonly isPython: boolean;
 	readonly isJs: boolean;
 	readonly isForth: boolean;
+	nodeAt(keys: Readonly<Keys>): Hole | Expr | null;
 };
 export const Editor = {
 	defaults: { mode: "view", notation: "lisp" },
 	sync: { mode: "local", notation: "local" },
 	queries: {
+		// The expression at keys below it (the keys start with "program").
+		nodeAt(keys: Readonly<Keys>): Hole | Expr | null {
+			return keys[0] === "program" ? this.program.nodeAt(keys.slice(1)) : null;
+		},
 		get viewName(): string {
 			return `${this.mode}${suffixOf(this.notation)}`;
 		},
 		// The program's value, or the error that stopped it.
 		get outcome(): Outcome {
-			const r = run(this.program.code);
+			const r = this.program.executed;
 			return r.error === "" ? { value: formatValue(r.value, this.notation) } : { error: r.error };
 		},
 		get output(): string {
@@ -1396,6 +1683,28 @@ export const Editor = {
 		),
 	),
 	on: {
+		// From a hole: the node at from, keys from the root, was dropped on the hole at to. It
+		// moves there, leaving a hole behind, or is copied. A node can't go into a hole inside
+		// itself, and only expressions from this editor's program move.
+		placeNode: {
+			changes: ["program"],
+			run(next, [from, to, copy]: [Keys, Keys, boolean], ctx) {
+				ctx.stopNext();
+				const base = ctx.path;
+				if (!startsWith(from, base) || !startsWith(to, base)) return;
+				const source = from.slice(base.length);
+				const target = to.slice(base.length);
+				if (startsWith(target, source)) return;
+				const moved = this.nodeAt(source);
+				const hole = this.nodeAt(target);
+				if (moved === null || hole === null) return;
+				if (nameOf(moved) === "Hole" || nameOf(hole) !== "Hole") return;
+				const placed = tutuca.apply(this.program, "placeAt", target.slice(1), moved);
+				next.program = copy
+					? placed
+					: tutuca.apply(placed, "placeAt", source.slice(1), ctx.make("Hole"));
+			},
+		},
 		setMode: {
 			run(next, [mode]: ["view" | "edit"]) {
 				next.mode = mode;

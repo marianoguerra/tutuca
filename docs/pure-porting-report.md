@@ -12,6 +12,162 @@ the ports yet. Every port was checked two ways:
 - **Both runtimes**: `tutuca-wasm/test/sweep.test.mjs`, which now also walks `demos/` and
   `site/examples/` (66/66 pass).
 
+## Update: the ports use A2, A6, A13 and the rest
+
+The ports now use what the earlier updates added. Each change below keeps its unit's parity, and
+every module passes `tutuca-wasm/test/sweep.test.mjs`.
+
+**Shared modules (A6).** Code that was copied between modules is now in helpers-only modules,
+imported for its values:
+- `components/common/card.tutuca.ts`, card.js's view parts. `cardHeader` and `titled` take the
+  rest as an array. `titled` sends the click's ctrlKey, metaKey and altKey. Music, http and llm
+  use it.
+- thing-tracker: `panel.tutuca.ts` (the panel chrome copied ×5), `common`, `measure` and
+  `search`.
+- `demos/workshop/define-text.tutuca.ts`, the shelf's copy of `src/pure/define-text.js`.
+- `components/data-views/pager.tutuca.ts`: the pager bar and its arithmetic.
+- A component still declares its own handlers and queries, because a spec is data, not a
+  helper's result.
+
+**Ports split as the JS is:**
+- todo: `dates`, `quickadd` and `common` (helpers), `project`, `task` and `index`.
+  `todo.tutuca.ts` is gone.
+- music: `theory` and `ui` (helpers), `piano`, `guitar`, `select` and `index`.
+
+**Recursion (A2).** The workarounds are gone wherever the recursion is structural:
+- todo's `rows` query: `allTasks`, `hasTaskId` and `taskLine` recurse as common.js does.
+- tree-spec's `find` queries are now one helper.
+- data-views' JsonView walk has no explicit stack now.
+- trail/traces keeps its explicit stack. spans.js recurses through a parent-id search, which
+  isn't structural.
+
+**New and completed ports:**
+- **json and json-schema.**
+  - JsonRoot's `load` is `fromJson`, a recursive helper on `Readonly<MakeCtx>`. SchemaRoot's
+    `load` is read.js's `fromSchema`, its arg checked by `checks.schema`.
+  - The number keywords have the `finiteText` check.
+  - Both drop boxes take `droppedFiles()` and ask `readText`.
+  - New: JsonSchemaEditor (`editor.tutuca.ts`), `infer.tutuca.ts` (recursive
+    `inferSchema`/`merge`) and Studio (`studio.tutuca.ts`).
+  - json-schema's node fields are the union of its 17 node components, as JS's
+    `t.component(SCHEMA_NAMES)`.
+  - One difference is left. `merge` on two same-kind schemas without anyOf that no earlier case
+    handles: JS recurses until the stack overflows, the port returns their union.
+    `inferSchema` never makes such a pair.
+- **todo.**
+  - Calls by name go through `tutuca.applyNamed`.
+  - The dates are the original's checks, `iso` and `isoOrEmpty`.
+  - Messages with computed words say the original's words (A7).
+  - `today` is the day the task is made (init's `ctx.now()`), so TodoTask matches from its
+    defaults.
+  - Left: the field's check is `isoOrEmpty`, so an explicit `""` is filled in, where JS refuses
+    it.
+- **tree-spec:** model.js is `model.tutuca.ts`: layout, routes and curves, with V8's `hypot`
+  written out exactly. `World.load` and `Explorer.load` match model.js on the 13 demo scenarios,
+  under 4 policies (681 cases), in both runtimes.
+- **lang.**
+  - `evaluate(env)` is a direct port (A13: a query called on `Hole | Expr`); the postfix
+    compiler is gone.
+  - Dragging a node into a hole uses `ctx.path`/`ctx.drag.path` (A11). On every node,
+    `nodeAt(keys)` and `placeAt` stand in for JS's reflection.
+- **music.**
+  - `set_chord` says why from its args (A7).
+  - An agent's note names are checked per item (`{ items: { check: "noteName" } }`), and roots
+    by `rootName`, as in JS. A bad note used to mark nothing.
+- **math:** Workbench's `openProblem` writes into the child again, as JS does. Both runtimes
+  report the foreign write (W2), so its normalisation is gone.
+- **thing-tracker:** TrackerApp is ported, in `index.tutuca.ts` with the `model`, `time` and
+  `bundle-defs` modules.
+  - Its refresh, toasts and ids are helpers that take the draft and `Readonly<MakeCtx>`.
+  - Its file input sends `targetFiles()`, and it reads the entry list with
+    `nameOf`/`applyNamed`.
+  - The header lists the differences on malformed input.
+- **http and llm:** all 6 and all 9 cards, plus `components/http/check.tutuca.ts` and
+  `components/llm/transcript.tutuca.ts`.
+  - JSON values and schemas are made through JsonRoot's and JsonSchemaEditor's pure loads.
+  - JS's `specOf`, `canApply` and `apply` become `nameOf`, `fieldsOf` and `applyNamed`.
+  - Left: a tool call's JSON holds pi-ai's `arguments` under another key, because pure-js
+    reserves the name; the summary text is JS's.
+  - ToolDefinition and StructuredOutput made from defaults render in the port, where JS throws.
+- **data-views:** JsonView shows JSON.parse's own message (`parseJsonResult`). DataTable's
+  cells recurse into nested lists as `String` does; the port used to print them as JSON.
+- **trail:** Probe and CheckingProbe are in one module, `trail.tutuca.ts`, because `extends`
+  needs a base of the same module.
+  - Every refusal is a `pre` with a `why`.
+  - The agent tools' queries with arguments are ported.
+- **composition:** Notebook, Cell, Picker and TrackerCell (`index.tutuca.ts`).
+  - Cell labels read the content with `nameOf`, `metaOf` and `fieldsOf` in a query.
+  - The notebook checks a dragged cell is its own with `ctx.drag.path`/`ctx.path`.
+  - Left: there's no drawing cell, because Drawing isn't ported. The picker's labels are
+    constants. A todos cell's day is UTC, where JS's is local.
+- **canvas:** Arrow has a parity unit now.
+
+**Parity table changes:**
+- Exclusions removed:
+  - the json and json-schema drop skips, `NO_DROP`;
+  - todo's TodoTask `noDefaults`;
+  - lang's skipped sequence and its drag-into-hole divergence;
+  - math's foreign-write normalisation;
+  - data-views' "Not JSON" html normalisation;
+  - http's and llm's `onlyStories`;
+  - the todos of Arrow, JsonRoot/SchemaRoot load, the http cards, the llm cards and TrackerApp.
+- New units: the JSON Schema editor and studio, `todo/task.js`, `todo/project.js`, music's
+  piano, guitar and select, thing-tracker's index, `llm/transcript.js`, `trail/trail.js`,
+  `trail/check.js` and composition.
+- Exclusions added, each named:
+  - `portArgs.dropFile`: the files as an arg;
+  - `portArgs.fold`: data-views' modifier keys as args;
+  - llm `noDefaults` for ToolDefinition and StructuredOutput;
+  - composition's drawing cell: `bookOnly` JS Drawing, `NO_DRAWING`, and one divergence.
+- A json renders todo.
+- `parity-helpers.js` has a `dropFiles` op, and `parity-fixtures.js` has `ProbeTools`.
+
+**Still blocked:**
+- **List (data-views):** its notifies are named by its `name` field (`move_<name>`), and a
+  pure-tutuca notify's name is literal. Repro: `scratchpad/f5/notify-name.tutuca.ts`.
+- **Drawing:** not attempted this round. Its remaining gaps (conditional preventDefault, a
+  `why` per message, nameOf/fieldsOf) are filled now, so it is next. Polyline's odd count via a
+  named check is still to do in `drawing/shapes.tutuca.ts`.
+- **canvas Item, ComponentEditor and Canvas.**
+  - Item needs:
+    - `viewsOf` or `hasView(value, name)` of a held component;
+    - `queryNamed(value, name)`, the read twin of `applyNamed`;
+    - send args about the pressed element (`targetMatches(selector)`, a closest box's height);
+    - a focus-after-render effect;
+    - Agent.
+  - ComponentEditor needs a `tutuca/meta` host module (planToolCall, toolsFor, settledText,
+    pageOutline on a held component), `ctx.scope.path` and a held component as plain data.
+  - Canvas needs what Item needs. Repros: `scratchpad/f8/`.
+- **Trail and Agent:** Trail holds Agents and writes into their Probes, and Agent isn't ported.
+- **Renders (A4):** json and kanban.
+
+**Loader findings (`src/pure`, not changed):**
+- **L6.** `flattenValueImports` resolves a value import inside an imported module against the
+  top importer's folder. Repro: `scratchpad/tt/nested/repro.mjs`.
+- **L7.** `import type` of a component whose type names a type its own module imported from a
+  third module throws "there is no type X" in pure-js's `host.js`, where it should bring the
+  type along. The same happens for an imported component's pure-message arg types (piano's
+  `Paint`), JsonSchemaEditor's `SchemaRoot` and TodoApp's `TodoTask`. The ports import the type
+  themselves as a workaround. Repros: `scratchpad/tt/l7/`, `scratchpad/f3/repro/a,b,c`,
+  `scratchpad/f10/`.
+- **L8.** A value import of a helper whose signature names a component (`fromJson():
+  JsonNull | JsonValue`) copies that component into the importer, which then lists it as its
+  own. An `import type` beside it is rejected as declared twice. That is why json-schema makes
+  JSON values through a JsonRoot's load rather than importing `fromJson`. Repro:
+  `scratchpad/exp/repro-a6-brings-component.tutuca.ts`.
+- **L9.** An `import type` of a type that a value import also brings is rejected as declared
+  twice, though it is the same declaration. Repro: `scratchpad/f3/repro/t1,t2`.
+- **L10.** A zero-argument query method (`toJson(): number`) type-checks, but tutuca JS can't
+  call it ("this.toJson is not a function"). Repro: `scratchpad/f6-repro-query-method.tutuca.ts`.
+- Also found:
+  - A brought helper's private names enter the importer's namespace and can clash with its
+    locals.
+  - `extends` takes only a base of the same module.
+  - `${x}` of a string-literal union is a `template-type` error.
+  - `Readonly<A> | null` as a helper param is `immutable-argument`; write `Readonly<A | null>`.
+  - A view constant used by two components is one node, so they share data-eids. The http
+    ports write such parts as functions.
+
 ## Update: A7, A8 (checks), A5 (applyNamed), A11, A12 and A14 implemented
 
 In tutuca JS, the loader and tutuca-wasm, each with a conformance module
@@ -179,27 +335,31 @@ the arg and then fails when the child's `apply` throws.
 | demos/paths/examples.js | demos/paths/examples.tutuca.ts + examples-workspace.tutuca.ts | 34 (two `Page`s, so two modules) |
 | demos/workshop/shelf.js | demos/workshop/shelf.tutuca.ts | 2 |
 | demos/renders/examples/{counter,composed,todo-list}.js | demos/renders/examples/*.tutuca.ts | 4, all 7 targets via `h(...)` |
-| components/todo/* (6 files) | components/todo/todo.tutuca.ts | 4 |
+| components/todo/* (6 files) | components/todo/{index,task,project,common,dates,quickadd}.tutuca.ts | 4 |
 | components/notes (add_notes made non-pure) | components/notes/notes.tutuca.ts | 2 |
 | components/kanban (HTML only) | components/kanban/kanban.tutuca.ts | 3 |
 | components/math/* | components/math/workbench.tutuca.ts | 4 |
-| components/music/* (6 files) | components/music/index.tutuca.ts | 9 |
-| components/canvas/layout.js | components/canvas/layout.tutuca.ts | 5 |
-| components/thing-tracker: prompt, rows, emoji-picker, 5 panels | next to each, `*.tutuca.ts` | 12 |
-| components/json/index.js (no load/renders) | components/json/index.tutuca.ts | 10 |
-| components/json-schema/index.js (no load) | components/json-schema/index.tutuca.ts | 20 |
-| components/data-views (JsonView, DataTable) | components/data-views/index.tutuca.ts | 2 |
-| components/http (HttpHeader), components/llm (3 messages) | index.tutuca.ts in each | 4 |
-| components/lang (no drag-into-hole) | components/lang/index.tutuca.ts | 13 |
-| components/markdown, tree-spec, tutuca-dev/path-tree-app | index / path-tree-app .tutuca.ts | 17 |
-| components/trail/tree.js, traces.js | tree.tutuca.ts, traces.tutuca.ts | 3 |
+| components/music/* (6 files) | components/music/{index,theory,ui,piano,guitar,select}.tutuca.ts | 9 |
+| components/canvas/layout.js, shapes.js (Text, Arrow) | layout.tutuca.ts, shapes.tutuca.ts | 7 |
+| components/thing-tracker (all) | next to each, `*.tutuca.ts`, plus panel/common/measure/search/model/time/bundle-defs | 13 |
+| components/json/index.js (no renders) | components/json/index.tutuca.ts | 10 |
+| components/json-schema/{index,read,editor,infer,studio}.js | index, editor, infer, studio .tutuca.ts | 22 |
+| components/data-views (JsonView, DataTable) | components/data-views/index.tutuca.ts + pager.tutuca.ts | 2 |
+| components/http (all), components/llm (all, transcript) | index.tutuca.ts in each, http/check, llm/transcript | 18 |
+| components/lang | components/lang/index.tutuca.ts | 13 |
+| components/markdown, tree-spec (with model.js), tutuca-dev/path-tree-app | index / model / path-tree-app .tutuca.ts | 17 |
+| components/trail/tree.js, traces.js, trail.js (Probe), check.js | tree, traces, trail .tutuca.ts | 5 |
+| components/composition | components/composition/index.tutuca.ts | 4 |
+| components/common/card.js (view parts) | components/common/card.tutuca.ts | helpers |
 
 Rewrites that were needed to port faithfully, in many modules:
 - `ctx.event` reads became send args.
-- Recursion became queries that compose their children's answers, or explicit stacks.
+- Recursion became queries that compose their children's answers, or explicit stacks (since
+  undone where it is structural: see the latest update).
 - Regex and Date became string and civil-date code, fuzzed against the originals (dates on
   11k–50k inputs, lang on 6000 programs).
-- Helper files were folded into the module that uses them.
+- Helper files were folded into the module that uses them (since split back out with value
+  imports, A6).
 
 Behaviour that still differs is listed per unit in the agents' JSON reports (see the end).
 
@@ -207,26 +367,13 @@ Behaviour that still differs is listed per unit in the agents' JSON reports (see
 
 | Closeness | Module | Components | What's missing |
 |---|---|---|---|
-| 95 | components/drawing/tools.js | helpers | value imports between modules (A6) |
-| 85 | components/todo (index, task, common) | TodoApp, TodoTask | named checks, number enums, apply by computed name, a clock default (A8, A5) |
-| 85 | components/lang (drag a node into a hole) | Hole, Editor | `ctx.path`/`ctx.drag.path` (A11), method on a union (A13) |
-| 75 | components/json, json-schema (load) | JsonRoot, SchemaRoot | make in pure (A1), recursion (A2), render targets (A4) |
-| 70 | components/data-views/index.js | List | computed notify names, drop geometry, a pager mixin (A3, A6) |
-| 70 | components/canvas/shapes.js | Arrow | exact `atan2/cos/sin`: a vector rewrite differs by up to 1e-13 |
-| 65 | components/thing-tracker/index.js | TrackerApp | file handles (A10), a structural MakeCtx for shared helpers (A14), text and date helpers (A9) |
-| 55 | components/drawing/index.js | Drawing | `svgPoint`, conditional `preventDefault`, `nameOf`/`fieldsOf` (A3, A5, A14) |
-| 50 | components/canvas/editor.js | ComponentEditor | reading a held component's agent meta and outline (A5) |
-| 60 | components/kanban (renders) | Board, Column, Card | render targets (A4) |
-| 45 | components/llm/transcript.js | Transcript, MessageGroup, TranscriptEntry | make in pure (A1); JsonRoot is now ported |
-| 40 | components/canvas/item.js | Item | `svgPoint`, meta and data-meta reads, focus, `foreignObject` (A3, A5) |
-| 40 | components/http/index.js | 5 of 6 | make in pure (A1), URL parsing (A9), card mixins (A6) |
-| 40 | components/trail/trail.js | Probe, Trail | `why` as an entry (A7), `extends` (A12), Agent unported |
-| 35 | components/composition | Notebook, Cell, Picker, TrackerCell | type name and meta of a held value, also in queries (A5) |
-| 35 | components/json-schema/{editor,infer}.js | JsonSchemaEditor | recursion (A2), validate as a shared member (A9) |
-| 35 | components/canvas/index.js | Canvas | everything item.js needs, plus a viewport/zoom ask and a loop `view` option |
-| 35 | components/llm/index.js | 6 of 9 | make in pure (A1), a part interface instead of `specOf`, validateJsonSchema (A9) |
-| 30 | components/json-schema/studio.js | Studio | recursion (A2), draft-taking helpers (A14) |
-| 30 | components/trail/check.js | CheckingProbe | `extends` (A12) |
+| 75 | components/drawing/index.js, tools.js | Drawing | not attempted this round: its gaps (A3, A5, A7, A14) are filled |
+| 70 | components/data-views/index.js | List | notify names computed from its `name` field |
+| 60 | components/kanban, json (renders) | Board, Column, Card, the JSON values | render targets (A4) |
+| 40 | components/canvas/item.js | Item | `viewsOf`, `queryNamed`, pressed-element send args, focus after render, Agent |
+| 35 | components/canvas/editor.js | ComponentEditor | a `tutuca/meta` host module, `ctx.scope.path`, a held component as plain data |
+| 35 | components/canvas/index.js | Canvas | everything item.js needs, plus a viewport/zoom ask |
+| 30 | components/trail/trail.js | Trail | holds and writes into Agents, which aren't ported |
 | 20 | components/agent/index.js | Agent | reflective dispatch on model-chosen names, `sendAt` settled/progress, `cancel` |
 | ≤25 | common/{data,drop,files}.js, json/renders.js, markdown/element.js | helpers, host side | host by design (files, custom element), or A1+A2, A4, A10 |
 

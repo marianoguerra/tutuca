@@ -4,22 +4,27 @@
 // onto the view stack; nodes without a format view keep main. enum and const hold JSON
 // components (components/json/index.tutuca.ts).
 //
-// Not here (see the port report): SchemaRoot's load (fromSchema, read.js, builds the tree
-// recursively: pure-js has no recursion) and its file drop (it reads the drop event's files);
-// the named check finiteText on the number keywords (only their pattern is here).
+// SchemaRoot's load is read.js's fromSchema, a helper that calls itself on the parts of the
+// schema (pure-js's structural recursion), making with the load's ctx; enum and const values
+// are made by a JsonRoot's load (components/json/index.tutuca.ts), whose value they take. Its
+// file drop takes the drop's files as an arg (droppedFiles(), where JS reads ctx.event) and asks
+// the page to read the first JSON one; the answer loads it through load, as JS's dataDrop does.
 //
 // What JS finds by reflection (specOf(v).fields has open, KIDS by spec name, canApply), each
 // node says itself: every node implements SchemaNode, so it takes setOpen and setOpenDeep (a
 // node without an open state does nothing with them) and says allOpen, its open states and
 // those below it, depth first (JS: allOpen(node)).
 //
-// A node field is SchemaObject | SchemaNode, where JS says t.component(SCHEMA_NAMES): any node,
+// A node field is SchemaAnyNode, the union of the node components, as JS says
+// t.component(SCHEMA_NAMES): any node,
 // a SchemaObject when none is given. A JSON value field is JsonNull | JsonValue, where JS says
 // t.component(VALUE_NAMES): any value, a JsonNull when none is given.
 
+import { get, itemsOf, keysOf, kindOf, matches, parseJsonResult } from "tutuca/data";
 import {
 	button,
 	div,
+	droppedFiles,
 	each,
 	eventProperty,
 	field,
@@ -35,7 +40,27 @@ import {
 	span,
 	when,
 } from "tutuca/view";
-import type { JsonNull, JsonValue } from "../json/index.tutuca.ts";
+import type { JsonNull, JsonRoot, JsonValue } from "../json/index.tutuca.ts";
+
+/** Any node (JS: t.component(SCHEMA_NAMES)), a SchemaObject when none is given. */
+export type SchemaAnyNode =
+	| SchemaObject
+	| SchemaArray
+	| SchemaString
+	| SchemaNumber
+	| SchemaInteger
+	| SchemaBoolean
+	| SchemaNull
+	| SchemaUnion
+	| SchemaEnum
+	| SchemaConst
+	| SchemaRef
+	| SchemaAllOf
+	| SchemaAnyOf
+	| SchemaOneOf
+	| SchemaNot
+	| SchemaAny
+	| SchemaNever;
 
 /** What every schema node is. */
 export interface SchemaNode {
@@ -83,6 +108,177 @@ function addNumber(out: Out, key: string, text: string): void {
 function clickOf(ctrlKey: unknown, metaKey: unknown, altKey: unknown): string {
 	const ctrl = ctrlKey === true || metaKey === true;
 	return ctrl && altKey === true ? "deep" : ctrl ? "siblings" : "one";
+}
+
+export const checks = {
+	/** A number keyword's text: a finite number's, or empty. */
+	finiteText(text: string): boolean {
+		return text === "" || Number.isFinite(Number(text));
+	},
+	/** What a schema load takes: a JSON Schema is an object or a boolean. */
+	schema(value: unknown): boolean {
+		return isSchema(value);
+	},
+};
+
+// -- reading a schema (read.js) ---------------------------------------------------
+
+function isObject(j: unknown): boolean {
+	return kindOf(j) === "object";
+}
+export function isSchema(j: unknown): boolean {
+	return kindOf(j) === "boolean" || isObject(j);
+}
+function has(j: unknown, key: string): boolean {
+	return isObject(j) && keysOf(j).includes(key);
+}
+/** A keyword as text: a number or a string, else "". */
+function scalar(j: unknown, key: string): string {
+	const v = get(j, key);
+	return typeof v === "string" ? v : typeof v === "number" ? String(v) : "";
+}
+/** Which kind of schema j is, in the order a validator reads it (read.js's readKind). */
+function readKind(j: unknown): string {
+	if (j === false) return "never";
+	if (!isObject(j) || keysOf(j).length === 0) return "any";
+	if (typeof get(j, "$ref") === "string") return "ref";
+	for (const k of ["allOf", "anyOf", "oneOf"]) if (kindOf(get(j, k)) === "list") return k;
+	if (has(j, "not")) return "not";
+	if (kindOf(get(j, "enum")) === "list") return "enum";
+	if (has(j, "const")) return "const";
+	const type = get(j, "type");
+	if (typeof type === "string") return type;
+	if (kindOf(type) === "list") return "union";
+	if (has(j, "properties") || has(j, "required")) return "object";
+	if (has(j, "items")) return "array";
+	return "any";
+}
+/** The pager for total items, or null when they fit in one page. */
+function pagerFor(ctx: Readonly<MakeCtx>, total: number, perPage: number): SchemaPager | null {
+	return total <= perPage
+		? null
+		: ctx.make("SchemaPager", { total, perPage: Math.max(1, perPage) });
+}
+/** The components for a JSON value: a JsonRoot's load makes them (json's fromJson). */
+function jsonValueOf(ctx: Readonly<MakeCtx>, v: unknown): JsonNull | JsonValue {
+	return tutuca.apply(ctx.make("JsonRoot"), "load", v).value;
+}
+/** The node for schema j (read.js's fromSchema); open is how every node starts. */
+function fromSchema(
+	ctx: Readonly<MakeCtx>,
+	j: unknown,
+	open: boolean,
+	perPage: number,
+): SchemaAnyNode {
+	const kind = readKind(j);
+	const title = scalar(j, "title");
+	const description = scalar(j, "description");
+	if (kind === "object") {
+		const required = itemsOf(get(j, "required"));
+		const props = get(j, "properties");
+		const none: string[] = [];
+		const names = isObject(props) ? keysOf(props) : none;
+		const properties = names.map((name) =>
+			ctx.make("SchemaProperty", {
+				name,
+				required: required.includes(name),
+				schema: fromSchema(ctx, get(props, name), open, perPage),
+			}),
+		);
+		const extra = get(j, "additionalProperties");
+		return ctx.make("SchemaObject", {
+			title,
+			description,
+			properties,
+			additional: has(j, "additionalProperties") ? fromSchema(ctx, extra, open, perPage) : null,
+			open,
+			pager: pagerFor(ctx, properties.length, perPage),
+		});
+	}
+	if (kind === "array") {
+		const items = get(j, "items");
+		return ctx.make("SchemaArray", {
+			title,
+			description,
+			items: has(j, "items") ? fromSchema(ctx, items, open, perPage) : null,
+			minItems: scalar(j, "minItems"),
+			maxItems: scalar(j, "maxItems"),
+			open,
+		});
+	}
+	if (kind === "string")
+		return ctx.make("SchemaString", {
+			title,
+			description,
+			format: scalar(j, "format"),
+			pattern: scalar(j, "pattern"),
+			minLength: scalar(j, "minLength"),
+			maxLength: scalar(j, "maxLength"),
+		});
+	if (kind === "number" || kind === "integer") {
+		const fields = {
+			title,
+			description,
+			minimum: scalar(j, "minimum"),
+			maximum: scalar(j, "maximum"),
+			multipleOf: scalar(j, "multipleOf"),
+		};
+		return kind === "number" ? ctx.make("SchemaNumber", fields) : ctx.make("SchemaInteger", fields);
+	}
+	if (kind === "boolean") return ctx.make("SchemaBoolean", { title, description });
+	if (kind === "null") return ctx.make("SchemaNull", { title, description });
+	if (kind === "union") {
+		const types: string[] = [];
+		for (const x of itemsOf(get(j, "type"))) if (typeof x === "string") types.push(x);
+		return ctx.make("SchemaUnion", { title, description, types });
+	}
+	if (kind === "enum") {
+		const values = itemsOf(get(j, "enum")).map((x) => jsonValueOf(ctx, x));
+		return ctx.make("SchemaEnum", {
+			title,
+			description,
+			values,
+			open,
+			pager: pagerFor(ctx, values.length, perPage),
+		});
+	}
+	if (kind === "const")
+		return ctx.make("SchemaConst", {
+			title,
+			description,
+			value: jsonValueOf(ctx, get(j, "const")),
+		});
+	if (kind === "ref") return ctx.make("SchemaRef", { target: get(j, "$ref") });
+	if (kind === "not") {
+		const not = get(j, "not");
+		return ctx.make("SchemaNot", {
+			title,
+			description,
+			schema: fromSchema(ctx, not, open, perPage),
+		});
+	}
+	if (kind === "never") return ctx.make("SchemaNever");
+	if (kind === "allOf" || kind === "anyOf" || kind === "oneOf") {
+		const branches = itemsOf(get(j, kind)).map((x) => fromSchema(ctx, x, open, perPage));
+		const fields = {
+			title,
+			description,
+			branches,
+			open,
+			pager: pagerFor(ctx, branches.length, perPage),
+		};
+		if (kind === "allOf") return ctx.make("SchemaAllOf", fields);
+		if (kind === "anyOf") return ctx.make("SchemaAnyOf", fields);
+		return ctx.make("SchemaOneOf", fields);
+	}
+	return ctx.make("SchemaAny");
+}
+/** A file to read as JSON: by its type, or its extension when the OS gives none. */
+function isJsonFile(file: Readonly<FileRef>): boolean {
+	return (
+		matches(file.type, "^application/([\\w.+-]+\\+)?json$") ||
+		matches(file.name.toLowerCase(), "\\.json$")
+	);
 }
 
 // -- view parts -----------------------------------------------------------------
@@ -450,8 +646,11 @@ export const SchemaPager = {
 // -- the root ---------------------------------------------------------------------
 
 /** The entry point of a schema tree: a toolbar and one node. */
+export interface SchemaRootAsks {
+	readText(): string;
+}
 export type SchemaRoot = {
-	node: SchemaObject | SchemaNode;
+	node: SchemaAnyNode;
 	view: "main" | "format";
 	/** No toolbar: what holds it has its own. */
 	bare: boolean;
@@ -507,12 +706,71 @@ export const SchemaRoot = {
 				ctx.stopNext();
 			},
 		},
+		/** A schema replaces the tree, read the way it is. */
+		load: {
+			pure: true,
+			changes: ["node"],
+			constraints: { json: { check: "schema" } },
+			run(next, [json]: [unknown], ctx) {
+				next.node = fromSchema(ctx, json, true, DEFAULT_PER_PAGE);
+			},
+		},
+		/** A dropped JSON file is read, when allowDrop is on (JS: common/drop.js's dataDrop). */
+		dropFile: {
+			changes: ["dropName", "dropError"],
+			run(next, [files]: [FileRef[]], ctx) {
+				if (!this.allowDrop || files.length === 0) return;
+				const file = files.find((f) => isJsonFile(f));
+				const first = files[0];
+				if (file === undefined) {
+					if (first !== undefined) next.dropError = `Not a JSON file: ${first.name}`;
+					return;
+				}
+				next.dropName = file.name;
+				next.dropError = "";
+				ctx.ask("readText", [file]);
+			},
+		},
 	},
-	// With allowDrop on, the drop target's box (JS also has on:drop there: see the report).
+	answers: {
+		readText: {
+			ok(next, [text]: [string], ctx) {
+				const name = this.dropName === "" ? "the file" : this.dropName;
+				next.dropName = "";
+				const parsed = parseJsonResult(text);
+				if (parsed.err !== undefined) {
+					next.dropError = `${name} is not JSON: ${parsed.err}`;
+					return;
+				}
+				// What JS's loadData says of a load refused by its arg's check (contractErrorText).
+				if (!isSchema(parsed.ok)) {
+					next.dropError = `${name} isn't a JSON Schema: an object or a boolean`;
+					return;
+				}
+				const loaded = tutuca.applyNamed(this, "load", [parsed.ok]);
+				if (loaded.ok === undefined) {
+					next.dropError = loaded.err ?? "";
+					return;
+				}
+				next.node = loaded.ok.node;
+				next.dropError = "";
+			},
+			error(next, [error]: [unknown], ctx) {
+				const name = this.dropName === "" ? "the file" : this.dropName;
+				next.dropError = `Reading ${name} failed: ${tutuca.errorMessage(error)}`;
+				next.dropName = "";
+			},
+			unhandled(next, []: [], ctx) {
+				next.dropName = "";
+			},
+		},
+	},
+	// With allowDrop on, the drop target's box: only then is there an on:drop, so a root that
+	// doesn't allow it leaves the drop to what's around it.
 	view: when(
 		field("allowDrop"),
 		div(
-			{ class: `flex flex-col gap-1 ${DROP_TARGET}` },
+			{ class: `flex flex-col gap-1 ${DROP_TARGET}`, "on:drop": send("dropFile", droppedFiles()) },
 			rootBody(),
 			when(field("hasDropError"), p({ class: "text-xs text-error" }, field("dropError")), null),
 		),
@@ -531,7 +789,7 @@ export type SchemaObject = {
 	description: string;
 	properties: SchemaProperty[];
 	/** What additionalProperties allows, if it says. */
-	additional: SchemaNode | null;
+	additional: SchemaAnyNode | null;
 	open: boolean;
 	pager: SchemaPager | null;
 	readonly caption: string;
@@ -682,7 +940,7 @@ export const SchemaObject = {
 export type SchemaProperty = {
 	name: string;
 	required: boolean;
-	schema: SchemaObject | SchemaNode;
+	schema: SchemaAnyNode;
 	readonly mark: string;
 	readonly allOpen: boolean[];
 };
@@ -760,7 +1018,7 @@ export type SchemaArray = {
 	title: string;
 	description: string;
 	/** What every element must be, if it says. */
-	items: SchemaNode | null;
+	items: SchemaAnyNode | null;
 	minItems: string;
 	maxItems: string;
 	open: boolean;
@@ -772,7 +1030,10 @@ export type SchemaArray = {
 export const SchemaArray = {
 	implements: ["SchemaNode"],
 	defaults: { title: "", description: "", items: null, minItems: "", maxItems: "", open: true },
-	constraints: { minItems: { pattern: NUMERIC }, maxItems: { pattern: NUMERIC } },
+	constraints: {
+		minItems: { pattern: NUMERIC, check: "finiteText" },
+		maxItems: { pattern: NUMERIC, check: "finiteText" },
+	},
 	queries: {
 		get minLabel(): string {
 			return `≥ ${this.minItems}`;
@@ -892,7 +1153,10 @@ export type SchemaString = {
 export const SchemaString = {
 	implements: ["SchemaNode"],
 	defaults: { title: "", description: "", format: "", pattern: "", minLength: "", maxLength: "" },
-	constraints: { minLength: { pattern: NUMERIC }, maxLength: { pattern: NUMERIC } },
+	constraints: {
+		minLength: { pattern: NUMERIC, check: "finiteText" },
+		maxLength: { pattern: NUMERIC, check: "finiteText" },
+	},
 	queries: {
 		get minLabel(): string {
 			return `≥ ${this.minLength}`;
@@ -952,9 +1216,9 @@ export const SchemaNumber = {
 	implements: ["SchemaNode"],
 	defaults: { title: "", description: "", minimum: "", maximum: "", multipleOf: "" },
 	constraints: {
-		minimum: { pattern: NUMERIC },
-		maximum: { pattern: NUMERIC },
-		multipleOf: { pattern: NUMERIC },
+		minimum: { pattern: NUMERIC, check: "finiteText" },
+		maximum: { pattern: NUMERIC, check: "finiteText" },
+		multipleOf: { pattern: NUMERIC, check: "finiteText" },
 	},
 	queries: {
 		get minLabel(): string {
@@ -1002,9 +1266,9 @@ export const SchemaInteger = {
 	implements: ["SchemaNode"],
 	defaults: { title: "", description: "", minimum: "", maximum: "", multipleOf: "" },
 	constraints: {
-		minimum: { pattern: NUMERIC },
-		maximum: { pattern: NUMERIC },
-		multipleOf: { pattern: NUMERIC },
+		minimum: { pattern: NUMERIC, check: "finiteText" },
+		maximum: { pattern: NUMERIC, check: "finiteText" },
+		multipleOf: { pattern: NUMERIC, check: "finiteText" },
 	},
 	queries: {
 		get minLabel(): string {
@@ -1306,7 +1570,7 @@ export interface SchemaAllOfNotifies {
 export type SchemaAllOf = {
 	title: string;
 	description: string;
-	branches: SchemaNode[];
+	branches: SchemaAnyNode[];
 	open: boolean;
 	pager: SchemaPager | null;
 	readonly caption: string;
@@ -1331,7 +1595,7 @@ export const SchemaAllOf = {
 	},
 	loops: {
 		page: {
-			filter(key: number, item: SchemaNode) {
+			filter(key: number, item: SchemaAnyNode) {
 				return this.pager === null || this.pager.shows(key);
 			},
 		},
@@ -1386,7 +1650,7 @@ export interface SchemaAnyOfNotifies {
 export type SchemaAnyOf = {
 	title: string;
 	description: string;
-	branches: SchemaNode[];
+	branches: SchemaAnyNode[];
 	open: boolean;
 	pager: SchemaPager | null;
 	readonly caption: string;
@@ -1411,7 +1675,7 @@ export const SchemaAnyOf = {
 	},
 	loops: {
 		page: {
-			filter(key: number, item: SchemaNode) {
+			filter(key: number, item: SchemaAnyNode) {
 				return this.pager === null || this.pager.shows(key);
 			},
 		},
@@ -1466,7 +1730,7 @@ export interface SchemaOneOfNotifies {
 export type SchemaOneOf = {
 	title: string;
 	description: string;
-	branches: SchemaNode[];
+	branches: SchemaAnyNode[];
 	open: boolean;
 	pager: SchemaPager | null;
 	readonly caption: string;
@@ -1491,7 +1755,7 @@ export const SchemaOneOf = {
 	},
 	loops: {
 		page: {
-			filter(key: number, item: SchemaNode) {
+			filter(key: number, item: SchemaAnyNode) {
 				return this.pager === null || this.pager.shows(key);
 			},
 		},
@@ -1543,7 +1807,7 @@ export const SchemaOneOf = {
 export type SchemaNot = {
 	title: string;
 	description: string;
-	schema: SchemaObject | SchemaNode;
+	schema: SchemaAnyNode;
 	readonly toSchema: unknown;
 	readonly allOpen: boolean[];
 };

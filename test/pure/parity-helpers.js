@@ -288,7 +288,9 @@ export class Pair {
 	// ["fire", type, selector, init] | ["drag", fromSel, toSel] |
 	// ["pfire", type, selector, n, init] (the n-th match) |
 	// ["pdrag", fromSel, n, toSel, m, init] (drop events at init's position) |
-	// ["tool", name, input] (an LLM tool call, as callLlmTool makes it).
+	// ["tool", name, input] (an LLM tool call, as callLlmTool makes it) |
+	// ["dropFiles", selector, [{ name, type, text }]] (a drop from outside the page, those files
+	// in its dataTransfer).
 	op(o) {
 		const [kind, ...xs] = o;
 		const nth = (d, sel, n) => d.rootNode.querySelectorAll(sel)[n];
@@ -307,6 +309,15 @@ export class Pair {
 				dispatch(from, "dragstart");
 				for (const type of ["dragenter", "dragover", "drop"]) dispatch(to, type, xs[4]);
 				dispatch(from, "dragend");
+			} else if (kind === "dropFiles") {
+				const el = d.elementOf(xs[0]);
+				const view = el.ownerDocument.defaultView;
+				const files = xs[1].map(
+					({ name, type, text = "" }) => new view.File([text], name, { type }),
+				);
+				const drop = new view.Event("drop", { bubbles: true, cancelable: true });
+				Object.defineProperty(drop, "dataTransfer", { value: { files, types: ["Files"] } });
+				el.dispatchEvent(drop);
 			} else throw new Error(`unknown op ${kind}`);
 		});
 	}

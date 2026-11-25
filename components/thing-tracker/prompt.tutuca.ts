@@ -1,6 +1,6 @@
 // The value of one measurement, as the measurement wizard asks it (main) or as the event
-// editor shows it (field): components/thing-tracker/prompt.js as a pure-tutuca module, with
-// the measurements and their unit math (measure.js) as its constants and helpers.
+// editor shows it (field): components/thing-tracker/prompt.js as a pure-tutuca module. The
+// measurements and their unit math are measure.tutuca.ts's.
 
 import {
 	button,
@@ -16,6 +16,17 @@ import {
 	targetValue,
 	when,
 } from "tutuca/view";
+import { MUTED } from "./common.tutuca.ts";
+import {
+	commonValues,
+	findUnit,
+	firstUnit,
+	formatMeasurement,
+	measurementOf,
+	symbolOf,
+	textIn,
+	toBase,
+} from "./measure.tutuca.ts";
 import type { Prompt as PromptInterface } from "./panels/measurement-wizard.tutuca.ts";
 
 export type MeasurementId =
@@ -29,232 +40,6 @@ export type MeasurementId =
 	| "steps"
 	| "rating";
 
-/** A unit: base = value * factor + offset. */
-export type Unit = {
-	id: string;
-	label: string;
-	symbol: string;
-	factor: number;
-	precision: number;
-	offset: number;
-};
-export type Measurement = {
-	id: string;
-	name: string;
-	emoji: string;
-	baseUnit: string;
-	defaultUnit: string;
-	units: Unit[];
-	steps: number[];
-	stepUnit: string;
-};
-
-function unit(id: string, name: string, symbol: string, factor: number, precision: number): Unit {
-	return { id, label: name, symbol, factor, precision, offset: 0 };
-}
-function offsetUnit(
-	id: string,
-	name: string,
-	symbol: string,
-	factor: number,
-	precision: number,
-	offset: number,
-): Unit {
-	return { id, label: name, symbol, factor, precision, offset };
-}
-
-const DURATION: Measurement = {
-	id: "duration",
-	name: "Duration",
-	emoji: "⏱️",
-	baseUnit: "ms",
-	defaultUnit: "min",
-	units: [
-		unit("ms", "milliseconds", "ms", 1, 0),
-		unit("s", "seconds", "s", 1000, 0),
-		unit("min", "minutes", "m", 60000, 0),
-		unit("h", "hours", "h", 3600000, 2),
-		unit("d", "days", "d", 86400000, 2),
-	],
-	steps: [1, 5, 10, 15, 30, 60],
-	stepUnit: "min",
-};
-const ONE: Unit = unit("x", "times", "×", 1, 0);
-const MEASUREMENTS: Measurement[] = [
-	DURATION,
-	{
-		id: "count",
-		name: "Count",
-		emoji: "🔢",
-		baseUnit: "x",
-		defaultUnit: "x",
-		units: [unit("x", "times", "×", 1, 0)],
-		steps: [1, 2, 5, 10, 25, 100],
-		stepUnit: "x",
-	},
-	{
-		id: "distance",
-		name: "Distance",
-		emoji: "📏",
-		baseUnit: "m",
-		defaultUnit: "km",
-		units: [
-			unit("cm", "centimetres", "cm", 0.01, 1),
-			unit("m", "metres", "m", 1, 1),
-			unit("km", "kilometres", "km", 1000, 2),
-			unit("in", "inches", "in", 0.0254, 1),
-			unit("ft", "feet", "ft", 0.3048, 1),
-			unit("yd", "yards", "yd", 0.9144, 1),
-			unit("mi", "miles", "mi", 1609.344, 2),
-		],
-		steps: [0.1, 0.5, 1, 2, 5, 10],
-		stepUnit: "km",
-	},
-	{
-		id: "weight",
-		name: "Weight",
-		emoji: "⚖️",
-		baseUnit: "g",
-		defaultUnit: "kg",
-		units: [
-			unit("g", "grams", "g", 1, 0),
-			unit("kg", "kilograms", "kg", 1000, 2),
-			unit("oz", "ounces", "oz", 28.349523125, 1),
-			unit("lb", "pounds", "lb", 453.59237, 2),
-			unit("st", "stone", "st", 6350.29318, 2),
-		],
-		steps: [0.1, 0.5, 1, 2, 5, 10],
-		stepUnit: "kg",
-	},
-	{
-		id: "volume",
-		name: "Volume",
-		emoji: "🥤",
-		baseUnit: "ml",
-		defaultUnit: "ml",
-		units: [
-			unit("ml", "millilitres", "ml", 1, 0),
-			unit("l", "litres", "l", 1000, 2),
-			unit("floz", "fluid ounces (US)", "fl oz", 29.5735295625, 1),
-			unit("cup", "cups (US)", "cup", 236.5882365, 2),
-			unit("pt", "pints (US)", "pt", 473.176473, 2),
-			unit("galuk", "gallons (UK)", "gal", 4546.09, 2),
-		],
-		steps: [50, 100, 250, 330, 500, 1000],
-		stepUnit: "ml",
-	},
-	{
-		id: "temperature",
-		name: "Temperature",
-		emoji: "🌡️",
-		baseUnit: "c",
-		defaultUnit: "c",
-		units: [
-			unit("c", "Celsius", "°C", 1, 1),
-			offsetUnit("f", "Fahrenheit", "°F", 5 / 9, 1, -160 / 9),
-			offsetUnit("k", "Kelvin", "K", 1, 1, -273.15),
-		],
-		steps: [0.1, 0.5, 1, 5],
-		stepUnit: "c",
-	},
-	{
-		id: "energy",
-		name: "Energy",
-		emoji: "🔥",
-		baseUnit: "kcal",
-		defaultUnit: "kcal",
-		units: [
-			unit("kcal", "kilocalories", "kcal", 1, 0),
-			unit("kj", "kilojoules", "kJ", 0.239005736, 0),
-		],
-		steps: [10, 50, 100, 250, 500],
-		stepUnit: "kcal",
-	},
-	{
-		id: "steps",
-		name: "Steps",
-		emoji: "👣",
-		baseUnit: "step",
-		defaultUnit: "step",
-		units: [unit("step", "steps", " steps", 1, 0)],
-		steps: [100, 500, 1000, 2500, 5000],
-		stepUnit: "step",
-	},
-	{
-		id: "rating",
-		name: "Rating",
-		emoji: "⭐",
-		baseUnit: "pt",
-		defaultUnit: "pt",
-		units: [unit("pt", "out of 10", "/10", 1, 1)],
-		steps: [0.5, 1, 2],
-		stepUnit: "pt",
-	},
-];
-
-/** The measurement of an id; every MeasurementId has one. */
-function measurementOf(id: string): Readonly<Measurement> {
-	return MEASUREMENTS.find((m) => m.id === id) ?? DURATION;
-}
-function findUnit(units: Readonly<Unit[]>, id: string): Readonly<Unit> | undefined {
-	return units.find((u) => u.id === id);
-}
-/** The first unit of a measurement; every one has one. */
-function firstUnit(m: Readonly<Measurement>): Readonly<Unit> {
-	return m.units[0] ?? ONE;
-}
-/** The symbol a unit shows, its label when it has none. */
-function symbolOf(u: Readonly<Unit>): string {
-	return u.symbol.trim() !== "" ? u.symbol.trim() : u.label;
-}
-function toBase(value: number, u: Readonly<Unit>): number {
-	return value * u.factor + u.offset;
-}
-function fromBase(base: number, u: Readonly<Unit>): number {
-	return (base - u.offset) / u.factor;
-}
-/** 10 ** precision for the precisions units have (pure-js leaves out **). */
-function scaleOf(precision: number): number {
-	return [1, 10, 100, 1000][precision] ?? 1;
-}
-function roundTo(value: number, precision: number): number {
-	return Math.round(value * scaleOf(precision)) / scaleOf(precision);
-}
-function formatDurationMs(ms: number): string {
-	if (ms <= 0) return "0m";
-	const d = Math.floor(ms / 86400000);
-	const h = Math.floor((ms % 86400000) / 3600000);
-	const m = Math.floor((ms % 3600000) / 60000);
-	const s = Math.round((ms % 60000) / 1000);
-	if (d > 0) return h > 0 ? `${d}d ${h}h` : `${d}d`;
-	if (h > 0) return m > 0 ? `${h}h ${m}m` : `${h}h`;
-	if (m > 0) return s > 0 && m < 5 ? `${m}m ${s}s` : `${m}m`;
-	return `${s}s`;
-}
-function formatMeasurement(
-	m: Readonly<Measurement>,
-	base: number,
-	preferredUnitId: string,
-): string {
-	if (m.baseUnit === "ms") return formatDurationMs(base);
-	const u = findUnit(m.units, preferredUnitId) ?? findUnit(m.units, m.defaultUnit) ?? firstUnit(m);
-	return `${roundTo(fromBase(base, u), u.precision)}${u.symbol}`;
-}
-/** The values seen most often, ties to the smaller one. */
-function commonValues(values: readonly number[]): number[] {
-	const seen = values.filter((v, i) => values.indexOf(v) === i);
-	const counted = seen.map((v) => ({ v, n: values.filter((w) => w === v).length }));
-	return counted
-		.sort((a, b) => (b.n !== a.n ? b.n - a.n : a.v - b.v))
-		.slice(0, 6)
-		.map((c) => c.v);
-}
-/** The text an input shows for base in unit u. */
-function textIn(base: number, u: Readonly<Unit>): string {
-	return String(roundTo(fromBase(base, u), u.precision));
-}
-
-const MUTED = "text-base-content/60";
 const CHIP = "rounded-full border px-3 py-1.5 text-xs font-medium";
 const CHIP_ON = `${CHIP} border-transparent bg-primary text-primary-content`;
 const CHIP_OFF = `${CHIP} border-base-300 ${MUTED}`;

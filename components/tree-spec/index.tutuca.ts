@@ -2,6 +2,8 @@
 // with an arrow for every message where its address leads, and the queue, the responses in
 // flight, the script and the observations as HTML; an Explorer steps through a scenario's state
 // graph. model.js (JS, the page's) turns the exported JSON into the fields these are made of.
+
+import { get, itemsOf } from "tutuca/data";
 import {
 	button,
 	defs,
@@ -35,10 +37,21 @@ import {
 	ul,
 	when,
 } from "tutuca/view";
+import {
+	addressText,
+	ghostKey,
+	layout,
+	NODE_H,
+	NODE_W,
+	numberOf,
+	routeOf,
+	stateOf,
+	stepText,
+	stringOf,
+	stringsOf,
+} from "./model.tutuca.ts";
 
-// Geometry, in SVG units: a node's box (model.js's NODE_W and NODE_H).
-const NODE_W = 128;
-const NODE_H = 54;
+// Geometry, in SVG units: a node's box is model's NODE_W by NODE_H.
 const HALF_W = 64;
 const HALF_H = 27;
 const QUARTER_W = 32;
@@ -98,7 +111,6 @@ export type Instance = {
 	readonly controlY: number;
 	readonly hasControl: boolean;
 	readonly edges: Edge[];
-	find(id: number): Instance | null;
 };
 export const Instance = {
 	defaults: {
@@ -157,12 +169,6 @@ export const Instance = {
 					dash: item.cleared ? "4 3" : "",
 				})),
 			);
-		},
-		/** The instance with id in this subtree: this one or one below; null when none is. */
-		find(id: number): Instance | null {
-			if (this.id === id) return this;
-			const found = this.slots.map((slot) => slot.find(id)).find((x) => x !== null);
-			return found === undefined ? null : found;
 		},
 	},
 	view: g(
@@ -288,7 +294,6 @@ export type Slot = {
 	items: Item[];
 	readonly count: number;
 	readonly cleared: number;
-	find(id: number): Instance | null;
 };
 export const Slot = {
 	defaults: { name: "", type: "field", items: [] },
@@ -300,10 +305,6 @@ export const Slot = {
 			return this.items.length - this.count;
 		},
 		/** The instance with id under this slot, or null. */
-		find(id: number): Instance | null {
-			const found = this.items.map((item) => item.find(id)).find((x) => x !== null);
-			return found === undefined ? null : found;
-		},
 	},
 	view: g({}, each(field("items"), renderIt())),
 	on: {
@@ -337,7 +338,6 @@ export type Item = {
 	y: number;
 	readonly left: number;
 	readonly top: number;
-	find(id: number): Instance | null;
 };
 export const Item = {
 	defaults: { key: "", step: "", cleared: false, node: null, x: 0, y: 0 },
@@ -349,9 +349,6 @@ export const Item = {
 			return this.y - QUARTER_H;
 		},
 		/** The instance with id at this place or under it, or null. */
-		find(id: number): Instance | null {
-			return this.node === null ? null : this.node.find(id);
-		},
 	},
 	view: when(
 		field("cleared"),
@@ -527,12 +524,147 @@ function panel(title: string, body: unknown): unknown {
 	);
 }
 
+// The instance with id in node's subtree: it or one below; null when none is.
+function findInstance(node: Readonly<Instance>, id: number): Readonly<Instance> | null {
+	if (node.id === id) return node;
+	for (const slot of node.slots)
+		for (const item of slot.items) {
+			const child = item.node;
+			const found = child === null ? null : findInstance(child, id);
+			if (found !== null) return found;
+		}
+	return null;
+}
+
 export type Arrow = { d: string; status: string; msg: number };
+export type Policy = "by-path" | "by-path-checked" | "by-identity" | "anchored";
+export type Gran = "turn" | "per-hop";
+
+// ---- from the exported JSON (model.js's worldOf and explorerOf) -----------------------
+function policyOf(name: string): Policy {
+	if (name === "by-path-checked" || name === "by-identity" || name === "anchored") return name;
+	return "by-path";
+}
+function granOf(name: string): Gran {
+	return name === "per-hop" ? "per-hop" : "turn";
+}
+function messageMode(mode: string): "send" | "notify" | "request" | "response" {
+	if (mode === "notify" || mode === "request" || mode === "response") return mode;
+	return "send";
+}
+function routeStatus(status: string): "ok" | "host" | "misroute" | "stale" | "orphaned" {
+	if (status === "host" || status === "misroute" || status === "stale" || status === "orphaned")
+		return status;
+	return "ok";
+}
+// The Instance for node, its slots' items placed as lay says, with selected marked.
+function instanceOf(
+	ctx: Readonly<MakeCtx>,
+	node: Readonly<StateNode>,
+	lay: Readonly<Layout>,
+	selected: number,
+): Instance {
+	const own = lay.nodes[String(node.id)];
+	const slots: Slot[] = [];
+	let si = 0;
+	for (const slot of node.slots) {
+		const items: Item[] = [];
+		let ii = 0;
+		for (const item of slot.items) {
+			const child = item.node;
+			const at =
+				child === null ? lay.ghosts[ghostKey(node.id, si, ii)] : lay.nodes[String(child.id)];
+			items.push(
+				ctx.make("Item", {
+					key: item.key,
+					step: stepText(slot, item),
+					cleared: item.cleared,
+					x: at === undefined ? 0 : at.x,
+					y: at === undefined ? 0 : at.y,
+					node: child === null ? null : instanceOf(ctx, child, lay, selected),
+				}),
+			);
+			ii = ii + 1;
+		}
+		slots.push(ctx.make("Slot", { name: slot.name, type: slot.type, items }));
+		si = si + 1;
+	}
+	return ctx.make("Instance", {
+		kind: node.kind,
+		id: node.id,
+		control: node.control,
+		locals: node.locals.map((l) => ({ name: l.name, value: l.value })),
+		x: own === undefined ? 0 : own.x,
+		y: own === undefined ? 0 : own.y,
+		selected: node.id === selected,
+		slots,
+	});
+}
+function messageOf(
+	ctx: Readonly<MakeCtx>,
+	m: Readonly<StateMessage>,
+	route: Readonly<Route> | undefined,
+	index: number,
+): Message {
+	const result = m.result;
+	return ctx.make("Message", {
+		index,
+		mode: messageMode(m.mode),
+		name: m.name,
+		args: m.args.join(", "),
+		request: m.request ?? -1,
+		urgent: m.urgent,
+		result: result === null ? "" : `${result.kind} ${result.value}`.trim(),
+		from: addressText(m.from),
+		to: addressText(m.to),
+		hop: m.hop,
+		note: route === undefined ? "" : route.note,
+		status: routeStatus(route === undefined ? "ok" : route.status),
+	});
+}
+/** One exported state's World fields; policy decides where addresses lead. */
+export type WorldFields = {
+	policy: Policy;
+	gran: Gran;
+	tree: Instance;
+	hostX: number;
+	hostY: number;
+	width: number;
+	height: number;
+	queue: Message[];
+	inflight: Message[];
+	arrows: Arrow[];
+	script: string[];
+	obs: Observation[];
+	quiescent: boolean;
+};
+function worldOf(ctx: Readonly<MakeCtx>, json: unknown, policy: Policy, gran: Gran): WorldFields {
+	const state = stateOf(json);
+	const lay = layout(state.tree);
+	const msgs = [...state.queue, ...state.inflight];
+	const routes = msgs.map((m, i) => routeOf(lay, m, policy, i));
+	const queued = state.queue.length;
+	return {
+		policy,
+		gran,
+		tree: instanceOf(ctx, state.tree, lay, -1),
+		hostX: lay.host.x,
+		hostY: lay.host.y,
+		width: lay.width,
+		height: lay.height,
+		queue: state.queue.map((m, i) => messageOf(ctx, m, routes[i], i)),
+		inflight: state.inflight.map((m, i) => messageOf(ctx, m, routes[queued + i], queued + i)),
+		arrows: routes.flatMap((r) => r.arrows.map((a) => ({ d: a.d, status: a.status, msg: a.msg }))),
+		script: [...state.script],
+		obs: state.obs.map((o) => ctx.make("Observation", { kind: o.kind, text: o.text, bad: o.bad })),
+		quiescent: state.quiescent,
+	};
+}
 export type Marker = { id: string; color: string; label: string; swatch: string };
 
 export type World = {
-	policy: "by-path" | "by-path-checked" | "by-identity" | "anchored";
-	gran: "turn" | "per-hop";
+	policy: Policy;
+	gran: Gran;
 	tree: Instance;
 	hostX: number;
 	hostY: number;
@@ -594,7 +726,7 @@ export const World = {
 			return `M ${this.hostX} ${this.hostY + HALF_H} L ${this.tree.x} ${this.tree.y - HALF_H}`;
 		},
 		get selectedNode(): Instance | null {
-			return this.tree.find(this.selected);
+			return findInstance(this.tree, this.selected);
 		},
 		get hasSelection(): boolean {
 			return this.selectedNode !== null;
@@ -744,6 +876,29 @@ export const World = {
 		},
 	},
 	on: {
+		/** One state of the exported JSON (model.js's worldOf, made anew). */
+		load: {
+			pure: true,
+			run(next, [json, policy, gran = "turn"]: [unknown, Policy, Gran?], ctx) {
+				const w = worldOf(ctx, json, policy, gran);
+				next.policy = w.policy;
+				next.gran = w.gran;
+				next.tree = w.tree;
+				next.hostX = w.hostX;
+				next.hostY = w.hostY;
+				next.width = w.width;
+				next.height = w.height;
+				next.queue = w.queue;
+				next.inflight = w.inflight;
+				next.arrows = w.arrows;
+				next.script = w.script;
+				next.obs = w.obs;
+				next.quiescent = w.quiescent;
+				next.selected = -1;
+				next.focused = -1;
+				next.seen = 0;
+			},
+		},
 		// How many of its observations are old news.
 		markSeen: {
 			pure: true,
@@ -888,6 +1043,35 @@ export const Explorer = {
 		},
 	},
 	on: {
+		/** A whole exported scenario, at its first state (model.js's explorerOf, made anew). */
+		load: {
+			pure: true,
+			run(next, [json]: [unknown], ctx) {
+				const policy = policyOf(stringOf(get(json, "policy")));
+				const gran = granOf(stringOf(get(json, "gran")));
+				next.name = stringOf(get(json, "name"));
+				next.tier = stringOf(get(json, "tier"));
+				next.title = stringOf(get(json, "title"));
+				next.blurb = stringOf(get(json, "blurb"));
+				next.program = ctx.make("Program", {
+					kinds: stringsOf(get(json, "kinds")),
+					host: stringOf(get(json, "host")),
+					policy: stringOf(get(json, "policy")),
+					gran: stringOf(get(json, "gran")),
+				});
+				next.states = itemsOf(get(json, "states")).map((st) =>
+					ctx.make("World", worldOf(ctx, st, policy, gran)),
+				);
+				next.edges = itemsOf(get(json, "edges")).map((e) => ({
+					from: numberOf(get(e, "from")),
+					to: numberOf(get(e, "to")),
+					rule: stringOf(get(e, "rule")),
+					label: stringOf(get(e, "label")),
+				}));
+				next.current = 0;
+				next.trail = [];
+			},
+		},
 		// The choice at that index in choices: move to the state it leads to.
 		go: {
 			constraints: { choice: { int: true, min: 0 } },

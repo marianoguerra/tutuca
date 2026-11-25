@@ -1,7 +1,7 @@
 // Creates or edits a thing in steps: name and emoji, what to record, notes
 // (components/thing-tracker/panels/thing-editor.js as a pure-tutuca module). The panel's chrome
-// and closing messages (panel.js) and the measurements it offers (measure.js) are this
-// module's own: component modules share only types.
+// (panel.tutuca.ts) and the measurements it offers (measure.tutuca.ts) are imported; its
+// closing messages (panel.js's closing()) are its own.
 
 import {
 	button,
@@ -25,189 +25,20 @@ import {
 	ul,
 	when,
 } from "tutuca/view";
+import { MUTED } from "../common.tutuca.ts";
 import type { EmojiPicker } from "../emoji-picker.tutuca.ts";
+import { findMeasurement, MEASUREMENTS } from "../measure.tutuca.ts";
+import { panel } from "../panel.tutuca.ts";
 
-const MUTED = "text-base-content/60";
 const STEPS: string[] = ["Name & emoji", "What to record", "Notes"];
 const UNIT_ON =
 	"rounded-full border border-transparent bg-primary px-2 py-0.5 text-[0.6875rem] font-medium text-primary-content";
 const UNIT_OFF = `rounded-full border border-base-300 px-2 py-0.5 text-[0.6875rem] font-medium ${MUTED}`;
 
-/** A measurement as the editor offers it (measure.js's MEASUREMENTS, the ids and labels). */
-export type UnitName = { id: string; label: string };
-export type MeasurementName = {
-	id: string;
-	name: string;
-	emoji: string;
-	defaultUnit: string;
-	units: UnitName[];
-};
-
-function u(id: string, name: string): UnitName {
-	return { id, label: name };
-}
-const MEASUREMENTS: MeasurementName[] = [
-	{
-		id: "duration",
-		name: "Duration",
-		emoji: "⏱️",
-		defaultUnit: "min",
-		units: [
-			u("ms", "milliseconds"),
-			u("s", "seconds"),
-			u("min", "minutes"),
-			u("h", "hours"),
-			u("d", "days"),
-		],
-	},
-	{ id: "count", name: "Count", emoji: "🔢", defaultUnit: "x", units: [u("x", "times")] },
-	{
-		id: "distance",
-		name: "Distance",
-		emoji: "📏",
-		defaultUnit: "km",
-		units: [
-			u("cm", "centimetres"),
-			u("m", "metres"),
-			u("km", "kilometres"),
-			u("in", "inches"),
-			u("ft", "feet"),
-			u("yd", "yards"),
-			u("mi", "miles"),
-		],
-	},
-	{
-		id: "weight",
-		name: "Weight",
-		emoji: "⚖️",
-		defaultUnit: "kg",
-		units: [
-			u("g", "grams"),
-			u("kg", "kilograms"),
-			u("oz", "ounces"),
-			u("lb", "pounds"),
-			u("st", "stone"),
-		],
-	},
-	{
-		id: "volume",
-		name: "Volume",
-		emoji: "🥤",
-		defaultUnit: "ml",
-		units: [
-			u("ml", "millilitres"),
-			u("l", "litres"),
-			u("floz", "fluid ounces (US)"),
-			u("cup", "cups (US)"),
-			u("pt", "pints (US)"),
-			u("galuk", "gallons (UK)"),
-		],
-	},
-	{
-		id: "temperature",
-		name: "Temperature",
-		emoji: "🌡️",
-		defaultUnit: "c",
-		units: [u("c", "Celsius"), u("f", "Fahrenheit"), u("k", "Kelvin")],
-	},
-	{
-		id: "energy",
-		name: "Energy",
-		emoji: "🔥",
-		defaultUnit: "kcal",
-		units: [u("kcal", "kilocalories"), u("kj", "kilojoules")],
-	},
-	{ id: "steps", name: "Steps", emoji: "👣", defaultUnit: "step", units: [u("step", "steps")] },
-	{ id: "rating", name: "Rating", emoji: "⭐", defaultUnit: "pt", units: [u("pt", "out of 10")] },
-];
 /** By name, as localeCompare orders these: their names are capitalized ASCII words. */
-const BY_NAME: MeasurementName[] = MEASUREMENTS.slice().sort((a, b) =>
+const BY_NAME: Measurement[] = MEASUREMENTS.slice().sort((a, b) =>
 	a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
 );
-
-function findMeasurement(id: string): Readonly<MeasurementName> | undefined {
-	return MEASUREMENTS.find((m) => m.id === id);
-}
-
-/** The chrome of a full screen panel (panel.js); progress "" for none. */
-function panel(
-	title: unknown,
-	description: unknown,
-	extra: unknown,
-	progress: unknown,
-	body: unknown,
-	foot: unknown[],
-): unknown {
-	return div(
-		{
-			class: "absolute inset-0 z-40 flex flex-col bg-base-100",
-			role: "dialog",
-			"aria-modal": "true",
-			"on:keydown": send("key", eventKey()),
-		},
-		header(
-			{ class: "shrink-0 border-b border-base-300 pt-2 pb-2" },
-			div(
-				{ class: "mx-auto flex max-w-2xl items-center gap-2 px-3" },
-				button(
-					{
-						class: "btn btn-ghost btn-square",
-						"aria-label": "Close",
-						"on:click": send("requestClose"),
-					},
-					"✕",
-				),
-				div(
-					{ class: "min-w-0 flex-1" },
-					div({ class: "truncate text-sm font-medium" }, title),
-					when(description, div({ class: `truncate text-xs ${MUTED}` }, description), ""),
-				),
-				extra,
-			),
-		),
-		progress === ""
-			? ""
-			: div(
-					{ class: "h-0.5 bg-base-200" },
-					div({ class: "h-full bg-primary transition-all", style: progress }),
-				),
-		div(
-			{ class: "min-h-0 flex-1 overflow-y-auto overscroll-contain" },
-			div({ class: "mx-auto max-w-2xl px-4 py-4" }, body),
-		),
-		footer(
-			{ class: "shrink-0 border-t border-base-300 pt-3 pb-3" },
-			div({ class: "mx-auto flex max-w-2xl gap-2 px-4" }, ...foot),
-		),
-		when(
-			field("confirming"),
-			div(
-				{ class: "absolute inset-0 z-50 flex items-center justify-center bg-black/50 p-4" },
-				div(
-					{
-						class:
-							"grid w-full max-w-xs gap-4 rounded-lg border border-base-300 bg-base-100 p-6 shadow-lg",
-						role: "alertdialog",
-					},
-					div(
-						{ class: "flex flex-col gap-2" },
-						h2({ class: "text-lg leading-none font-semibold" }, field("confirmTitle")),
-						p({ class: `text-sm ${MUTED}` }, field("confirmText")),
-					),
-					div(
-						{ class: "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" },
-						button(
-							{ class: "btn btn-outline btn-sm", "on:click": send("keepEditing") },
-							field("keepLabel"),
-						),
-						button({ class: "btn btn-error btn-sm", "on:click": send("discard") }, "Discard"),
-					),
-				),
-			),
-			"",
-		),
-	);
-}
 
 export type MeasureRef = { measurementId: string; unit: string };
 export type UnitChoice = { value: string; label: string; cls: string };

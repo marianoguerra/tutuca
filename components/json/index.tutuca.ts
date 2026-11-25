@@ -3,16 +3,21 @@
 // does, switches the whole tree; values without an edit view keep main.
 //
 // Not here (see the port report): the renders (renders.js: tui, js, md, ps, docx, llmContext
-// are not HTML), JsonRoot's load (fromJson builds the tree recursively: pure-js has no
-// recursion) and its file drop (dropFile reads the drop event's files).
+// are not HTML).
+//
+// JsonRoot's load is fromJson, a helper that calls itself on the parts of the JSON value
+// (pure-js's structural recursion), making with the load's ctx. Its file drop takes the drop's
+// files as an arg (droppedFiles(), where JS reads ctx.event) and asks the page to read the
+// first JSON one; the answer loads it through load, as JS's dataDrop does.
 //
 // What canApply(v, "setOpen") said in JS, every value says itself: JsonValue's opens; and every
 // value takes setOpenDeep (the scalars do nothing with it), so a collection applies it to all.
 
-import { toJson } from "tutuca/data";
+import { get, itemsOf, keysOf, kindOf, matches, parseJsonResult, toJson } from "tutuca/data";
 import {
 	button,
 	div,
+	droppedFiles,
 	each,
 	field,
 	input,
@@ -180,12 +185,13 @@ function rootBody(): unknown {
 		div({ class: "overflow-auto" }, render(field("value"))),
 	);
 }
-// With allowDrop on, the drop target's box (JS also has on:drop there: see the report).
+// With allowDrop on, the drop target's box: only then is there an on:drop, so a root that
+// doesn't allow it leaves the drop to what's around it.
 function rootView(): unknown {
 	return when(
 		field("allowDrop"),
 		div(
-			{ class: `flex flex-col gap-1 ${DROP_TARGET}` },
+			{ class: `flex flex-col gap-1 ${DROP_TARGET}`, "on:drop": send("dropFile", droppedFiles()) },
 			rootBody(),
 			when(field("hasDropError"), p({ class: "text-xs text-error" }, field("dropError")), null),
 		),
@@ -801,6 +807,37 @@ export const JsonObject = {
 
 // -- the root and the editor --------------------------------------------------
 
+/** The components for a JSON value (JS: fromJson(C, v)), made with a load's ctx. */
+export function fromJson(ctx: Readonly<MakeCtx>, v: unknown): JsonNull | JsonValue {
+	const kind = kindOf(v);
+	if (kind === "boolean") return ctx.make("JsonBool", { value: v });
+	if (kind === "number") return ctx.make("JsonNumber", { value: v, text: String(v) });
+	if (kind === "string") return ctx.make("JsonString", { value: v });
+	if (kind === "list")
+		return ctx.make("JsonArray", { items: itemsOf(v).map((item) => fromJson(ctx, item)) });
+	if (kind === "object") {
+		const entries = keysOf(v).map((key) =>
+			ctx.make("JsonEntry", { key, value: fromJson(ctx, get(v, key)) }),
+		);
+		return ctx.make("JsonObject", { entries });
+	}
+	return ctx.make("JsonNull");
+}
+/** A file to read as JSON: by its type, or its extension when the OS gives none. */
+function isJsonFile(file: Readonly<FileRef>): boolean {
+	return (
+		matches(file.type, "^application/([\\w.+-]+\\+)?json$") ||
+		matches(file.name.toLowerCase(), "\\.json$")
+	);
+}
+
+export interface JsonRootAsks {
+	readText(): string;
+}
+export interface JsonRootNotifies {
+	jsonEdited(): void;
+}
+
 /** A JSON value with expand all and collapse all above it. It renders its value in the view
  * pushed from above, so an edit view above edits the value. */
 export type JsonRoot = {
@@ -847,6 +884,54 @@ export const JsonRoot = {
 		},
 		/** Passed on, to what holds the root. */
 		jsonEdited: { changes: [], run(next, []: []) {} },
+		/** Any JSON replaces the value. */
+		load: {
+			pure: true,
+			changes: ["value"],
+			run(next, [json]: [unknown], ctx) {
+				next.value = fromJson(ctx, json);
+			},
+		},
+		/** A dropped JSON file is read, when allowDrop is on (JS: common/drop.js's dataDrop). */
+		dropFile: {
+			changes: ["dropName", "dropError"],
+			run(next, [files]: [FileRef[]], ctx) {
+				if (!this.allowDrop || files.length === 0) return;
+				const file = files.find((f) => isJsonFile(f));
+				const first = files[0];
+				if (file === undefined) {
+					if (first !== undefined) next.dropError = `Not a JSON file: ${first.name}`;
+					return;
+				}
+				next.dropName = file.name;
+				next.dropError = "";
+				ctx.ask("readText", [file]);
+			},
+		},
+	},
+	answers: {
+		readText: {
+			ok(next, [text]: [string], ctx) {
+				const name = this.dropName === "" ? "the file" : this.dropName;
+				next.dropName = "";
+				const parsed = parseJsonResult(text);
+				if (parsed.err !== undefined) {
+					next.dropError = `${name} is not JSON: ${parsed.err}`;
+					return;
+				}
+				next.value = tutuca.apply(this, "load", parsed.ok).value;
+				next.dropError = "";
+				ctx.notify("jsonEdited", []);
+			},
+			error(next, [error]: [unknown], ctx) {
+				const name = this.dropName === "" ? "the file" : this.dropName;
+				next.dropError = `Reading ${name} failed: ${tutuca.errorMessage(error)}`;
+				next.dropName = "";
+			},
+			unhandled(next, []: [], ctx) {
+				next.dropName = "";
+			},
+		},
 	},
 	view: rootView(),
 	views: { edit: rootView() },

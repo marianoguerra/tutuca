@@ -1,8 +1,8 @@
 // Picks an emoji by category or search, with the recently used first
 // (components/thing-tracker/emoji-picker.js as a pure-tutuca module, with the palette of
-// emoji.js and the text matching of model.js as its constants and helpers).
+// emoji.js as its constants; the text matching of model.js is search.tutuca.ts's).
 
-import { compareText, foldText, words } from "tutuca/data";
+import { compareText } from "tutuca/data";
 import {
 	button,
 	div,
@@ -16,6 +16,8 @@ import {
 	targetValue,
 	when,
 } from "tutuca/view";
+import { MUTED } from "./common.tutuca.ts";
+import { normalize, terms } from "./search.tutuca.ts";
 
 export type Category =
 	| "Common"
@@ -291,20 +293,11 @@ const CATEGORY_ICONS: string[] = ["⭐"].concat(EMOJI_CATEGORIES.map((c) => icon
 const COMMON: Category[] = ["Common"];
 const CATEGORIES: Category[] = COMMON.concat(EMOJI_CATEGORIES);
 const MAX_RESULTS = 300;
-const MUTED = "text-base-content/60";
 const CELL_ON = "emoji aspect-square rounded-md text-xl bg-primary/15 ring-2 ring-primary";
 const CELL_OFF = "emoji aspect-square rounded-md text-xl hover:bg-base-200";
 const CHIP_ON = "emoji size-9 rounded-lg text-lg bg-primary/20 ring-2 ring-primary";
 const CHIP_OFF = "emoji size-9 rounded-lg text-lg hover:bg-base-200";
 
-/** s as model.js's normalize gives it: lowercased, without its diacritics, trimmed. */
-function normalize(s: string): string {
-	return foldText(s);
-}
-/** The words of a query, normalized (model.js's terms). */
-function terms(q: string): string[] {
-	return words(foldText(q));
-}
 /** How well e's name matches the first term. */
 function scoreOf(e: Readonly<Emoji>, first: string): number {
 	const name = normalize(e.name);

@@ -16,8 +16,7 @@ import {
 	span,
 	when,
 } from "tutuca/view";
-
-const MUTED = "text-base-content/60";
+import { MUTED } from "./common.tutuca.ts";
 
 /** "1 thing", "2 things". */
 function plural(n: number, one: string): string {

@@ -96,3 +96,44 @@ export const EditFrame = component({
 	fields: { content: t.component() },
 	view: div(pushView("edit", render(field("content")))),
 });
+
+// The answers a trail Probe's agent tools read (its queries with args, not rendered), for each
+// probe it holds: rendered below the probe, so a comparison covers them too.
+const PROBE_TOOL_CALLS = [
+	["spec", [null]],
+	["spec", ["base"]],
+	["state", [null]],
+	["state", ["base"]],
+	["entries", ["all", null, null]],
+	["entries", ["event", 2, "base"]],
+	["entries", ["walk", 1, null]],
+	["entries", ["handled", 50, null]],
+	["entry", [1]],
+	["entry", [999]],
+	["trace", [3]],
+	["trace", [999]],
+	["busiest", ["all"]],
+	["busiest", ["handled"]],
+	["busiest", ["passed"]],
+];
+export const ProbeTools = component({
+	name: "ProbeTools",
+	fields: { probes: t.array(t.component()) },
+	queries: {
+		get tools() {
+			return this.probes.map((probe) =>
+				[
+					probe.here,
+					probe.agents,
+					probe.mail,
+					probe.instructions,
+					...PROBE_TOOL_CALLS.map(([name, args]) => probe[name](...args)),
+				].join("\n----\n"),
+			);
+		},
+	},
+	view: div(
+		renderEach(field("probes")),
+		each(field("tools"), tag.pre({ class: "tools" }, field("it"))),
+	),
+});

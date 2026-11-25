@@ -1,13 +1,12 @@
 // components/data-views/index.js as a pure-tutuca module: JsonView shows JSON (or any text) as a
 // tree or as raw text, with a copy button (it asks copyText, which the host answers); DataTable
 // previews rows of objects with a pager. json.js's and table.js's helpers are module helpers
-// here (the tree walk with a stack, as pure-js has no recursion; the date test without a regex).
+// here; the pager's are pager.tutuca.ts's, imported for their values.
 //
 // Not here (see the port report): List (its notifies are named by its name field, move_<name>,
-// and a drop reads the target's box), defineAttrElement (a custom element), the pager as
-// helpers other components spread in (a module can't share code with another module).
+// and pure-tutuca's notify names are literal) and defineAttrElement (a custom element).
 
-import { get, itemsOf, keysOf, kindOf, parseJson, range, toJson } from "tutuca/data";
+import { get, itemsOf, keysOf, kindOf, matches, parseJsonResult, toJson } from "tutuca/data";
 import {
 	button,
 	div,
@@ -31,8 +30,16 @@ import {
 	tr,
 	when,
 } from "tutuca/view";
+import {
+	PAGER,
+	pageCountOf,
+	pageKeeping,
+	pageNowOf,
+	pagerLabelOf,
+	pageSizeOf,
+	pageSizeOptions,
+} from "./pager.tutuca.ts";
 
-const PAGE_SIZES = [5, 10, 25, 50, 100];
 // The most rows a tree shows.
 const MAX_ROWS = 1500;
 const CLIP_AT = 80;
@@ -59,45 +66,28 @@ type TreeNode = {
 	type: string;
 	value: unknown;
 };
-type Pending = { value: unknown; pointer: string; key: string; depth: number };
-/** value as one row per node, depth first; the root's key is rootKey; at most MAX_ROWS rows.
- * JS walks it recursively; here a stack holds what's still to visit. */
+/** value as one row per node, depth first, into out; at most MAX_ROWS rows. */
+function walk(v: unknown, pointer: string, key: string, depth: number, out: TreeNode[]): void {
+	if (out.length >= MAX_ROWS) return;
+	const type = typeOf(v);
+	const n = type === "array" ? itemsOf(v).length : type === "object" ? keysOf(v).length : 0;
+	const shown =
+		type === "array" ? `[${n} items]` : type === "object" ? `{${n} keys}` : toJson(v, 0);
+	out.push({ pointer, depth, key, text: clip(shown, CLIP_AT), type, value: v });
+	if (type === "array") {
+		let i = 0;
+		for (const x of itemsOf(v)) {
+			walk(x, `${pointer}/${i}`, `${i}`, depth + 1, out);
+			i = i + 1;
+		}
+	} else if (type === "object") {
+		for (const k of keysOf(v)) walk(get(v, k), `${pointer}/${escapeToken(k)}`, k, depth + 1, out);
+	}
+}
+/** value as one row per node, depth first; the root's key is rootKey. */
 function nodes(value: unknown, rootKey: string): TreeNode[] {
 	const out: TreeNode[] = [];
-	const stack: Pending[] = [{ value, pointer: "", key: rootKey, depth: 0 }];
-	for (const _ of range(0, MAX_ROWS)) {
-		const at = stack.pop();
-		if (at === undefined) break;
-		const v = at.value;
-		const type = typeOf(v);
-		const n = type === "array" ? itemsOf(v).length : type === "object" ? keysOf(v).length : 0;
-		const shown =
-			type === "array" ? `[${n} items]` : type === "object" ? `{${n} keys}` : toJson(v, 0);
-		out.push({
-			pointer: at.pointer,
-			depth: at.depth,
-			key: at.key,
-			text: clip(shown, CLIP_AT),
-			type,
-			value: v,
-		});
-		const below: Pending[] = [];
-		if (type === "array") {
-			itemsOf(v).forEach((x, i) => {
-				below.push({ value: x, pointer: `${at.pointer}/${i}`, key: `${i}`, depth: at.depth + 1 });
-			});
-		} else if (type === "object") {
-			for (const k of keysOf(v)) {
-				below.push({
-					value: get(v, k),
-					pointer: `${at.pointer}/${escapeToken(k)}`,
-					key: k,
-					depth: at.depth + 1,
-				});
-			}
-		}
-		for (const x of below.reverse()) stack.push(x);
-	}
+	walk(value, "", rootKey, 0, out);
 	return out;
 }
 /** The style of a tree row at depth. */
@@ -118,27 +108,8 @@ function parentOf(pointer: string): string {
 
 // -- table.js ---------------------------------------------------------------------
 
-const DIGITS = "0123456789";
-function digitsAt(s: string, from: number, n: number): boolean {
-	const part = s.slice(from, from + n);
-	return part.length === n && part.split("").every((c) => DIGITS.includes(c));
-}
-/** /^\d{4}-\d{2}(-\d{2})?([T ][\d:.]+Z?)?$/, without a regex. */
 function isDateText(s: string): boolean {
-	if (!digitsAt(s, 0, 4) || s.slice(4, 5) !== "-" || !digitsAt(s, 5, 2)) return false;
-	let i = 7;
-	if (s.slice(i, i + 1) === "-") {
-		if (!digitsAt(s, i + 1, 2)) return false;
-		i = i + 3;
-	}
-	if (i === s.length) return true;
-	const sep = s.slice(i, i + 1);
-	if (sep !== "T" && sep !== " ") return false;
-	const rest = s.slice(i + 1);
-	const time = rest.endsWith("Z") ? rest.slice(0, rest.length - 1) : rest;
-	return (
-		time.length > 0 && time.split("").every((c) => DIGITS.includes(c) || c === ":" || c === ".")
-	);
+	return matches(s, "^\\d{4}-\\d{2}(-\\d{2})?([T ][\\d:.]+Z?)?$");
 }
 /** A value's column type: integer, number, date (ISO-looking text), string, boolean, object. */
 function cellType(v: unknown): string | null {
@@ -173,21 +144,15 @@ function columnsOf(rows: readonly unknown[]): Column[] {
 		};
 	});
 }
-/** A scalar as String writes it; a list's items joined by "," (one level: see the report). */
+/** v as String writes it: a list's items, each the same way, joined by ",". */
 function cellText(v: unknown): string {
 	if (v === null || v === undefined) return "";
 	if (typeof v === "string") return v;
 	if (typeof v === "number" || typeof v === "boolean") return String(v);
-	if (kindOf(v) === "list") {
+	if (kindOf(v) === "list")
 		return itemsOf(v)
-			.map((x) => {
-				if (x === null || x === undefined) return "";
-				if (typeof x === "string") return x;
-				if (typeof x === "number" || typeof x === "boolean") return String(x);
-				return kindOf(x) === "list" ? toJson(x, 0) : "[object Object]";
-			})
+			.map((x) => cellText(x))
 			.join(",");
-	}
 	return "[object Object]";
 }
 /** Rows as preview rows for a view: [{ cells: [{ text }] }], the first n. */
@@ -200,80 +165,6 @@ function previewRows(
 		.slice(0, n)
 		.map((r) => ({ cells: columns.map((c) => ({ text: cellText(get(r, c.name)) })) }));
 }
-
-// -- the pager ----------------------------------------------------------------------
-
-// The pager bar: first, previous, the rows shown, next, last, and ⚙ for the page size. It shows
-// only when there are more rows than fit in a page.
-const PAGER = when(
-	field("hasPager"),
-	div(
-		{ class: "flex flex-wrap items-center gap-1 text-xs" },
-		div(
-			{ class: "join" },
-			button(
-				{
-					class: "btn btn-xs join-item",
-					title: "First page",
-					disabled: field("noPrev"),
-					"on:click": send("page_first"),
-				},
-				"«",
-			),
-			button(
-				{
-					class: "btn btn-xs join-item",
-					title: "Previous page",
-					disabled: field("noPrev"),
-					"on:click": send("page_prev"),
-				},
-				"‹",
-			),
-			button(
-				{
-					class: "btn btn-xs join-item",
-					title: "Next page",
-					disabled: field("noNext"),
-					"on:click": send("page_next"),
-				},
-				"›",
-			),
-			button(
-				{
-					class: "btn btn-xs join-item",
-					title: "Last page",
-					disabled: field("noNext"),
-					"on:click": send("page_last"),
-				},
-				"»",
-			),
-		),
-		span({ class: "px-2 opacity-70" }, field("pagerLabel")),
-		span({ class: "flex-1" }),
-		when(
-			field("pagerOpen"),
-			select(
-				{
-					class: "select select-xs select-bordered w-32",
-					"aria-label": "Rows per page",
-					value: field("pageSizeText"),
-					"on:change": send("set_page_size", targetValue()),
-				},
-				each(field("pageSizes"), option({ value: field("value") }, field("label"))),
-			),
-			"",
-		),
-		button(
-			{
-				class: "btn btn-ghost btn-xs btn-circle",
-				title: "Rows per page",
-				"on:click": send("toggle_pager"),
-			},
-			"⚙",
-		),
-	),
-	"",
-);
 
 // -- JsonView -----------------------------------------------------------------------
 
@@ -341,10 +232,9 @@ export const JsonView = {
 	},
 	constraints: { rows: { int: true, min: 1 } },
 	queries: {
-		/** JS keeps JSON.parse's message as the error; parseJson only says it isn't JSON. */
 		get parsed(): { value: unknown; error: string } {
-			const value = parseJson(this.text);
-			return { value, error: value === undefined ? "Not JSON" : "" };
+			const r = parseJsonResult(this.text);
+			return r.err !== undefined ? { value: undefined, error: r.err } : { value: r.ok, error: "" };
 		},
 		get isJson(): boolean {
 			return this.json && this.parsed.error === "";
@@ -609,20 +499,17 @@ export const DataTable = {
 			return this.rows.length;
 		},
 		get pageCount(): number {
-			return Math.max(1, Math.ceil(this.pagerTotal / this.pageSize));
+			return pageCountOf(this.pagerTotal, this.pageSize);
 		},
 		get pageNow(): number {
-			return Math.min(this.page, this.pageCount - 1);
+			return pageNowOf(this.page, this.pageCount);
 		},
 		get pagedRows(): unknown[] {
 			const start = this.pageNow * this.pageSize;
 			return this.rows.slice(start, start + this.pageSize);
 		},
 		get pagerLabel(): string {
-			const total = this.pagerTotal;
-			if (total === 0) return "nothing";
-			const start = this.pageNow * this.pageSize;
-			return `${start + 1}–${Math.min(start + this.pageSize, total)} of ${total}`;
+			return pagerLabelOf(this.pageNow, this.pageSize, this.pagerTotal);
 		},
 		get noPrev(): boolean {
 			return this.pageNow === 0;
@@ -634,7 +521,7 @@ export const DataTable = {
 			return this.pagerTotal > this.pageSize;
 		},
 		get pageSizes(): { value: string; label: string }[] {
-			return PAGE_SIZES.map((v) => ({ value: String(v), label: `${v} per page` }));
+			return pageSizeOptions();
 		},
 		get pageSizeText(): string {
 			return String(this.pageSize);
@@ -684,11 +571,10 @@ export const DataTable = {
 		set_page_size: {
 			changes: ["pageSize", "page"],
 			run(next, [text]: [string]) {
-				const size = Number(text);
-				if (!Number.isInteger(size) || size < 1) return;
-				const first = this.pageNow * this.pageSize;
+				const size = pageSizeOf(text);
+				if (size === null) return;
 				next.pageSize = size;
-				next.page = Math.floor(first / size);
+				next.page = pageKeeping(this.pageNow, this.pageSize, size);
 			},
 		},
 		/** New rows from its holder: an edit, so encode writes them back. */

@@ -1,7 +1,8 @@
 // The canvas's shapes beyond the drawing's (shapes.js) as a pure-tutuca module: an Arrow, a Line
 // with a head at its far end, and a Text, one line of text. They press, move and restyle like
-// the drawing's shapes (drawing/shapes.tutuca.ts), so the canvas handles them all alike. A
-// module can't import another's values, so what it shares with those is repeated here.
+// the drawing's shapes (drawing/shapes.tutuca.ts), so the canvas handles them all alike. What it
+// shares with those (clamp, fit, inRange, PAINT, COORD) is repeated here: drawing/shapes.tutuca.ts
+// doesn't export them yet, which an A6 value import needs.
 //
 // The Arrow's head comes from tutuca/data's atan2, cos and sin, the host's Math functions, so
 // its points are the original's to the last digit.

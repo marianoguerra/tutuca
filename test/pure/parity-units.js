@@ -16,33 +16,149 @@
 // - known: { html, issues, portArgs }: named normalisations of a documented difference, each
 //   with why; divergences: [{ name, why, check }], a difference asserted as such.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { kindHandlers } from "../../components/canvas/layout.js";
+import { notebook, trackerCell } from "../../components/composition/index.js";
+import {
+	apiOperation,
+	httpExchange,
+	httpRequest,
+	httpResponse,
+} from "../../components/http/index.js";
+import { schemaEditor } from "../../components/json-schema/editor.js";
+import { studio } from "../../components/json-schema/studio.js";
 import { sampleBoard } from "../../components/kanban/stories.js";
+import { followUpRequest, inferenceResponse } from "../../components/llm/index.js";
+import { SAMPLE_TRANSCRIPT } from "../../components/llm/transcript.js";
+import {
+	NOW as TRACKER_NOW,
+	sample as trackerSample,
+} from "../../components/thing-tracker/fixtures.js";
 import { sampleApp, TODAY as TODO_TODAY } from "../../components/todo/fixtures.js";
+import { CheckingProbe } from "../../components/trail/check.js";
 import { rowsOf } from "../../components/trail/tree.js";
+import { explorerOf, worldOf } from "../../components/tree-spec/model.js";
 import { makeApp } from "../../components/tutuca-dev/path-tree-app.js";
 import { exampleOf, examples } from "../../demos/paths/examples.js";
 import { STARTER, shelf } from "../../demos/workshop/shelf.js";
 import { componentAsks } from "../../src/pure/index.js";
-import { runStep } from "../../src/stories/stories.js";
 import { Driver } from "../../src/testing/driver.js";
-import { Scope } from "../../src/tutuca.js";
+import { apply, component, Scope, specOf } from "../../src/tutuca.js";
 import {
 	CORNER_FIELDS,
 	EditFrame,
 	POLYLINE_FIELDS,
+	ProbeTools,
 	pointerOps,
 	SHAPE_SENDS,
 	ShapeHolder,
 	TEXT_FIELDS,
 	TEXT_SENDS,
 } from "./parity-fixtures.js";
-import { issuesOf, stateOf } from "./parity-helpers.js";
+import { issuesOf } from "./parity-helpers.js";
 
-// JsonRoot's and SchemaRoot's drop box, with allowDrop on.
-const NO_DROP =
-	"the port's drop box has no on:drop (no dropFile: file handles, gap A10), so its data-eids shift";
+// The tree spec's exported scenarios (demos/tree-spec/scenarios), each [name, json], and the
+// policies a World is loaded under.
+const SCENARIOS_DIR = new URL("../../demos/tree-spec/scenarios/", import.meta.url);
+const TREE_SCENARIOS = readdirSync(SCENARIOS_DIR)
+	.filter((f) => f.endsWith(".json") && f !== "index.json")
+	.sort()
+	.map((f) => [f.slice(0, -5), JSON.parse(readFileSync(new URL(f, SCENARIOS_DIR), "utf8"))]);
+const TREE_POLICIES = ["by-path", "by-path-checked", "by-identity", "anchored"];
+// The port's scope (portScopeOf's has own), for a start made differently on each side.
+const isPortScope = (scope) => scope.own !== undefined;
+
+// A send of dropFile, which JS reads the drop event's files for: the port takes them as an arg
+// (droppedFiles()), and a send has none.
+const DROP_ARGS = {
+	why: "the port's dropFile takes the drop's files as an arg, droppedFiles() (JS reads ctx.event); a send has none",
+	map: (args) => (args.length === 0 ? [[]] : args),
+};
+// JSON values a root loads: each kind, nested, and keys in order.
+const JSON_LOADS = [
+	null,
+	true,
+	-0,
+	1.5e300,
+	"text",
+	[],
+	{},
+	[1, [2, [3, { a: null }]], "x"],
+	{ b: 1, a: { c: [true, false] }, "": "" },
+];
+// Files dropped from outside the page. The page reads them (FILE_TEXTS by name; geo fails), and
+// answers come later too, as a story's do.
+const FILE_TEXTS = {
+	"a.json": '[1, { "b": true }]',
+	"X.JSON": "not json",
+	"b.json": '{"z": [1, 2]}',
+	"s.json": '{"type": "object", "properties": {"a": {"type": "string"}}}',
+	"t.json": "[1, 2]",
+};
+const readFiles = () => ({
+	readText: ([file]) => {
+		if (!(file.name in FILE_TEXTS)) throw new Error(`can't read ${file.name}`);
+		return FILE_TEXTS[file.name];
+	},
+});
+const dropsOn = (selector) => [
+	["dropFiles", selector, [{ name: "a.json", type: "application/json" }]],
+	["dropFiles", selector, [{ name: "notes.txt", type: "text/plain" }]],
+	[
+		"dropFiles",
+		selector,
+		[
+			{ name: "notes.txt", type: "text/plain" },
+			{ name: "X.JSON", type: "" },
+		],
+	],
+	["dropFiles", selector, [{ name: "geo", type: "application/geo+json" }]],
+	["dropFiles", selector, []],
+	["dropFiles", selector, [{ name: "s.json", type: "" }]],
+	["dropFiles", selector, [{ name: "t.json", type: "" }]],
+	["answer", "readText", "ok", ['{"z": [1, 2]}']],
+	["answer", "readText", "error", [new Error("gone")]],
+	["answer", "readText", "unhandled", []],
+	["dropFiles", selector, [{ name: "b.json", type: "application/json" }]],
+];
+const DROPS = dropsOn(".json-root");
+
+// Schemas a SchemaRoot loads: every kind, nested, paged, and what isn't a schema.
+const SCHEMA_LOADS = [
+	true,
+	false,
+	{},
+	{ type: "string", title: "Name", minLength: 1, maxLength: "9", pattern: "^a", format: "email" },
+	{ type: "number", minimum: 0, maximum: Number.POSITIVE_INFINITY, multipleOf: 0.5 },
+	{ type: "integer", minimum: "1e999" },
+	{ type: "integer", minimum: "x" },
+	{ type: ["string", 1, "null"], description: "either" },
+	{ enum: [1, "a", null, [true], { b: {} }] },
+	{ enum: Array.from({ length: 60 }, (_, i) => i) },
+	{ const: { a: [1, 2] } },
+	{ const: null },
+	{ $ref: "#/$defs/x" },
+	{ not: { type: "null" } },
+	{ allOf: [{ type: "string" }, { maxLength: 3 }], anyOf: [] },
+	{ oneOf: Array.from({ length: 51 }, () => ({ type: "boolean" })) },
+	{ anyOf: [true, false, {}] },
+	{ type: "frob" },
+	{
+		required: ["a", "z"],
+		properties: { a: { type: "array", items: { type: "object" } }, b: { items: false } },
+		additionalProperties: { type: "boolean" },
+	},
+	{
+		type: "object",
+		properties: Object.fromEntries(Array.from({ length: 55 }, (_, i) => [`p${i}`, {}])),
+	},
+	{ type: "array", minItems: 2 },
+	{ title: 3, description: true, type: "null" },
+	[1],
+	"text",
+	null,
+	7,
+];
 
 // The rows of the paths workspace example's path tree, each a TourStep's fields.
 const TOUR_ROWS = (() => {
@@ -51,6 +167,109 @@ const TOUR_ROWS = (() => {
 	scope.register(workspace.components);
 	return rowsOf(workspace.make(scope.components)).map(({ row }) => row);
 })();
+
+// A Probe of a trail log at the place at: an agent's (named, based at the root, another agent
+// beside it, a message in its inbox), as trail.js's place makes one.
+const probeFields = ({ log, nodes }, at) => {
+	const keys = Object.keys(nodes);
+	return {
+		at,
+		base: keys[0],
+		name: "Ada",
+		icon: "🧭",
+		profile: "Explorer",
+		brief: "Look around.",
+		nodes,
+		log,
+		others: [
+			{ name: "Bob", icon: "🐛", profile: "Bug fixer", base: "·", at: "·", atKey: keys[1] ?? "" },
+		],
+		inbox: [{ from: "Bob", text: "hello" }],
+	};
+};
+// Its tools' messages, and their answers, on a trail log's Probe at its root.
+const probeOps = ({ log, nodes }, component) => {
+	const places = Object.values(nodes);
+	const withQuery = places.find((node) => node.spec?.queries.length > 0);
+	const withMessage = places.find((node) => node.spec?.messages.length > 0);
+	return [
+		["send", "pickKind", [0]],
+		["send", "toggle", [0]],
+		["send", "toggle", [0]],
+		["send", "toggle", [1]],
+		["send", "pickKind", [0]],
+		["send", "pickKind", [2]],
+		["send", "pickKind", [9]],
+		["send", "up"],
+		["send", "down", [1]],
+		["send", "pickKind", [0]],
+		["send", "toggle", [0]],
+		["send", "down", [99]],
+		["send", "up"],
+		["send", "up"],
+		["send", "goTo", [` ${places.at(-1).label} `]],
+		["send", "goTo", ["nowhere"]],
+		["send", "goTo", ["count"]],
+		["send", "home"],
+		["send", "tell", ["Bob", "the counters look fine"]],
+		["send", "tell", ["Ada", "me"]],
+		["send", "tell", ["Eve", "x"]],
+		["send", "takeMail"],
+		["send", "runQuery", ["nope", [], null]],
+		["send", "goTo", [withQuery?.label ?? "·"]],
+		["send", "runQuery", [withQuery?.spec.queries[0].name ?? "nope", [], null]],
+		["send", "runQuery", ["nope", [], "base"]],
+		["answer", "queryApp", "ok", [{ value: { total: 3 } }]],
+		["answer", "queryApp", "ok", [{ error: "it threw" }]],
+		["answer", "queryApp", "ok", [null]],
+		["answer", "queryApp", "error", [new Error("down")]],
+		["answer", "queryApp", "unhandled"],
+		["send", "goTo", [withMessage?.label ?? "·"]],
+		["send", "sendMessage", [withMessage?.spec.messages[0].name ?? "nope", [1], null]],
+		["send", "sendMessage", ["nope", [], "base"]],
+		["answer", "sendToApp", "ok", [{ entries: log.slice(0, 2), state: { count: 1 } }]],
+		["answer", "sendToApp", "ok", [{ error: "no such message" }]],
+		["answer", "sendToApp", "ok", [{}]],
+		["answer", "sendToApp", "error", ["plain"]],
+		["answer", "sendToApp", "unhandled"],
+		...(component === "CheckingProbe"
+			? [
+					["send", "checkComponentAt", ["export const X = {};", null]],
+					["send", "checkComponentAt", ["x", "base"]],
+					["answer", "checkApp", "ok", [{ text: "It checks." }]],
+					["answer", "checkApp", "ok", [{ error: "that place is gone" }]],
+					["answer", "checkApp", "ok", [{}]],
+					["answer", "checkApp", "error", [new Error("no pure-js")]],
+					["answer", "checkApp", "unhandled"],
+				]
+			: []),
+	];
+};
+// For each trail log: a Probe sent its messages and answered, then probes at every place (and
+// gone, and none; an inspector's, with no name) with their agent tools' answers shown.
+const probeCases = (component) =>
+	TRAIL_LOGS.flatMap(([name, trailLog]) => [
+		{
+			name: `a ${component} on the ${name} trail log, sent its tools' messages`,
+			component,
+			fields: probeFields(trailLog, Object.keys(trailLog.nodes)[0]),
+			ops: probeOps(trailLog, component),
+			fuzz: { steps: 40 },
+		},
+		{
+			name: `${component}s at each place of the ${name} trail log, with their tools' answers`,
+			make: (C) =>
+				C.ProbeTools({
+					probes: [
+						...[...Object.keys(trailLog.nodes), "gone", ""].map((at) =>
+							C[component](probeFields(trailLog, at)),
+						),
+						C[component]({ ...trailLog, at: Object.keys(trailLog.nodes).at(-1) }),
+					],
+				}),
+			fuzz: { steps: 60 },
+		},
+	]);
 
 // Every component the examples use, by name (the first of a name wins).
 const specsOfExamples = (list) => Object.assign({}, ...list.map((e) => e.components).reverse());
@@ -78,6 +297,12 @@ const RENDER_MAKES = {
 			],
 		}),
 	"todo-list": (C) => C.TodoList(),
+};
+
+// The notebook's picker's drawing choice (the drawing isn't ported: see its divergence).
+const NO_DRAWING = {
+	why: "a drawing cell isn't made in the port (components/drawing/index.js isn't ported)",
+	selector: '[data-choice="drawing"]',
 };
 
 const unit = (name, rest) => ({ name, js: [name], ...rest });
@@ -218,6 +443,84 @@ export const UNITS = [
 		port: ["components/pure-todo/todo.tutuca.ts"],
 		books: ["components/pure-todo/stories.js"],
 	}),
+	// The notebook's cells hold the other libraries' ports (notes, todo, kanban, the tracker's rows),
+	// which the port imports.
+	unit("components/composition/index.js", {
+		port: ["components/composition/index.tutuca.ts"],
+		books: ["components/composition/stories.js"],
+		bookOnly: {
+			Drawing: "components/drawing/index.js isn't ported: a drawing cell holds the JS Drawing",
+			Rect: "the JS Drawing's shapes, which it makes in its scope",
+			Ellipse: "the JS Drawing's shapes, which it makes in its scope",
+			Line: "the JS Drawing's shapes, which it makes in its scope",
+			Polyline: "the JS Drawing's shapes, which it makes in its scope",
+		},
+		storyFuzz: { drags: true, steps: 60, skip: [NO_DRAWING] },
+		caseFuzz: { drags: true, skip: [NO_DRAWING] },
+		cases: [
+			{
+				name: "five pickers, each picked as another kind, then collapsed with Ctrl and ⌘",
+				make: (C) => notebook(C, { now: 0 }),
+				ops: [
+					...[1, 2, 3, 4].map(() => ["send", "add"]),
+					["pfire", "click", '[data-choice="notes"]', 0],
+					["pfire", "click", '[data-choice="todos"]', 0],
+					["pfire", "click", '[data-choice="kanban"]', 0],
+					["pfire", "click", '[data-choice="tracker"]', 0],
+					["pfire", "click", "button", 0],
+					["pfire", "click", '[data-choice="tracker"]', 0],
+					["pfire", "click", '[data-choice="group:health/care"]', 0],
+					["pfire", "click", '[data-choice="notebook"]', 0],
+					["pfire", "click", '[data-choice="notes"]', 0],
+					["pfire", "click", '[title^="Collapse or expand"]', 1, { ctrlKey: true }],
+					["pfire", "click", '[title^="Collapse or expand"]', 2, { metaKey: true }],
+					["pfire", "click", '[title^="Collapse or expand"]', 0],
+					["pfire", "click", '[title="Remove this cell"]', 1],
+				],
+			},
+			{
+				name: "a cell of a notebook inside dragged into the outer one, and back",
+				make: (C) => notebook(C, { kinds: ["notes", "notebook", "kanban"], now: 0 }),
+				ops: [
+					// The inner notebook's own cell (its picker) onto the outer's last gap: ignored.
+					["pdrag", "header[draggable]", 2, '[title="Add a cell at the end"]', 0],
+					// The outer's first cell onto the inner's gap: ignored too.
+					["pdrag", "header[draggable]", 0, '[title="Add a cell at the end"]', 0],
+					// The outer's last onto the outer's first gap: moved.
+					["pdrag", "header[draggable]", 3, '[title="Add a cell here"]', 0],
+					["send", "moveToEnd", ["entry-1"]],
+					["send", "moveBefore", [null, "entry-1"]],
+				],
+			},
+			{
+				name: "a tracker cell of moods, logged, backdated and toggled",
+				make: (C) => trackerCell(C, "group:mood/mood", { tz: 60 }),
+				ops: [
+					["send", "logThing", ["thing:mood/calm"]],
+					["send", "logThing", ["thing:mood/calm"]],
+					["send", "logThing", ["nothing"]],
+					["send", "backdateThing", ["thing:mood/great"]],
+					["send", "toggleSection", ["group:mood/mood"]],
+					["send", "toggleAllSections"],
+				],
+			},
+		],
+		divergences: [
+			{
+				name: "a picker picked as a drawing",
+				why: "components/drawing/index.js isn't ported, so the port's notebook can't make a Drawing (tryMake's unknown can't be a Cell's content): it leaves the picker; JS makes the Drawing",
+				check: ({ pair }) => {
+					const p = pair("pick drawing", (scope) => notebook(scope.components, { now: 0 }));
+					for (const d of [p.js, p.port]) {
+						d.rootNode.querySelector('[data-choice="drawing"]').click();
+						d.drain();
+					}
+					const kindOf = (d) => specOf(d.state.entries["entry-1"].content).name;
+					assert.deepEqual([kindOf(p.js), kindOf(p.port)], ["Drawing", "Picker"]);
+				},
+			},
+		],
+	}),
 	unit("components/notes/index.js", {
 		port: ["components/notes/notes.tutuca.ts"],
 		cases: [
@@ -303,15 +606,12 @@ export const UNITS = [
 			},
 		],
 	}),
+	// The split port: index's QuickAdd and TodoApp here, task's and project's components from
+	// their defaults below (each its own unit: a unit's defaults are its first file's).
 	unit("components/todo/index.js", {
-		port: ["components/todo/todo.tutuca.ts"],
+		port: ["components/todo/index.tutuca.ts"],
 		books: ["components/todo/stories.js"],
-		noDefaults: {
-			TodoTask:
-				"JS defaults today to the day it loads, the port to a fixed day: made with one below",
-		},
 		cases: [
-			{ name: "TodoTask on a given day", component: "TodoTask", fields: { today: TODO_TODAY } },
 			{
 				name: "the sample app, sent the agent's tools",
 				make: sampleApp,
@@ -332,35 +632,107 @@ export const UNITS = [
 			},
 		],
 	}),
+	unit("components/todo/task.js", {
+		js: ["components/todo/index.js"],
+		port: ["components/todo/task.tutuca.ts"],
+		cases: [
+			{ name: "TodoTask on a given day", component: "TodoTask", fields: { today: TODO_TODAY } },
+		],
+	}),
+	unit("components/todo/project.js", {
+		js: ["components/todo/index.js"],
+		port: ["components/todo/project.tutuca.ts"],
+	}),
 	unit("components/json/index.js", {
 		port: ["components/json/index.tutuca.ts"],
 		books: ["components/json/stories.js"],
-		skipStories: {
-			"JSON/Drop a JSON file": NO_DROP,
-		},
+		asks: readFiles,
+		known: { portArgs: { dropFile: DROP_ARGS } },
+		cases: [
+			{
+				name: "a root loaded with JSON values, sent load",
+				make: (C) => C.JsonRoot({ allowDrop: true }),
+				ops: JSON_LOADS.map((v) => ["send", "load", [v]]),
+			},
+			{
+				name: "files dropped on a root that allows it",
+				make: (C) => C.JsonRoot({ allowDrop: true }),
+				ops: DROPS,
+			},
+			{
+				name: "files dropped on a root that doesn't",
+				component: "JsonRoot",
+				ops: DROPS.slice(0, 2),
+			},
+		],
 	}),
 	unit("components/data-views/index.js", {
 		port: ["components/data-views/index.tutuca.ts"],
 		books: ["components/data-views/stories.js"],
 		skipStories: {
-			"Data views/List/Views": "List isn't ported (computed notify names, a pager mixin)",
+			"Data views/List/Views":
+				"List isn't ported: its notifies are named by its name field (move_<name>), and a pure-tutuca notify's name is literal",
 		},
-		known: {
-			html: [
-				{
-					why: "JsonView shows JSON.parse's message for text that isn't JSON; the port's parseJson says no why, so it shows 'Not JSON'",
-					fix: (html) => html.replace(/>[^<>]*JSON at position[^<>]*</g, ">Not JSON<"),
+		cases: [
+			{
+				name: "a table of nested lists, dates and objects, paged",
+				component: "DataTable",
+				fields: {
+					rows: [
+						{ a: [1, [2, [3, null]], "x"], d: "2026-11-25", t: "2026-11-25T10:00:00Z" },
+						{ a: { k: 1 }, d: "2026-1-2", t: "2026-11-25 10:00" },
+						{ a: [], d: 3.5, t: true },
+						...Array.from({ length: 12 }, (_, i) => ({ a: [i, [i]], d: i })),
+					],
+					pageSize: 5,
 				},
-			],
+				ops: [
+					["send", "set_page_size", ["10"]],
+					["send", "set_page_size", ["x"]],
+					["send", "page_last"],
+				],
+			},
+			{
+				name: "a deep JSON tree, folded",
+				component: "JsonView",
+				fields: { text: JSON.stringify({ a: [1, { "b/c~": [true, null, [[]]] }], e: {} }) },
+				ops: [
+					["send", "fold", [2]],
+					["pfire", "click", "div.font-mono > div", 1, { ctrlKey: true }],
+					["pfire", "click", "div.font-mono > div", 0, { metaKey: true }],
+					["pfire", "click", "div.font-mono > div", 0, {}],
+				],
+			},
+		],
+		known: {
+			portArgs: {
+				fold: {
+					why: "the port's fold takes the click's ctrlKey and metaKey as args (JS reads ctx.event); a send with none is a plain click",
+					map: (args) => (args.length === 1 ? [...args, false, false] : args),
+				},
+			},
 		},
 	}),
 	unit("components/json-schema/index.js", {
 		js: ["components/json-schema/index.js", "components/json/index.js"],
 		port: ["components/json-schema/index.tutuca.ts"],
 		books: ["components/json-schema/stories.js"],
-		skipStories: { "JSON Schema/Drop a schema file": NO_DROP },
+		asks: readFiles,
+		cases: [
+			{
+				name: "a root loaded with schemas, sent load",
+				make: (C) => C.SchemaRoot({ allowDrop: true }),
+				ops: SCHEMA_LOADS.map((v) => ["send", "load", [v]]),
+			},
+			{
+				name: "files dropped on a root that allows it",
+				make: (C) => C.SchemaRoot({ allowDrop: true }),
+				ops: dropsOn(".schema-root"),
+			},
+		],
 		known: {
 			portArgs: {
+				dropFile: DROP_ARGS,
 				toggle: {
 					why: "the port's toggle takes the click's ctrlKey, metaKey and altKey as args (JS reads ctx.event); a send with none is a plain click",
 					map: (args) => (args.length === 0 ? [false, false, false] : args),
@@ -368,24 +740,157 @@ export const UNITS = [
 			},
 		},
 	}),
+	unit("components/json-schema/editor.js", {
+		js: [
+			"components/json-schema/editor.js",
+			"components/json-schema/index.js",
+			"components/json/index.js",
+		],
+		port: ["components/json-schema/editor.tutuca.ts"],
+		wrappers: { EditFrame },
+		cases: [
+			{
+				name: "a schema's editor, sent loads and readings",
+				make: (C) => schemaEditor(C, SCHEMA_LOADS.at(-8)),
+				ops: [
+					["send", "setReading", ["json"]],
+					["send", "setOpenDeep", [false]],
+					["send", "setReading", ["compact"]],
+					["send", "setOpenDeep", [true]],
+					...SCHEMA_LOADS.map((v) => ["send", "load", [v]]),
+					["send", "load", [{ type: "object", properties: { a: { type: "string" } } }]],
+				],
+				fuzz: { steps: 60 },
+			},
+			{
+				name: "a schema's editor in its edit view, its JSON edited",
+				make: (C) => C.EditFrame({ content: schemaEditor(C, { type: "object", required: ["a"] }) }),
+				ops: [
+					["send", "setKey", ["kind"], { to: ["content", "json", { item: "entries", key: 0 }] }],
+					[
+						"send",
+						"setValue",
+						["array"],
+						{ to: ["content", "json", { item: "entries", key: 0 }, "value"] },
+					],
+					["send", "add", [], { to: ["content", "json"] }],
+					[
+						"send",
+						"setTo",
+						["number"],
+						{ to: ["content", "json", { item: "entries", key: 2 }, "value"] },
+					],
+					["send", "removeAt", [0], { to: ["content", "json"] }],
+					["send", "removeAt", [0], { to: ["content", "json"] }],
+					["send", "removeAt", [0], { to: ["content", "json"] }],
+				],
+				fuzz: { steps: 80 },
+			},
+		],
+	}),
+	unit("components/json-schema/studio.js", {
+		js: [
+			"components/json-schema/studio.js",
+			"components/json-schema/index.js",
+			"components/json/index.js",
+		],
+		port: ["components/json-schema/studio.tutuca.ts"],
+		books: ["components/json-schema/stories.js#studioBook"],
+		asks: () => ({ ...readFiles(), saveFile: ([name]) => name }),
+		known: { portArgs: { dropFile: DROP_ARGS } },
+		cases: [
+			{
+				name: "the studio, sent the agent's tools and pastes",
+				make: (C) => studio(C, "webhook"),
+				ops: [
+					["send", "loadSample", ["user"]],
+					["send", "setTitle", ["Ünïcode Title!! 2"]],
+					["send", "downloadSchema"],
+					["send", "setTitle", [""]],
+					["send", "downloadSchema"],
+					...JSON_LOADS.map((v) => ["send", "load", [v]]),
+					[
+						"send",
+						"load",
+						[[1, 2.5, "a", "2026-01-02", null, [], [true], { a: 1 }, { a: "x", b: 2 }]],
+					],
+					[
+						"send",
+						"load",
+						[[{ a: [1] }, { a: [] }, { a: ["x@y.io", "https://x.y"] }, { b: { c: 1 } }]],
+					],
+					["send", "load", [[1, "x", 2, "2026-01-02T10:00:00Z", { anyOf: 1 }, [1], ["a"]]]],
+					["send", "setPasteText", ["not json"]],
+					["send", "pasteJson"],
+					["send", "setPasteText", ['{"k": [1, {"j": null}]}']],
+					["send", "pasteJson"],
+					["send", "setView", ["format"], { to: ["schema"] }],
+					["send", "regenerate"],
+					["send", "loadSample", ["order"]],
+				],
+				fuzz: { steps: 80 },
+			},
+			{
+				name: "files dropped on the studio",
+				make: (C) => studio(C),
+				ops: [
+					...dropsOn("textarea"),
+					["dropFiles", "textarea", [{ name: "s.json", type: "application/json" }]],
+				],
+			},
+		],
+	}),
 	unit("components/math/workbench.js", {
 		js: ["components/math/workbench.js", "components/math/index.js"],
 		port: ["components/math/workbench.tutuca.ts"],
 		books: ["components/math/stories.js", "components/math/stories.js#workbenchBook"],
-		known: {
-			issues: [
-				{
-					why: "Workbench.openProblem in JS Object.assigns into the child's draft (a foreign-write warning); the port makes the child anew with ctx.make, the same fields",
-					fix: (js, port) => [js.filter((i) => !i.startsWith("foreign-write:Quadratic.")), port],
-				},
-			],
-		},
 	}),
+	// The book's stories through index's port, which imports the others; each other module's
+	// components from their defaults in a unit of their own.
 	unit("components/music/index.js", {
 		port: ["components/music/index.tutuca.ts"],
 		books: ["components/music/stories.js"],
 		bookOnly: { MusicEditable: "the book's frame that pushes the edit view" },
+		cases: [
+			{
+				name: "the chord explorer sent its agent's set_chord, an inversion too many",
+				component: "ChordExplorer",
+				ops: [
+					["send", "set_chord", ["E♭", "min7", 3]],
+					["send", "set_chord", ["C", "major", 3]],
+					// Not a note name: the named check says no.
+					["send", "set_chord", ["H", "major", 0]],
+					["send", "set_chord", [" bb ", "dim7", 1]],
+				],
+				fuzz: false,
+			},
+		],
 	}),
+	...["piano", "guitar", "select"].map((n) =>
+		unit(`components/music/${n}.js`, {
+			// select's explorer holds a piano and a guitar's neck.
+			js: [n, "piano", "guitar"].map((m) => `components/music/${m}.js`),
+			port: [`components/music/${n}.tutuca.ts`],
+			// An agent's marks, a note name or more not one: the named check on each item.
+			cases:
+				n === "select"
+					? []
+					: [
+							{
+								name: "an agent's marks",
+								component: n === "piano" ? "Piano" : "GuitarNeck",
+								ops: [
+									["send", "set_marks", [["C4", "E♭4", "g"], "pink"]],
+									["send", "add_marks", [["C4", "H"], "sky"]],
+									["send", "add_marks", [["B3"], "green"]],
+									["send", "set_marks", [[" F#5 ", "x"], "amber"]],
+									["send", "clear_marks"],
+								],
+								fuzz: false,
+							},
+						],
+		}),
+	),
 	unit("components/canvas/layout.js", {
 		port: ["components/canvas/layout.tutuca.ts"],
 		// The page answers componentKinds and makeComponent: layout.js's own handlers do.
@@ -424,6 +929,23 @@ export const UNITS = [
 				make: (C) =>
 					C.ShapeHolder({ shapes: [C.Text({ id: "a", text: "A" }), C.Text({ id: "b", x: 9 })] }),
 				ops: [...pointerOps("text", 0), ...pointerOps("text", 1)],
+			},
+			...CORNER_FIELDS.map((fields, i) => ({
+				name: `Arrow ${i} sent styles, drags and moves`,
+				component: "Arrow",
+				fields,
+				ops: SHAPE_SENDS,
+			})),
+			{
+				name: "pointer events on Arrows in a holder",
+				make: (C) =>
+					C.ShapeHolder({
+						shapes: [
+							C.Arrow({ id: "a", x1: 40, y1: 20 }),
+							C.Arrow({ id: "b", x0: 90, y0: 10, x1: 3, y1: 70, width: 8 }),
+						],
+					}),
+				ops: [...pointerOps("g", 0), ...pointerOps("line", 1)],
 			},
 		],
 	}),
@@ -500,24 +1022,446 @@ export const UNITS = [
 		unit(`components/thing-tracker/${n}.js`, {
 			js: [n, "emoji-picker", ...parts].map((p) => `components/thing-tracker/${p}.js`),
 			port: [n, ...parts].map((p) => `components/thing-tracker/${p}.tutuca.ts`),
-			// The tracker's book, for the stories of this part (the app itself isn't ported).
+			// The tracker's book, for the stories of this part (the app's are its own unit's).
 			books: ["components/thing-tracker/stories.js"],
 			onlyStories: stories.map((id) => `Thing tracker/${id}`),
-			// The pieces' stories take them from the sample app, which only JS makes.
+			// The pieces' stories take them from the sample app, made in JS.
 			storiesFromJs: n === "rows" || n === "panels/tag-editor",
 		}),
 	),
+	// The app, with every part: its stories make it with index.js's trackerApp, given the
+	// port's components (trackerApp derives the sections and buckets with index.js's refresh).
+	unit("components/thing-tracker/index.js", {
+		port: ["components/thing-tracker/index.tutuca.ts"],
+		books: ["components/thing-tracker/stories.js"],
+		onlyStories: [
+			"Empty",
+			"Track",
+			"Insights by day",
+			"Insights by week",
+			"Insights by month, filtered",
+			"Manage things",
+			"Manage tags",
+			"Manage units",
+			"Manage bundles",
+			"Manage data",
+			"Sync time",
+			"DOM events",
+		].map((id) => `Thing tracker/App/${id}`),
+		storyFuzz: { steps: 60 },
+		cases: [
+			{
+				name: "the sample app, sent what its panels, asks and agent send",
+				make: (C) => trackerSample(C),
+				ops: [
+					["send", "setNow", [TRACKER_NOW + 3600000]],
+					["send", "reorder"],
+					["send", "commitLog", ["thing:habits/run", [{ measurementId: "distance", value: 3000 }]]],
+					["send", "logThing", ["thing:hydration/coffee"]],
+					["answer", "wait", "ok", [2]],
+					["answer", "wait", "ok", [99]],
+					["send", "editToast"],
+					["send", "closePanel"],
+					["send", "backdateThing", ["thing:habits/run"]],
+					["send", "closePanel"],
+					["send", "exportAll"],
+					["answer", "saveFile", "ok", ["backup"]],
+					["send", "shareTag", [], { from: { item: "groups", key: 0 } }],
+					["answer", "saveFile", "ok", ["share"]],
+					["answer", "saveFile", "error", [new Error("disk full")]],
+					["answer", "saveFile", "unhandled", []],
+					["send", "setInterval", ["30"]],
+					["send", "setInterval", ["5"]],
+					["send", "backupLater"],
+					["send", "setGranularity", ["week"]],
+					["send", "setGranularity", ["year"]],
+					["send", "setGroupFilter", [0]],
+					["send", "openAllEntries"],
+					["send", "moreEntries"],
+					["send", "deleteEntry", ["event-1"]],
+					["send", "openChip", ["thing:hydration/water", 0, TRACKER_NOW * 2, "All time"]],
+					["send", "editEntry", ["event-3"]],
+					["answer", "now", "ok", [TRACKER_NOW + 2 * 86400000]],
+					["answer", "now", "ok", [-5]],
+					["send", "addBundle", ["mood"]],
+					["send", "confirmImport"],
+					["send", "addBundle", ["mood"]],
+					["send", "setOverwrite", [true]],
+					["send", "confirmImport"],
+					[
+						"answer",
+						"readText",
+						"ok",
+						[
+							JSON.stringify({
+								format: "thing-tracker/group-pack",
+								version: 1,
+								bundle: { title: "Mine" },
+								groups: [
+									{ id: "g:new", title: "New", thingIds: ["t:new", "t:missing", 7] },
+									{ id: "group:habits/food", title: "Food", thingIds: ["t:new"] },
+								],
+								things: [
+									{ id: "t:new", emoji: "", title: "N".repeat(130), archived: 1 },
+									{ id: "thing:habits/run", title: "Jog", updatedAt: 5 },
+								],
+							}),
+						],
+					],
+					["send", "setOverwrite", [true]],
+					["send", "confirmImport"],
+					["answer", "readText", "ok", ["not json"]],
+					["answer", "readText", "ok", ['{"format": "thing-tracker/backup", "version": 3}']],
+					["answer", "readText", "ok", ['{"format": "thing-tracker/backup", "groups": []}']],
+					["answer", "readText", "error", [new Error("gone")]],
+					[
+						"send",
+						"setImportText",
+						[
+							JSON.stringify({
+								format: "thing-tracker/backup",
+								version: 1,
+								things: [
+									{
+										id: "t:a",
+										emoji: "🅰",
+										title: "A",
+										measurements: [{ measurementId: "volume" }, { measurementId: "nope" }],
+									},
+								],
+								groups: [],
+								events: [
+									{
+										id: "e:1",
+										thingId: "t:a",
+										actualAt: TRACKER_NOW - 1000.5,
+										measurements: [
+											{ measurementId: "volume", value: 250 },
+											{ measurementId: "volume", value: -1 },
+										],
+									},
+									{ id: "e:2", thingId: "t:gone", actualAt: TRACKER_NOW },
+								],
+							}),
+						],
+					],
+					["send", "previewImport"],
+					["send", "cancelImport"],
+					["send", "setImportMode", ["replace"]],
+					["send", "previewImport"],
+					["send", "confirmImport"],
+				],
+				fuzz: { steps: 60, seed: 3 },
+			},
+		],
+	}),
 	unit("components/http/index.js", {
 		port: ["components/http/index.tutuca.ts"],
 		books: ["components/http/stories.js"],
-		onlyStories: ["HTTP/Header"],
 		bookOnly: { HttpEditable: "the book's frame that pushes the edit view" },
+
+		cases: [
+			{
+				name: "a request, sent the agent's messages and loads",
+				make: (C) => httpRequest(C),
+				ops: [
+					["send", "set_header", ["accept", "text/html"]],
+					["send", "set_header", ["X-New", "1"]],
+					["send", "set_header", ["", "empty name"]],
+					["send", "remove_header", ["x-new"]],
+					["send", "remove_header", ["Nope"]],
+					["send", "set_body", ["text", { a: 1 }]],
+					["send", "set_body", ["json", null]],
+					["send", "set_body", ["json", [1, { b: true }]]],
+					["send", "setBodyKind", [1]],
+					["send", "setBodyKind", [5]],
+					["send", "setBodyText", ["not json"]],
+					["send", "setBodyKind", [2]],
+					["send", "setBodyKind", [0]],
+					["send", "toggleSection", ["headers"]],
+					["send", "toggleSection", ["wire"]],
+					["send", "toggleSection", ["nope"]],
+					["send", "setSectionsOpen", [false]],
+					["send", "setSectionsOpen", [true]],
+					["send", "addHeader"],
+					["send", "removeHeader", [0]],
+					["send", "removeHeader", [99]],
+					["send", "setMethod", ["PUT"]],
+					["send", "setMethod", ["NOPE"]],
+					["send", "setUrl", ["not a url"]],
+					["send", "load", [{ method: "POST", url: "https://x.example/a?b=1", body: "hi" }]],
+					[
+						"send",
+						"load",
+						[{ method: "GET", url: "https://x.example/", headers: [["A", "b"]], body: { c: [1] } }],
+					],
+					["send", "load", [{ method: "GET", url: "/", body: "{}", bodyType: "json" }]],
+					["send", "load", [{ url: 3 }]],
+				],
+			},
+			{
+				name: "a response, sent the agent's messages and loads",
+				make: (C) => httpResponse(C),
+				ops: [
+					["send", "set_header", ["accept", "text/html"]],
+					["send", "set_header", ["X-New", "1"]],
+					["send", "set_header", ["", "empty name"]],
+					["send", "remove_header", ["x-new"]],
+					["send", "remove_header", ["Nope"]],
+					["send", "set_body", ["text", { a: 1 }]],
+					["send", "set_body", ["json", null]],
+					["send", "set_body", ["json", [1, { b: true }]]],
+					["send", "setBodyKind", [1]],
+					["send", "setBodyKind", [5]],
+					["send", "setBodyText", ["not json"]],
+					["send", "setBodyKind", [2]],
+					["send", "setBodyKind", [0]],
+					["send", "toggleSection", ["headers"]],
+					["send", "toggleSection", ["wire"]],
+					["send", "toggleSection", ["nope"]],
+					["send", "setSectionsOpen", [false]],
+					["send", "setSectionsOpen", [true]],
+					["send", "addHeader"],
+					["send", "removeHeader", [0]],
+					["send", "removeHeader", [99]],
+					["send", "set_status", [404]],
+					["send", "set_status", [99]],
+					["send", "setStatus", ["301"]],
+					["send", "setStatus", ["abc"]],
+					["send", "setStatus", ["700"]],
+					["send", "load", [{ status: 204, headers: [["Cache-Control", "no-cache, public"]] }]],
+					["send", "load", [{ status: 304, headers: [["Cache-Control", "no-store"]], body: 1 }]],
+					["send", "load", [{ status: 200, bodyType: "text", body: "x" }]],
+					["send", "load", [{ status: "x" }]],
+				],
+			},
+			{
+				name: "an operation, sent the agent's messages and loads",
+				make: (C) => apiOperation(C),
+				ops: [
+					["send", "set_parameters", [[{ name: "q", in: "query", required: true }]]],
+					["send", "set_request_body", [{ type: "object" }, true]],
+					["send", "set_request_body", [3, false]],
+					["send", "set_request_body", [null, false]],
+					["send", "set_response", ["200", "Fine.", null]],
+					["send", "set_response", ["5XX", "Broke.", { type: "string" }]],
+					["send", "set_response", ["", "nope", null]],
+					["send", "set_response", ["201", "bad", "x"]],
+					["send", "remove_response", ["404"]],
+					["send", "remove_response", ["999"]],
+					["send", "toggleBody"],
+					["send", "setBodyRequired", [true]],
+					["send", "addResponse"],
+					["send", "removeResponse", [0]],
+					["send", "setSectionsOpen", [false]],
+					["send", "setSectionsOpen", [true]],
+					["send", "toggleSection", ["openapi"]],
+					[
+						"send",
+						"load",
+						[
+							{
+								openapi: "3.1.0",
+								paths: {
+									"/a/{id}": {
+										summary: "not an op",
+										post: {
+											operationId: "postA",
+											requestBody: {
+												required: true,
+												content: { "application/json": { schema: { type: "integer" } } },
+											},
+											responses: {
+												default: { description: "Any." },
+												204: { description: "None." },
+											},
+										},
+									},
+								},
+							},
+						],
+					],
+					["send", "load", [{ openapi: "3.1.0", paths: { "/x": { trace: {} } } }]],
+					["send", "load", [{ method: "DELETE", path: "/b" }]],
+					["send", "load", [{ method: "NOPE" }]],
+				],
+			},
+			{
+				name: "an exchange, its parts replaced and loaded",
+				make: (C) => httpExchange(C),
+				ops: [
+					["send", "toggleOperation"],
+					["send", "toggleOperation"],
+					["send", "set_operation", [{ method: "GET", path: "/v1/tasks/{taskId}" }]],
+					[
+						"send",
+						"set_operation",
+						[{ method: "POST", path: "/tasks", responses: { "2XX": { description: "ok" } } }],
+					],
+					["send", "set_operation", [null]],
+					[
+						"send",
+						"set_request",
+						[
+							{
+								method: "PUT",
+								url: "https://api.example.com/v1/tasks/7",
+								headers: [["Origin", "https://evil.example"]],
+								body: "x",
+								bodyType: "text",
+							},
+						],
+					],
+					["send", "set_request", [{ url: 1 }]],
+					[
+						"send",
+						"set_response",
+						[{ status: 404, headers: [["Access-Control-Allow-Origin", "*"]] }],
+					],
+					[
+						"send",
+						"set_operation",
+						[
+							{
+								method: "PUT",
+								path: "/tasks/{taskId}",
+								parameters: [
+									{ name: "taskId", in: "path", schema: { type: "integer", maximum: 5 } },
+									{ name: "X-Key", in: "header", required: true },
+								],
+							},
+						],
+					],
+					["send", "setSectionsOpen", [false]],
+					["send", "toggleSection", ["checks"]],
+					[
+						"send",
+						"load",
+						[
+							{
+								request: { method: "GET", url: "nope" },
+								response: {
+									status: 500,
+									body: "{}",
+									bodyType: "text",
+									headers: [["Content-Type", "application/json"]],
+								},
+							},
+						],
+					],
+					["send", "load", [{ request: {} }]],
+				],
+			},
+		],
 	}),
 	unit("components/llm/index.js", {
 		port: ["components/llm/index.tutuca.ts"],
 		books: ["components/llm/stories.js"],
-		onlyStories: ["LLM/System message", "LLM/User message", "LLM/Assistant message"],
+		skipStories: {
+			"LLM/Transcript": "transcript.js's, compared in its own unit",
+			"LLM/Transcript/Empty": "transcript.js's, compared in its own unit",
+		},
+		noDefaults: {
+			ToolDefinition:
+				"made from its defaults, its JsonSchemaEditor's source is \"\": JS's render throws (toSchema JSON.parses it), the port's reads it as no schema",
+			StructuredOutput:
+				"made from its defaults, its JsonSchemaEditor's source is \"\": JS's render throws (toSchema JSON.parses it), the port's reads it as no schema",
+		},
 		bookOnly: { Editable: "the book's frame that pushes the edit view" },
+		cases: [
+			{
+				name: "the follow-up request, sent the agent's messages",
+				make: (C) => followUpRequest(C),
+				ops: [
+					["send", "set_system", [null]],
+					["send", "set_system", ["Be brief."]],
+					["send", "add_message", ["assistant", "Checking."]],
+					["send", "add_message", ["robot", "no"]],
+					["send", "add_tool_call", ["c2", "get_time", null]],
+					["send", "add_tool_call", ["", "x", {}]],
+					["send", "add_tool_result", ["c2", "noon", false]],
+					["send", "add_tool_result", ["c9", { a: [1] }, true]],
+					["send", "set_tool", ["get_time", "The time.", { type: "object" }]],
+					["send", "set_tool", ["get_weather", "Replaced.", { type: "object", properties: {} }]],
+					["send", "set_tool", ["bad", "", "nope"]],
+					["send", "remove_tool", ["get_time"]],
+					["send", "remove_tool", ["nope"]],
+					["send", "set_output_schema", [{ type: "string" }]],
+					["send", "set_output_schema", [7]],
+					["send", "set_output_schema", [null]],
+					["send", "set_options", [0.5, 200]],
+					["send", "set_options", [3, 0]],
+					["send", "setTemperature", ["1.5"]],
+					["send", "setTemperature", ["2.5"]],
+					["send", "setMaxTokens", ["0"]],
+					["send", "addMessage", ["toolCall"]],
+					["send", "addMessage", ["toolResult"]],
+					["send", "addMessage", ["user"]],
+					["send", "removeMessage", [0]],
+					["send", "addTool"],
+					["send", "removeTool", [0]],
+					["send", "toggleSystem"],
+					["send", "toggleSchema"],
+					["send", "setSectionsOpen", [false]],
+					["send", "toggleSection", ["tools"]],
+					["send", "setSectionsOpen", [true]],
+				],
+			},
+			{
+				name: "the first response, edited",
+				make: (C) => inferenceResponse(C),
+				ops: [
+					["send", "setStopReason", ["aborted"]],
+					["send", "setErrorMessage", ["Stopped."]],
+					["send", "setCacheRead", ["100"]],
+					["send", "setCacheWrite", ["-1"]],
+					["send", "setInput", ["1.5"]],
+					["send", "setSectionsOpen", [false]],
+					["send", "toggleSection", ["usage"]],
+				],
+			},
+		],
+	}),
+	unit("components/llm/transcript.js", {
+		port: ["components/llm/transcript.tutuca.ts"],
+		books: ["components/llm/stories.js"],
+		onlyStories: ["LLM/Transcript", "LLM/Transcript/Empty"],
+		cases: [
+			{
+				name: "the sample, appended to, loaded and cleared",
+				component: "Transcript",
+				ops: [
+					["send", "append", [SAMPLE_TRANSCRIPT]],
+					[
+						"send",
+						"append",
+						[
+							[
+								{
+									role: "toolResult",
+									toolCallId: "nope",
+									toolName: "x",
+									content: "lost",
+									isError: true,
+								},
+								{ role: "assistant", content: [], stopReason: "aborted" },
+								{
+									role: "assistant",
+									content: [{ type: "toolCall", name: "solo" }],
+									stopReason: "error",
+									errorMessage: "boom",
+								},
+								{ role: "toolResult", toolName: "y", content: [{ type: "text", text: "[1,2]" }] },
+							],
+						],
+					],
+					["fire", "click", '[data-status="running"] [title="Show the call"]'],
+					["send", "load", [SAMPLE_TRANSCRIPT.slice(0, 2)]],
+					["send", "clear"],
+				],
+				fuzz: { steps: 60 },
+			},
+		],
 	}),
 	unit("components/tutuca-dev/path-tree-app.js", {
 		port: ["components/tutuca-dev/path-tree-app.tutuca.ts"],
@@ -531,6 +1475,30 @@ export const UNITS = [
 	unit("components/tree-spec/index.js", {
 		port: ["components/tree-spec/index.tutuca.ts"],
 		books: ["components/tree-spec/stories.js"],
+		// model.js (the page's) makes the JS side from the exported scenarios; the port's own load
+		// messages (model.tutuca.ts) make the port's from the same JSON.
+		cases: [
+			...TREE_SCENARIOS.map(([name, json]) => ({
+				name: `scenario ${name}, loaded`,
+				make: (C, scope) =>
+					isPortScope(scope)
+						? apply(C.Explorer({ states: [C.World()] }), "load", json)
+						: explorerOf(C, json),
+				fuzz: { steps: 40 },
+			})),
+			...TREE_SCENARIOS.flatMap(([name, json]) =>
+				TREE_POLICIES.flatMap((policy) =>
+					json.states.map((state, i) => ({
+						name: `scenario ${name}, state ${i}, ${policy}`,
+						make: (C, scope) =>
+							isPortScope(scope)
+								? apply(C.World(), "load", state, policy, json.gran)
+								: worldOf(C, state, policy, json.gran),
+						fuzz: false,
+					})),
+				),
+			),
+		],
 	}),
 	unit("components/trail/tree.js", {
 		port: ["components/trail/tree.tutuca.ts"],
@@ -551,6 +1519,23 @@ export const UNITS = [
 			},
 		],
 	}),
+	unit("components/trail/trail.js", {
+		port: ["components/trail/trail.tutuca.ts"],
+		wrappers: { ProbeTools },
+		cases: probeCases("Probe"),
+	}),
+	// check.js's CheckingProbe is registered as "Probe" in JS (in Probe's place); the port's is
+	// CheckingProbe, beside the Probe it extends. JS's is registered here under that name too, its
+	// definition remade with it, so both scopes make (and snapshot) a CheckingProbe.
+	unit("components/trail/check.js", {
+		js: [],
+		jsSpecs: () => ({
+			CheckingProbe: component({ ...CheckingProbe.definition, name: "CheckingProbe" }),
+		}),
+		port: ["components/trail/trail.tutuca.ts"],
+		wrappers: { ProbeTools },
+		cases: probeCases("CheckingProbe"),
+	}),
 	unit("components/trail/traces.js", {
 		port: ["components/trail/traces.tutuca.ts"],
 		// Trail logs recorded from demos/paths' examples, clicking through each.
@@ -564,26 +1549,33 @@ export const UNITS = [
 	unit("components/lang/index.js", {
 		port: ["components/lang/index.tutuca.ts"],
 		books: ["components/lang/stories.js"],
-		skipSequences: {
-			"Lang/Editor/Edit › move a statement and a node by dragging": {
-				why: "dragging a node into a hole needs ctx.path/ctx.drag.path (gap A11): see divergences",
-				from: 4,
-			},
-		},
-		divergences: [
+		// Nodes dragged into holes (and statements onto statements), on stubbed boxes.
+		storyFuzz: { drags: true, steps: 60 },
+		cases: [
 			{
-				name: "dragging a node into a hole",
-				why: "JS's Hole.dropNode moves the dragged node into the hole; the port has no dropNode (needs ctx.drag.path, gap A11), so nothing changes",
-				check: ({ books, pair }) => {
-					const story = books[0].stories.find((s) => s.id === "Lang/Editor/Edit");
-					const steps = story.sequences["move a statement and a node by dragging"];
-					const p = pair("Editor/Edit", (scope) => story.make(scope.components));
-					for (const [i, s] of steps.slice(0, 3).entries()) p.step(`${i + 1}`, s);
-					const before = stateOf(p.port);
-					for (const d of [p.js, p.port]) runStep(d, steps[3]);
-					assert.equal(p.js.state.program.result.value, "ada");
-					assert.deepEqual(stateOf(p.port), before);
-				},
+				name: "an edited program, nodes dragged into holes, moved and copied",
+				make: (C) =>
+					C.Editor({
+						mode: "edit",
+						program: C.Program({
+							statements: [
+								C.Assign({ name: "a", value: C.Num({ value: 2, text: "2" }) }),
+								C.Assign({ name: "b", value: C.Arith({ left: C.Var({ name: "a" }) }) }),
+							],
+							result: C.If({ cond: C.Bool({ value: true }), ifTrue: C.Var({ name: "b" }) }),
+						}),
+					}),
+				ops: [
+					// Arith into the hole inside it: refused.
+					["pdrag", '[data-dragtype="node"]', 2, "span.inline-block", 0, {}],
+					// The Num into Arith's right hole: moved, a hole left behind.
+					["pdrag", '[data-dragtype="node"]', 0, "span.inline-block", 0, {}],
+					// The Var a into the if's else hole, copied with Ctrl.
+					["pdrag", '[data-dragtype="node"]', 0, "span.inline-block", 1, { ctrlKey: true }],
+					// Arith into the hole the Num left.
+					["pdrag", '[data-dragtype="node"]', 2, "span.inline-block", 0, {}],
+				],
+				fuzz: { drags: true, steps: 60, seed: 5 },
 			},
 		],
 	}),
@@ -594,17 +1586,8 @@ export const UNITS = [
 export const NOT_COMPARED = {
 	"components/kanban/index.js renders":
 		"the port renders HTML only: render targets in pure-tutuca (gap A4)",
-	"components/json/index.js JsonRoot load and file drop":
-		"not ported: make in pure messages (A1) and file handles (A10)",
-	"components/json-schema/index.js SchemaRoot load and file drop":
-		"not ported: make in pure messages (A1) and file handles (A10)",
-	"components/data-views/index.js List": "not ported: computed notify names, a pager mixin (A6)",
-	"components/canvas/shapes.js Arrow":
-		"not ported: without exact atan2/cos/sin its head points differ by up to 1e-13",
-	"components/http/index.js HttpRequest, HttpResponse, ApiResponse, ApiOperation, HttpExchange":
-		"not ported: make in pure (A1), URL parsing (A9), card mixins (A6)",
-	"components/llm/index.js tool, structured output and inference cards":
-		"not ported: make in pure (A1), a part interface, validateJsonSchema (A9)",
-	"components/thing-tracker/index.js TrackerApp":
-		"not ported: file handles (A10), shared helpers taking a MakeCtx (A14), text and date helpers (A9)",
+	"components/json/index.js renders":
+		"the port renders HTML only: render targets in pure-tutuca (gap A4)",
+	"components/data-views/index.js List":
+		"not ported: its notifies are named by its name field (move_<name>, remove_<name>_at, add_<name>), and a pure-tutuca notify's name is literal",
 };
