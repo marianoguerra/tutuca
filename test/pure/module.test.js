@@ -79,7 +79,7 @@ describe("componentModule, modules that import each other", () => {
 			[value, missing].map((r) => r.diagnostics.map((d) => d.message)),
 			[
 				[
-					'a component module is imported for its types: import type { ... } from "../todo_list/todo_list.tutuca.ts"',
+					'TodoItem is a type of ../todo_list/todo_list.tutuca.ts: import type { ... } from "../todo_list/todo_list.tutuca.ts"',
 				],
 				["../todo_list/todo_list.tutuca.ts declares no type Nope"],
 			],

@@ -66,6 +66,7 @@ import { button, tag } from "../core/view/tag.js";
 import * as V from "../core/view/view.js";
 import { errorMessage } from "../tree/text.js";
 import { dataDeclaration, dataImpls } from "./data.js";
+import { flattenValueImports } from "./imports.js";
 import { pageDeclaration, pageImpls } from "./page.js";
 
 const RESERVED = new Set(RESERVED_NAMES);
@@ -631,6 +632,7 @@ const buildHost = (decl, hostModules = []) => {
 			},
 			nondeterministic,
 			fresh: [...dataDeclaration.fresh, ...page.fresh],
+			parts: dataDeclaration.parts,
 		},
 		{
 			...impls,
@@ -1227,7 +1229,7 @@ const failed = (diagnostics, model = null) => ({
 	model,
 });
 // Checks and compiles a pure-tutuca module into what the header says.
-export const componentModule = (
+const componentModuleOf = (
 	source,
 	{ resolve = null, deterministic = false, hostModules = [], meta = {} } = {},
 ) => {
@@ -1362,7 +1364,7 @@ export const componentModule = (
 // component() takes, without its functions). A runtime that compiles the module itself
 // (tutuca-wasm, with pure-js's WebAssembly backend) starts from this, so both runtimes read a
 // module the same way.
-export const componentModuleSource = (
+const componentModuleSourceOf = (
 	source,
 	{ resolve = null, deterministic = false, hostModules = [] } = {},
 ) => {
@@ -1518,4 +1520,17 @@ export const componentModuleSource = (
 		},
 		hostAsks: [...(literal(decl.consts.get("hostAsks")) ?? [])],
 	};
+};
+
+// A module's value imports of other component modules are written into its text first
+// (imports.js), and positions in what the loader says are put back where its author wrote them.
+export const componentModule = (source, options = {}) => {
+	const flat = flattenValueImports(source, options.resolve ?? null);
+	if (flat.diagnostics.length > 0) return failed(flat.diagnostics);
+	return flat.unshift(componentModuleOf(flat.source, options));
+};
+export const componentModuleSource = (source, options = {}) => {
+	const flat = flattenValueImports(source, options.resolve ?? null);
+	if (flat.diagnostics.length > 0) return { ok: false, diagnostics: flat.diagnostics };
+	return flat.unshift(componentModuleSourceOf(flat.source, options));
 };

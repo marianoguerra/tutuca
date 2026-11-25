@@ -429,3 +429,11 @@ describe("tutuca-wasm holds another module's components as tutuca does", () => {
 			["choose", [9]],
 		]));
 });
+
+describe("tutuca-wasm reads another module's helpers and constants as tutuca does", () => {
+	test("framed: value imports of helpers, a view constant and constants, with their own imports", () =>
+		walk(["framed"], "Framed", {}, [
+			["retitle", ["b"]],
+			["retitle", [""]],
+		]));
+});

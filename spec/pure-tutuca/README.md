@@ -128,8 +128,25 @@ couldn't implement an interface of the name of its own component): each type it 
 of the module's code by its local name, an interface or a component among them a component type
 (made by its own name: `ctx.make("TodoItem")`; a field of it is made as it when it isn't given),
 whose pure messages `tutuca.apply` takes as the module's own, and the loader takes the other module's interfaces
-and meta schemas (`implements` and `meta` are checked against them as the module is built). Only types are imported; a value import is rejected
-(`pure-tutuca::import`), as is a name the other module doesn't declare.
+and meta schemas (`implements` and `meta` are checked against them as the module is built). A
+name the other module doesn't declare is rejected (`pure-tutuca::import`).
+
+A module also imports another's exported **helpers and constants** (data, view constants) for
+their values, by their own names:
+
+```ts
+import { badge, CARD, HEADING } from "./chrome.tutuca";
+```
+
+The loader writes what such an import needs into the module before either runtime reads it:
+each name, the helpers, constants and types of the other module those use in turn (exported or
+not), and the imports they use there (a host module's names, types from a third module). So the
+code is the importer's own, checked and compiled with it, the same in tutuca and tutuca-wasm.
+Rejected (`pure-tutuca::import`): importing a component or a namespace for its value (import
+its type), renaming (`{ badge as b }`), a name brought along that the importer declares or
+imports otherwise, an import cycle. A module of helpers alone, with no components, is a
+component module too (`spec/pure-tutuca/conformance/accept/chrome.tutuca.ts`). A problem in
+brought code is reported at the import that brought it, saying which module's code it is in.
 
 ## Meta schemas
 

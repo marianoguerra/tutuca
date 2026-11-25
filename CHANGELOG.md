@@ -4,6 +4,11 @@
 
 ### Added
 
+- **pure-tutuca: value imports between component modules.** `import { badge, CARD } from
+  "./chrome.tutuca"` gives a module another's exported helpers and constants (view constants
+  among them), with what they use there; the loader writes them into the importer's text, so
+  both runtimes check and compile them as its own (`src/pure/imports.js`). Components and
+  namespaces are still imported for their types.
 - pure-tutuca: a union of numbers is an enum (`width: 2 | 1 | 4 | 8`), as `t.enum([2, 1, 4, 8])`.
 - **Send args that say where the pointer is**, read by the page as the event arrives
   (`src/core/view/geometry.js`, the same in tutuca-wasm), so a handler gets plain values and
