@@ -32,6 +32,7 @@ options(
         "tw_names",
         "tw_capture",
         "tw_name_of",
+        "tw_is_component",
         "tw_drag_start",
         "tw_drag_end",
         "tw_drop_target",

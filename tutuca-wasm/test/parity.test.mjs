@@ -251,6 +251,55 @@ describe("tutuca-wasm does what tutuca does", () => {
 			["kind", [true]],
 			["label", [2000000]],
 		]));
+	test("data-more: tutuca/data's text, dates, parsing, trigonometry and what a held component is", () =>
+		walk(["data-more"], "Lab", {}, [
+			["text", ["  Ça Va  Très\tBien\n "]],
+			["text", ["Ünïcödé ő ǅ x%20y"]],
+			["text", ["%E0%A4%A"]],
+			["sort", [["b", "B", "a", "A", "é", "e", "E", " z", "ab", "Ab", "", "ő", "o"]]],
+			["json", ['{"a": [1, 2, {"b": null}]}']],
+			["json", ["{nope"]],
+			["date", [0]],
+			["date", [1764072000123]],
+			["date", [-1]],
+			["date", [-62198755200000]],
+			["date", [253402300799999.5]],
+			["civil", [2024, 2, 30]],
+			["civil", [2023, 13, 1]],
+			["civil", [50, 1, 1]],
+			["civil", [-1, 3, 0]],
+			["url", ["https://user:pw@example.com:8080/a/b%20c?x=1&y=%C3%A9&x=2#frag"]],
+			["url", ["not a url"]],
+			["url", ["HTTP://EXAMPLE.com/../q?"]],
+			[
+				"check",
+				[
+					{
+						type: "object",
+						required: ["a"],
+						properties: { a: { type: "integer", minimum: 2 } },
+						additionalProperties: false,
+					},
+					{ a: 1.5, b: 2 },
+				],
+			],
+			[
+				"check",
+				[
+					{
+						$ref: "#/$defs/n",
+						$defs: { n: { anyOf: [{ type: "string", pattern: "^x" }, { const: 3 }] } },
+					},
+					"y",
+				],
+			],
+			["check", [{ items: { enum: [1, 2] } }, [1, 3]]],
+			["trig", [80, 200]],
+			["trig", [0, -1]],
+			["trig", [0.1, 1e300]],
+			["held"],
+			["held"],
+		]));
 	test("words: a page's host module, its results checked against their declared types", () =>
 		walk(["words"], "Words", {}, [
 			["read", ["the cat and the hat"]],

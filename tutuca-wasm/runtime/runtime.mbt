@@ -634,6 +634,54 @@ fn Scope::apply(self : Scope, c : Val, name : String, args : Array[Val]) -> Val 
 }
 
 ///|
+/// What a component says of itself under a URI, over the defaults of the
+/// schema a scope has for it (component-meta.js's metaOf), frozen.
+fn meta_of(spec : Spec, uri : String, scope : Scope) -> Val {
+  let out = obj_new()
+  match scope.lookup_meta_schema(uri) {
+    Some(shape) =>
+      for f in shape {
+        obj_put(out, f.0, f.1.make(undefined(), scope, None)) catch {
+          _ => ()
+        }
+      }
+    None => ()
+  }
+  if spec.meta.get(uri) is Some(Object(given)) {
+    for k, v in given {
+      obj_put(out, k, from_json(v))
+    }
+  }
+  v_freeze(out)
+}
+
+///|
+/// tutuca/data's members that read a held component (src/pure/data.js):
+/// nameOf, fieldsOf and metaOf; null for what isn't a component.
+fn data_call(what : String, xs : Array[Val]) -> Val {
+  let v = xs.get(0).unwrap_or(undefined())
+  guard world.scope.spec_of(v) is Some(spec) else { return null_() }
+  match what {
+    "nameOf" => v_str(scope_of(v).name_of(spec).unwrap_or(spec.name))
+    "fieldsOf" => {
+      let out = obj_new()
+      for f in spec.fields {
+        obj_put(out, f.0, get(v, f.0))
+      }
+      out
+    }
+    "metaOf" => {
+      let uri = match xs.get(1) {
+        Some(u) if kind(u) is Str => v_str_of(u)
+        _ => ""
+      }
+      meta_of(spec, uri, scope_of(v))
+    }
+    _ => undefined()
+  }
+}
+
+///|
 /// What a handler's ctx does, by the what's name.
 fn World::ctx_call(self : World, what : String, args : Array[Val]) -> Val {
   let arg = (i : Int32) => args.get(i).unwrap_or(undefined())
@@ -698,22 +746,7 @@ fn World::ctx_call(self : World, what : String, args : Array[Val]) -> Val {
       // What a component says of itself under a URI, over its schema's
       // defaults when the scope has one; null for what isn't a component.
       guard scope.lookup_spec(text(0)) is Some(spec) else { return null_() }
-      let out = obj_new()
-      match scope.lookup_meta_schema(text(1)) {
-        Some(shape) =>
-          for f in shape {
-            obj_put(out, f.0, f.1.make(undefined(), scope, None)) catch {
-              _ => ()
-            }
-          }
-        None => ()
-      }
-      if spec.meta.get(text(1)) is Some(Object(given)) {
-        for k, v in given {
-          obj_put(out, k, from_json(v))
-        }
-      }
-      v_freeze(out)
+      meta_of(spec, text(1), scope)
     }
     "now" => v_num(env_now())
     "uuid" => v_str(env_uuid())
@@ -835,10 +868,16 @@ fn part_of(name : String) -> (String, String) {
 }
 
 ///|
+/// The members of tutuca/data the runtime answers: they read a component.
+fn is_data_read(name : String) -> Bool {
+  name == "Data.nameOf" || name == "Data.fieldsOf" || name == "Data.metaOf"
+}
+
+///|
 /// Whether a call a component's code makes of its host is the runtime's to
 /// answer: tutuca.apply, a ctx's what, a component's query.
 pub fn tw_owns(name : String, this : Val) -> Bool {
-  if name == "tutuca.apply" || name.has_prefix("View.") {
+  if name == "tutuca.apply" || name.has_prefix("View.") || is_data_read(name) {
     return true
   }
   match kind(this) {
@@ -862,6 +901,9 @@ pub fn tw_host(name : String, this : Val, args : Val) -> Val {
         undefined()
       }
     }
+  }
+  if is_data_read(name) {
+    return data_call(name.exact_view(start=5).to_owned(), xs)
   }
   if name == "tutuca.apply" {
     let message = match xs.get(1) {
@@ -1537,6 +1579,12 @@ pub fn tw_capture(to : String) -> String {
     None => { "err": "there is no root" }
   }
   out.stringify()
+}
+
+///|
+/// Whether a value is a component.
+pub fn tw_is_component(v : Val) -> Bool {
+  world.scope.spec_of(v) is Some(_)
 }
 
 ///|

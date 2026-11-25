@@ -177,6 +177,11 @@ const HELD = ["ctrlKey", "altKey", "shiftKey", "metaKey"];
 const DROP_EVENTS = new Set(["dragenter", "dragover", "dragleave", "drop"]);
 const DRAG_EVENTS = ["dragstart", "dragend", ...DROP_EVENTS];
 
+const TRIG = { "Data.atan2": Math.atan2, "Data.cos": Math.cos, "Data.sin": Math.sin };
+// What tutuca/data's readers of unknown values give for a component (src/pure/data.js): it is
+// one, and none of its members can be read. As JSON a component would be a plain record.
+const OF_COMPONENT = { "Data.kindOf": "component", "Data.get": undefined, "Data.keysOf": [] };
+
 const browserEnv = { now: () => Date.now(), uuid: () => globalThis.crypto.randomUUID() };
 
 /**
@@ -429,8 +434,25 @@ export async function createRuntime({
 			const host = Object.fromEntries(
 				Object.entries(front.impls).map(([name, f]) => [name, (_self, ...args) => f(...args)]),
 			);
-			const rawHost = (name, self, args) =>
-				rt.tw_owns(name, self) ? rt.tw_host(name, self, args) : undefined;
+			const rawHost = (name, self, args) => {
+				if (rt.tw_owns(name, self)) return rt.tw_host(name, self, args);
+				if (
+					Object.hasOwn(OF_COMPONENT, name) &&
+					values.v_len(args) > 0 &&
+					rt.tw_is_component(values.v_at(args, 0))
+				)
+					return seeded.toValue(OF_COMPONENT[name]);
+				// tutuca/data's trigonometry: the same Math on the numbers as they are (as JSON, -0
+				// would be 0 and NaN null), so its last bits are tutuca's in the same engine.
+				const math = TRIG[name];
+				if (math === undefined) return undefined;
+				const xs = [];
+				for (let i = 0; i < math.length; i++) {
+					const v = i < values.v_len(args) ? values.v_at(args, i) : null;
+					xs.push(v !== null && values.v_kind(v) === 4 ? values.v_num_of(v) : Number.NaN);
+				}
+				return values.v_num(math(...xs));
+			};
 			const instance = new Instance(await compileBytes(analysis.compiled.bytes), { host, rawHost });
 			// What the module's entries are found by: every module loaded has its own.
 			const tag = `m${modules++}/`;

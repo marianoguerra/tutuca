@@ -4,6 +4,19 @@
 
 ### Added
 
+- tutuca/data: `foldText`, `words`, `compareText` (a total order on strings, not the locale's),
+  `matches` and `decodeUriComponent` for text; `dateParts(ms)`, `daysFromCivil` and
+  `civilFromDays` for UTC calendar dates; `parseUrl` (WHATWG's fields as a record, or null),
+  `parseJsonResult` (`{ ok } | { err }`) and `validateJsonSchema(schema, value)`, the validator
+  `components/llm` uses, moved to `src/meta/validate.js` and shared; and `atan2`, `cos` and
+  `sin`, the host's `Math` in both runtimes (listed `engineDependent` in the declaration).
+  Each defined in `src/pure/data.js` and the pure-tutuca reference. The thing-tracker and todo
+  ports use them for their search and dates, and `components/canvas/shapes.tutuca.ts` now
+  ports the Arrow, its head the original's to the last digit.
+- tutuca/data `nameOf(value)`, `fieldsOf(value)` and `metaOf(value, uri)`: what a held
+  component is (the name its scope makes it by, its fields as a record, its meta over the
+  scope's schema), null for what isn't one, in queries and handlers, answered by tutuca-wasm's
+  runtime on the component.
 - pure-tutuca: a union of numbers is an enum (`width: 2 | 1 | 4 | 8`), as `t.enum([2, 1, 4, 8])`.
 - **Send args that say where the pointer is**, read by the page as the event arrives
   (`src/core/view/geometry.js`, the same in tutuca-wasm), so a handler gets plain values and
@@ -260,6 +273,8 @@
 
 ### Fixed
 
+- tutuca-wasm: tutuca/data's `kindOf`, `get` and `keysOf` of a component give `"component"`,
+  `undefined` and `[]`, as in tutuca, not what they give for a record of its fields.
 - components/http: a header named `constructor` has no doc (`headerDoc` read
   `Object.prototype.constructor`).
 - pure-tutuca's loader:

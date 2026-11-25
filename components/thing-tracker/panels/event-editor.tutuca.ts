@@ -3,6 +3,7 @@
 // and closing messages (panel.js) and fromDatetimeLocal (time.js) are this module's own:
 // component modules share only types.
 
+import { daysFromCivil } from "tutuca/data";
 import {
 	button,
 	div,
@@ -33,16 +34,6 @@ function digitsAt(text: string, from: number, to: number): boolean {
 		.slice(from, to)
 		.split("")
 		.every((ch) => DIGITS.includes(ch));
-}
-/** Days from 1970-01-01 to y-m-d (proleptic Gregorian, m 1..12). */
-function daysFromCivil(y: number, m: number, d: number): number {
-	const yy = m <= 2 ? y - 1 : y;
-	const era = Math.floor(yy / 400);
-	const yoe = yy - era * 400;
-	const mp = (m + 9) % 12;
-	const doy = Math.floor((153 * mp + 2) / 5) + d - 1;
-	const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
-	return era * 146097 + doe - 719468;
 }
 /** "YYYY-MM-DDTHH:MM[:SS]" in the local time tz minutes from UTC, as epoch ms; null when it
  * isn't one. As Date.UTC reads it: fields past their range carry over, years 0..99 are 19xx. */
