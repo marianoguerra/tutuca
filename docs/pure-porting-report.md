@@ -12,6 +12,30 @@ the ports yet. Every port was checked two ways:
 - **Both runtimes**: `tutuca-wasm/test/sweep.test.mjs`, which now also walks `demos/` and
   `site/examples/` (66/66 pass).
 
+## Update: A7, A8 (checks), A5 (applyNamed), A11, A12 and A14 implemented
+
+In tutuca JS, the loader and tutuca-wasm, each with a conformance module
+(`spec/pure-tutuca/conformance/accept/{why,checks,named,paths,extends,handles}.tutuca.ts`) and a
+walk in `tutuca-wasm/test/parity.test.mjs`; the ports aren't changed to use them yet:
+- **A7:** `why(prev, args): string` is an entry; a refused message's error and `tutuca.apply`'s
+  ContractError say its words (`Gate.raise: pre (9 + 5 is over 10)`) in both runtimes.
+- **A8:** a module's `checks` namespace (`iso(value: string): boolean`), named by constraints
+  (`{ check: "iso" }`) of fields and args; `items` constrains a list's or map's items.
+  Module-wide, not per component: checks are functions of a value, and the JS ports share one
+  `checks` object between components.
+- **A5 (the message half):** `tutuca.applyNamed(child, name, args)` → `{ ok } | { err }`.
+- **A11:** `ctx.path` and `ctx.drag.path` are key lists (`["root", "kids", 0]`): lang's
+  "not into its own subtree" is `startsWith(ctx.path, ctx.drag.path)`, composition's "my own
+  cell" `drag.path` being `ctx.path` plus `"entries", key`.
+- **A12:** `extends: "Probe"` merges Probe under the component as data (own wins, by section
+  member); the extending type redeclares Probe's members. Probe's agent meta isn't deep-merged
+  (a meta URI is replaced whole), so CheckingProbe's appended tools need its own meta.
+- **A14:** `ctx.preventDefault()` after the run, init's `ctx.now()` (the host's env),
+  `foreignObject`/`marker`, draft-taking helpers (already allowed by pure-js, now tested in both
+  runtimes). `MakeCtx` is the union of a module's handler ctxs: a helper takes `ctx:
+  Readonly<MakeCtx>`, but `ctx.make` on it still needs pure-js to call a method on a union
+  (A13).
+
 ## Update: A1 and A3 implemented
 
 Two of the gaps are now filled, in tutuca JS and in tutuca-wasm (tests: `test/core/contract.test.js`,
