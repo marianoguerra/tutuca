@@ -167,11 +167,18 @@ sees the page: `dropHalf(axis?)` is the half of the element with the binding it'
 its point in the svg's viewBox coordinates, `[x, y]` to a tenth, or null; mouse, pointer and
 drag events have a position, and lint rejects them in others. The `+capture` modifier has the
 svg the event happened in capture the pointer, so a drag's moves and release reach it
-(`"on:pointerdown+capture": send("press", svgPoint())`). `$if` and `$query` are `when` and `query` here: pure-js leaves
+(`"on:pointerdown+capture": send("press", svgPoint())`). Files are opaque handles:
+`targetFiles()` (an `<input type="file">`'s, in its `change` and `input` events) and
+`droppedFiles()` (in `drop` and `paste`) give a list of `FileRef`, the host's handle type, whose
+`name`, `size` and `type` a handler reads (`run(next, [files]: [FileRef[]], ctx)`) and which it
+can only pass on to an ask, `ctx.ask("readText", [file])`: the page's ask handler gets the
+`File` itself. A file is never kept: a state type that names `FileRef` is rejected
+(`pure-tutuca::file-in-state`), and a field that holds one anyway (an `unknown` one) is reported
+by the state checks (`holds-file`), in both runtimes. `$if` and `$query` are `when` and `query` here: pure-js leaves
 names that start with `$` to its compiler. An event's handler is `"on:type+modifier..."`, as
 tutuca's (`"on:keydown+enter+prevent"`). A send's arguments are what the event gives
 (`sourceKey()`, `targetValue()`, `dragKey()`, `eventKey()`, `eventProperty(name)`, `dropHalf()`,
-`dropIndex(selector)`, `svgPoint()`): one that
+`dropIndex(selector)`, `svgPoint()`, `targetFiles()`, `droppedFiles()`): one that
 reads the state (`field`, `seqItem`, `provided`, `query`) is not valid there, and tutuca's lint
 rejects it; send the item's `sourceKey()` and
 read it in the handler. A view is evaluated once, as the module loads, so a string made of the

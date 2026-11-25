@@ -11,6 +11,7 @@
 // the methods of strings and numbers, the standard host, tutuca/data and the page's own modules.
 // The state, the components' code and the runtime are WebAssembly.
 
+import { droppedFiles, fileOf, targetFiles } from "../../src/core/model/files.js";
 import { capturePointer, dropHalf, dropIndex, svgPoint } from "../../src/core/view/geometry.js";
 import { componentModuleSource } from "../../src/pure/module.js";
 import { load as loadPureJs, withDirectives } from "../dist/pure-js/pure-js.js";
@@ -206,6 +207,18 @@ export async function createRuntime({
 	const entries = new Map(); // An entry's path -> the function of the module that has it.
 	let modules = 0;
 	let eventNodes = new Map(); // During an event, its elements with bindings by eid.
+	// The files targetFiles() and droppedFiles() gave, by the id their FileRef handle carries.
+	const files = new Map();
+	// An ask's args as the page's handler gets them: plain data, each FileRef its File.
+	const askArgs = (v) => {
+		const kind = values.v_kind(v);
+		if (kind === 8 && values.v_handle_name(v) === "FileRef")
+			return files.get(values.v_num_of(values.obj_get(values.v_handle_fields(v), "fileId")));
+		if (kind !== 6) return seeded.fromValue(v);
+		const out = [];
+		for (let i = 0; i < values.v_len(v); i++) out.push(askArgs(values.v_at(v, i)));
+		return out;
+	};
 	let entryError = "";
 	let rt = null;
 	let event = null; // The event being handled, for what its handler's arguments read of it.
@@ -252,7 +265,7 @@ export async function createRuntime({
 					for (let i = 0; i < values.v_len(args); i++) {
 						names.push(rt.tw_name_of(values.v_at(args, i)));
 					}
-					result = handler(seeded.fromValue(args), { names });
+					result = handler(askArgs(args), { names });
 				} catch (e) {
 					askValue = seeded.toValue(String(e?.message ?? e));
 					return 2;
@@ -287,6 +300,21 @@ export async function createRuntime({
 				if (name === "dropHalf") return seeded.toValue(dropHalf(event, node, arg || "y"));
 				if (name === "dropIndex") return seeded.toValue(dropIndex(event, node, arg));
 				return seeded.toValue(svgPoint(event));
+			},
+			// The event's files as FileRef handles (src/core/model/files.js), as tutuca's view.js
+			// reads them: their name, size and type, and the id the page keeps the File by.
+			event_files(name, eid) {
+				const refs =
+					name === "targetFiles"
+						? targetFiles(event, eventNodes.get(eid) ?? null)
+						: droppedFiles(event);
+				return seeded.toValue(
+					refs.map((ref) => {
+						const fileId = files.size + 1;
+						files.set(fileId, fileOf(ref));
+						return { $handle: "FileRef", name: ref.name, size: ref.size, type: ref.type, fileId };
+					}),
+				);
 			},
 			text_of: (v) => String(seeded.fromValue(v)),
 			now: () => env.now(),

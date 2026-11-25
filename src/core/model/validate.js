@@ -2,6 +2,7 @@
 // fit the message's spec, the invariants an instance breaks, and the fields of a state that
 // don't match their types. contract.js throws them for a call; dev mode (dev/checks.js) reports
 // them for what a host ran.
+import { holdsFileRef } from "./files.js";
 import { isComponent, scopeOf, specOf } from "./spec.js";
 
 // Whether fn returns truthy without throwing.
@@ -92,7 +93,9 @@ const collectInvalid = (value, prev, check, issues, path) => {
 		if (!Object.hasOwn(fields, field)) report(field, "undeclared");
 	}
 	for (const field in fields) {
-		if (check.fields && !fields[field].isValid(value[field], scope, value))
+		// A file's handle is only passed on to an ask (files.js), never kept.
+		if (check.fields && holdsFileRef(value[field])) report(field, "holds-file");
+		else if (check.fields && !fields[field].isValid(value[field], scope, value))
 			report(field, "invalid");
 		collectInvalid(value[field], prevAt(field), check, issues, [...path, field]);
 	}

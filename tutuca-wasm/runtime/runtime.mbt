@@ -425,6 +425,20 @@ fn Scope::message_issues(
 }
 
 ///|
+/// Whether a value holds a file's handle (targetFiles(), droppedFiles()), in
+/// its lists and records; a component's fields are its own state's.
+fn holds_file(v : Val) -> Bool {
+  match kind(v) {
+    Handle => v_handle_name(v) == "FileRef"
+    List => items(v).iter().any(holds_file)
+    Obj =>
+      world.scope.spec_of(v) is None &&
+      keys(v).iter().any(k => holds_file(obj_get(v, k)))
+    _ => false
+  }
+}
+
+///|
 /// What of a state isn't valid, skipping what is the previous state's own:
 /// a field that isn't of its type or isn't declared, an invariant that
 /// doesn't hold.
@@ -496,7 +510,10 @@ fn Scope::collect_invalid(
           }
           for f in spec.fields {
             let at = get(value, f.0)
-            if fields && !f.1.is_valid(at, scope_of(value), Some(value)) {
+            // A file's handle is only passed on to an ask, never kept.
+            if fields && holds_file(at) {
+              report(f.0, "holds-file")
+            } else if fields && !f.1.is_valid(at, scope_of(value), Some(value)) {
               report(f.0, "invalid")
             }
             self.collect_invalid(

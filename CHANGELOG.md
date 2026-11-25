@@ -17,6 +17,14 @@
   component is (the name its scope makes it by, its fields as a record, its meta over the
   scope's schema), null for what isn't one, in queries and handlers, answered by tutuca-wasm's
   runtime on the component.
+- **Files as opaque handles:** the send args `targetFiles()` (an `<input type="file">`'s) and
+  `droppedFiles()` (a drop's or a paste's) give `FileRef`s (`src/core/model/files.js`) whose
+  `name`, `size` and `type` a handler reads and which it can only pass on to an ask: the ask's
+  handler gets the `File`. Kept in a field, one is reported by the state checks
+  (`holds-file`); in pure-tutuca `FileRef` is a handle type, and a state type naming it is
+  rejected (`pure-tutuca::file-in-state`). Lint rejects them outside `change`/`input` and
+  `drop`/`paste` events. The same in tutuca-wasm (`event_files`, FileRef handles whose Files
+  the glue keeps).
 - pure-tutuca: a union of numbers is an enum (`width: 2 | 1 | 4 | 8`), as `t.enum([2, 1, 4, 8])`.
 - **Send args that say where the pointer is**, read by the page as the event arrives
   (`src/core/view/geometry.js`, the same in tutuca-wasm), so a handler gets plain values and

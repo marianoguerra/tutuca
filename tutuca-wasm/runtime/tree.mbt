@@ -481,6 +481,12 @@ extern "wasm" fn event_geometry(name : String, arg : String, eid : Double) -> Va
 extern "wasm" fn event_capture() = "tutuca" "event_capture"
 
 ///|
+/// The files of the event, by the send arg's name (targetFiles of the
+/// element with the binding, the eid-th the event went through, or
+/// droppedFiles), as a list of FileRef handles the page keeps the files of.
+extern "wasm" fn event_files(name : String, eid : Double) -> Val = "tutuca" "event_files"
+
+///|
 /// An event of the page: { type, key, held: [names], markers, eids: [{ eid,
 /// level, value }] }, what the page found walking up from its target. The
 /// first binding that takes it sends its message to the component the
@@ -537,6 +543,7 @@ fn World::event(self : World, e : Map[String, Json]) -> Unit {
           EventArg("dropHalf" | "dropIndex" as g, a) =>
             event_geometry(g, a.unwrap_or(""), eid)
           EventArg("svgPoint", _) => event_geometry("svgPoint", "", eid)
+          EventArg("targetFiles" | "droppedFiles" as f, _) => event_files(f, eid)
           EventArg("sourceKey", _) => from_json(source_key)
           EventArg("dragKey", _) =>
             match self.drag {
