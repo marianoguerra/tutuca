@@ -12,6 +12,32 @@ the ports yet. Every port was checked two ways:
 - **Both runtimes**: `tutuca-wasm/test/sweep.test.mjs`, which now also walks `demos/` and
   `site/examples/` (66/66 pass).
 
+## Status as of 2026-11-25
+
+Done since the survey, each in tutuca JS and tutuca-wasm with corpus cases and parity walks:
+A1, A2, A3, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14; loader bugs L1–L10; tutuca-wasm bugs
+W1–W4. A message with a bad arg, a wrong sourceKey or a failing `pre` is no longer run (it was
+reported and run). The ports and their JS originals are both kept: `test/pure/parity.test.js`
+checks every port against its original, so drift fails the suite.
+
+Ported since the last update: Drawing (`components/drawing/index.tutuca.ts`, with its tools as a
+helpers module); Polyline refuses an odd or out-of-range point list on make through a named
+check, as JS does; composition's drawing cell holds the port. Loader fixes L6–L10 (below) removed
+the ports' type-import workarounds, and json-schema uses json's `fromJson`.
+
+Left:
+- Not ported (table below): data-views List (computed notify names), canvas Item,
+  ComponentEditor and Canvas, trail's Trail and Agent, and the non-HTML renders (A4, not taken
+  up).
+- Small loader rough edges found porting Drawing, each with a workaround in the port:
+  `tutuca.apply` finds no overload for a field typed through an alias (`Shape[]`, written out
+  in full instead), and an empty `[]` in a meta literal is `empty-array-type` (a typed constant
+  instead).
+- Known differences, each a named exclusion in the parity table: todo's explicit `today: ""`,
+  json-schema's `merge` of two anyOf-less same-kind schemas (JS overflows the stack), a tool
+  call's JSON key `arguments` (reserved in pure-js), composition's UTC day and constant picker
+  labels.
+
 ## Update: the ports use A2, A6, A13 and the rest
 
 The ports now use what the earlier updates added. Each change below keeps its unit's parity, and
@@ -367,7 +393,6 @@ Behaviour that still differs is listed per unit in the agents' JSON reports (see
 
 | Closeness | Module | Components | What's missing |
 |---|---|---|---|
-| 75 | components/drawing/index.js, tools.js | Drawing | not attempted this round: its gaps (A3, A5, A7, A14) are filled |
 | 70 | components/data-views/index.js | List | notify names computed from its `name` field |
 | 60 | components/kanban, json (renders) | Board, Column, Card, the JSON values | render targets (A4) |
 | 40 | components/canvas/item.js | Item | `viewsOf`, `queryNamed`, pressed-element send args, focus after render, Agent |
