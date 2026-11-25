@@ -61,7 +61,10 @@ const swapChecked = (handler) => {
 					}
 				: function (next, args, ctx) {
 						guard(this, args, ctx);
-						return result(run.call(this, next, args, ctx), next);
+						const out = result(run.call(this, next, args, ctx), next);
+						// What ctx.preventDefault() asked for, once the run is done.
+						if (ctx?.isPreventDefaultSet === true) ctx.event?.preventDefault?.();
+						return out;
 					},
 		},
 	});
@@ -102,6 +105,12 @@ export class HandlerContext extends MessageContext {
 	metaOf(name, uri) {
 		const spec = this.scope?.lookupSpec(name) ?? null;
 		return spec === null ? null : metaOf(spec, uri, this.scope);
+	}
+	// The DOM event's default action is prevented once the handler has run, as stopNext is read
+	// then (a run that fails prevents nothing): what a handler decides from what it reads, where
+	// the +prevent modifier always prevents. Outside an event it does nothing.
+	preventDefault() {
+		this.isPreventDefaultSet = true;
 	}
 	// A draft logged is logged as it is now: it's revoked once the handler commits.
 	log(value) {

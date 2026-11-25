@@ -816,6 +816,13 @@ fn World::ctx_call(self : World, what : String, args : Array[Val]) -> Val {
       }
       undefined()
     }
+    "preventDefault" => {
+      match self.ctxs.last() {
+        Some(ctx) => ctx.prevent_default = true
+        None => ()
+      }
+      undefined()
+    }
     "ask" => {
       self.ids += 1
       match self.ctxs.last() {

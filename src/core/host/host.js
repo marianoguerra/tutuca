@@ -14,7 +14,7 @@ import {
 import { morph, toVChildren } from "../../vdom/index.js";
 import { apply, checkInvariants, query } from "../model/contract.js";
 import { Scope } from "../model/scope.js";
-import { specOf } from "../model/spec.js";
+import { specOf, withEnv } from "../model/spec.js";
 import { CopyCache, NULL_CACHE } from "../view/render-cache.js";
 import { RenderContext, renderView } from "../view/view.js";
 import { DRAG_EVENTS, DROP_EVENTS, DragTracker } from "./drag.js";
@@ -227,7 +227,7 @@ export class Host {
 			return at.setIn(root, next);
 		};
 		try {
-			this.applyChange(producer, { produceWith, report });
+			withEnv(this.env, () => this.applyChange(producer, { produceWith, report }));
 		} catch (error) {
 			const failed = { ...fields, outcome: "failed", error };
 			this.announce(new Transition(failed, { before, after: before, instance: at.getIn(before) }));
@@ -351,10 +351,13 @@ export class Host {
 		const t1 = Date.now();
 		const oldRoot = this.root;
 		try {
-			while (!this.scheduler.isEmpty) {
-				this.scheduler.step();
-				if (Date.now() - t1 > 16) break;
-			}
+			// What the tasks make reads the host's env (an init's ctx.now()).
+			withEnv(this.env, () => {
+				while (!this.scheduler.isEmpty) {
+					this.scheduler.step();
+					if (Date.now() - t1 > 16) break;
+				}
+			});
 		} finally {
 			try {
 				if (oldRoot !== this.root) this.render();

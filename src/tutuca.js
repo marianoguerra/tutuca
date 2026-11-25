@@ -47,6 +47,7 @@ export {
 	specOf,
 	specOrSelf,
 	specSym,
+	withEnv,
 } from "./core/model/spec.js";
 export {
 	AnyType,

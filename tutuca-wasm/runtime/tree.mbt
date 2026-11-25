@@ -157,6 +157,8 @@ priv struct Ctx {
   unhandled : Array[String]
   logs : Array[Json]
   mut stop_next : Bool
+  /// Whether the event it handles has its default prevented once it ran.
+  mut prevent_default : Bool
 }
 
 ///|
@@ -216,6 +218,7 @@ fn World::deliver(self : World, task : Task) -> Unit {
     unhandled: [],
     logs: [],
     stop_next: false,
+    prevent_default: false,
   }
   // An answer's handler is its ask's, for how it went; a message's its own.
   let (handler, entry, ctx_name, request) = match task.kind {
@@ -333,6 +336,10 @@ fn World::deliver(self : World, task : Task) -> Unit {
     record["issues"] = Json::array(refusals.map(message_issue))
     self.reports.push(Json::object(record))
     return
+  }
+  // What ctx.preventDefault() asked for, once the run is done.
+  if ctx.prevent_default && task.event {
+    event_prevent()
   }
   // Where a notification goes next, and whether anyone heard it.
   let mut next_hop : Task? = None

@@ -476,3 +476,34 @@ export const Score = {
 		assert.deepEqual(failures, []);
 	});
 });
+
+describe("componentModule, MakeCtx", () => {
+	const source = (body) => `
+export type Leaf = { n: number };
+export const Leaf = {};
+function keep(ctx: Readonly<MakeCtx>, n: number): number { return n; }
+export interface BoxAsks { load(): number; }
+export type Box = { n: number };
+export const Box = {
+	init(next, ctx) { next.n = keep(ctx, 1); },
+	on: {
+		pure: { pure: true, run(next, []: [], ctx) { next.n = keep(ctx, 2); } },
+		task: { run(next, []: [], ctx) { next.n = keep(ctx, 3); ${body} } },
+	},
+	answers: { load: { ok(next, [v]: [number], ctx) { next.n = keep(ctx, v); } } },
+};`;
+	test("every handler's ctx is one: a message's, pure or not, an answer's, init's", () => {
+		assert.deepEqual(componentModule(source("")).diagnostics, []);
+	});
+	test("init's ctx says the time, a pure message's doesn't", () => {
+		const r = componentModule(source("").replace("next.n = keep(ctx, 1);", "next.n = ctx.now();"));
+		assert.deepEqual(r.diagnostics, []);
+		const bad = componentModule(
+			source("").replace("next.n = keep(ctx, 2);", "next.n = ctx.now();"),
+		);
+		assert.deepEqual(
+			bad.diagnostics.map((d) => d.code),
+			["unknown-method"],
+		);
+	});
+});

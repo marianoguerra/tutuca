@@ -9,6 +9,18 @@
   error of a message refused for its `pre`, and `tutuca.apply`'s ContractError, say them after
   the issue (`Gate.raise: pre (9 + 5 is over 10)`) in tutuca-wasm too, which now knows each
   message's why. The model's `why` is the words, true for an entry, or null.
+- **`ctx.preventDefault()`** in a handler: the DOM event's default action is prevented once
+  the run is done (a run that fails prevents nothing), so a handler decides from what it reads
+  where `+prevent` always prevents. In tutuca JS, pure-tutuca and tutuca-wasm.
+- **init's `ctx.now()`**: the time, as the env of the host making the component says it, so a
+  Driver's runs repeat; a host runs its tasks and applies with its env, and `withEnv(env, fn)`
+  (exported from `tutuca`) makes what fn makes with it, `Date.now()` with none. In pure-tutuca
+  (nondeterministic, init's handle only, not a pure message's) and tutuca-wasm (its env's).
+- pure-tutuca: `MakeCtx`, the union of a module's handler ctxs (every message's, pure or not,
+  every answer's, init's), for helpers given one (`ctx: Readonly<MakeCtx>`); calling `ctx.make`
+  on it waits for pure-js to call methods on unions. Helpers that change a draft they're given
+  (`stock(next, n)`) are tested in both runtimes, and `tutuca/view` has svg's `foreignObject`
+  and `marker`.
 - **pure-tutuca: `extends: "Base"`**, a component literal that merges another of its module
   under its own as data: sections (`on`, `queries`, `answers`, `defaults`, `constraints`,
   `views`, `meta`, ...) by name, its own winning, `implements` and `public` both's, `view` and

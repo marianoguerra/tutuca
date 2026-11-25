@@ -86,6 +86,8 @@ const SVG_TAGS = [
 	"tspan",
 	"defs",
 	"title",
+	"foreignObject",
+	"marker",
 ];
 const MATH_TAGS = [
 	"math",
@@ -700,6 +702,12 @@ const importedTypes = (decl) => {
 	return out;
 };
 
+// MakeCtx: the union of a module's handler ctxs (Ctx_*), each a handle of its own (pure-js's
+// handles are nominal), so any of them is one; none when the module has no handler.
+const makeCtxType = (handles) => {
+	const names = Object.keys(handles).filter((n) => n.startsWith("Ctx_"));
+	return names.length === 0 ? {} : { MakeCtx: names.join(" | ") };
+};
 // tutuca.applyNamed(child, name, args): child's pure message name, a name the code computes,
 // with args: { ok: child after it } or { err: what its error says }, never a throw. It changes
 // nothing it's given (a draft child stays as it was): what ok gives is assigned.
@@ -773,13 +781,16 @@ const buildHost = (decl, hostModules = []) => {
 					continue;
 				}
 				handles[name] =
-					`{ readonly sourceKey: ${sk}; readonly path: readonly (string | number)[]; readonly drag: { type: string | null; value: unknown; key: number | string | null; path: readonly (string | number)[] } | null; notify(name: ${quoted(notifiesOf(c.name))}, args?: unknown[]): void; ask(name: ${quoted(asksOf(c.name))}, args?: unknown[], options?: { detached?: boolean }): number; reply(name: string, args?: unknown[]): void; cancel(id: number): void; readonly request: number | null; stopNext(): void; uuid(): string; now(): number; log(value: unknown): void; tryMake(name: string, fields?: unknown): { ok: unknown; err?: undefined } | { ok?: undefined; err: { error: string; issues: unknown[] } }; componentNames(walk?: boolean): string[]; metaOf(name: string, uri: string): unknown; sendAt(name: string, args: unknown[], path: string | number | { item: string; key: number | string } | { seqItem: string; keyField: string } | (string | number | { item: string; key: number | string } | { seqItem: string; keyField: string })[], watch?: { settled?: string; progress?: string; timeout?: number; detached?: boolean }): number | undefined; ${makes.join("; ")} }`;
+					`{ readonly sourceKey: ${sk}; readonly path: readonly (string | number)[]; readonly drag: { type: string | null; value: unknown; key: number | string | null; path: readonly (string | number)[] } | null; notify(name: ${quoted(notifiesOf(c.name))}, args?: unknown[]): void; ask(name: ${quoted(asksOf(c.name))}, args?: unknown[], options?: { detached?: boolean }): number; reply(name: string, args?: unknown[]): void; cancel(id: number): void; readonly request: number | null; stopNext(): void; preventDefault(): void; uuid(): string; now(): number; log(value: unknown): void; tryMake(name: string, fields?: unknown): { ok: unknown; err?: undefined } | { ok?: undefined; err: { error: string; issues: unknown[] } }; componentNames(walk?: boolean): string[]; metaOf(name: string, uri: string): unknown; sendAt(name: string, args: unknown[], path: string | number | { item: string; key: number | string } | { seqItem: string; keyField: string } | (string | number | { item: string; key: number | string } | { seqItem: string; keyField: string })[], watch?: { settled?: string; progress?: string; timeout?: number; detached?: boolean }): number | undefined; ${makes.join("; ")} }`;
 				nondeterministic.push(`${name}.uuid`, `${name}.now`);
 			}
 		}
-		// init's ctx makes components, and nothing else.
-		if (propertyOf(c.literal, "init") !== undefined)
-			handles[ctxName(c.name, "init")] = `{ ${makes.join("; ")} }`;
+		// init's ctx makes components and says the time (the env's, nondeterministic), nothing else.
+		if (propertyOf(c.literal, "init") !== undefined) {
+			const name = ctxName(c.name, "init");
+			handles[name] = `{ ${[...makes, "now(): number"].join("; ")} }`;
+			nondeterministic.push(`${name}.now`);
+		}
 	}
 	// tutuca.apply: a component's pure messages, and an interface's methods marked Pure, each
 	// typed by the component (or interface) it's applied to.
@@ -870,6 +881,9 @@ const buildHost = (decl, hostModules = []) => {
 				Notify: "{ readonly notify: true }",
 				// Any component: every one fits it, and nothing of it can be read.
 				Component: "{}",
+				// Every handler's ctx of the module (a message's, pure or not, an answer's, init's): what
+				// a helper that makes takes (ctx: MakeCtx), each having make.
+				...makeCtxType(handles),
 				...importedTypes(decl),
 			},
 			handles,

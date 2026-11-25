@@ -71,8 +71,10 @@ from, null from elsewhere, and its `path`, the keys to the component the drag st
 `ctx.path` starting with `ctx.drag.path` is a drop into what's dragged; null with no drag), `notify(name, args)` with the names of the `<C>Notifies`
 interface, `ask(name, args)` with those of `<C>Asks` (whose results type the answers),
 `sendAt(name, args, path)` (a message to the component at path, as tutuca's: `"f"`, `{ item: "f", key }`, `{ seqItem: "f", keyField: "g" }` or an array of steps),
-`log(value)` (in the task's transition's `logs`), `stopNext()`, `uuid()` and `now()`
-(nondeterministic), `make(name, fields)` for each component and interface in the module,
+`log(value)` (in the task's transition's `logs`), `stopNext()`, `preventDefault()` (the
+event's default action is prevented once the run is done, as `stopNext` is read then: what a
+handler decides, where `+prevent` always prevents; a run that fails prevents nothing; outside an
+event it does nothing), `uuid()` and `now()` (nondeterministic), `make(name, fields)` for each component and interface in the module,
 `tryMake(name, fields?)` for any name, whose result is `{ ok: the component }` or `{ err: {
 error, issues } }` (test `r.err !== undefined`: pure-js has no `in`), `componentNames(walk?)`,
 the names the handler's scope can make, sorted, with `walk` its parents' too, and `metaOf(name,
@@ -81,7 +83,19 @@ defaults), null when the scope can't make it. A message's handle is `Ctx_<C>_<me
 answer's `Ctx_<C>_<ask>Answer` (a message and an answer may share a name). A `pure` message's
 handle, as `init`'s, only makes (`ctx.make(name, fields)`, in the scope its component lives in):
 what it makes it holds, and it reaches nothing else, so a holder applying it
-(`tutuca.apply`) and an agent host running it get the same component.
+(`tutuca.apply`) and an agent host running it get the same component. `init`'s also says the
+time, `now()` (nondeterministic): the env's of the host making the component (tutuca's
+`withEnv(env, fn)` for one made outside a host; `Date.now()` with none), so a Driver's runs
+repeat.
+
+`MakeCtx` is every handler's ctx of the module, a message's (pure or not), an answer's and
+`init`'s: the union of their handles (pure-js's handles are nominal), what a helper that is
+given one takes (`function leafOf(ctx: Readonly<MakeCtx>, n: number): Leaf`; `Readonly`, as a
+helper's parameter of a named type is otherwise one it may change). Calling `ctx.make` on it
+needs pure-js to call a method on a union whose members all have it (today
+`method-on-union`). A helper given the draft a handler changes changes it: its parameter is
+written plainly (`function stock(shelf: Shelf, n: number): void { shelf.count += 1; }`, called
+`stock(next, n)`), the same in both runtimes.
 
 A module's other top-level names: `register` (`{ Component: "name it's registered as" }`),
 `askHandlers` (a namespace whose methods answer asks now, wherever the module is registered:
@@ -194,7 +208,7 @@ one's type gives its meta under it (`tutuca-wasm/components/meta/meta.tutuca.ts`
 ## Views
 
 `import { div, field, send, ... } from "tutuca/view"` gives tutuca's tag functions (HTML's, and
-SVG's and MathML's, which render in their namespaces under `svg` and `math`; `h(name, ...)` for
+SVG's (`marker` and `foreignObject`, whose children are HTML again, among them) and MathML's, which render in their namespaces under `svg` and `math`; `h(name, ...)` for
 the rest, custom elements among them) and view constructors as a host module, with tutuca's
 arguments: `each(source, child, loop?)`, `renderEach(source, loop?)`, `render(source, view?)`,
 `renderIt(view?)`, `withBinds(scope, child)`, `pushView(view, child)`, `seqItem(list, keyField)`;

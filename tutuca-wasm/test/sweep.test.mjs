@@ -14,7 +14,7 @@ import { psTarget } from "../../src/ps/target.js";
 import { componentModule } from "../../src/pure/module.js";
 import { Driver, testEnv } from "../../src/testing/driver.js";
 import { tuiTarget } from "../../src/tui/target.js";
-import { enableTargets, Scope } from "../../src/tutuca.js";
+import { enableTargets, Scope, withEnv } from "../../src/tutuca.js";
 import { dom } from "../../test/helpers.js";
 import { createRuntime } from "../js/tutuca-wasm.js";
 
@@ -123,14 +123,16 @@ describe("every component makes, renders and answers events the same in both run
 				});
 				assert.deepEqual(inWasm.diagnostics, [], `${component}: loads in tutuca-wasm`);
 				// A component that can't be made from nothing can't in either, for the same reason.
+				// Made with the env the Driver runs with, as tutuca-wasm makes it with its own.
+				const env = testEnv();
 				let root;
 				try {
-					root = scope.make(component, fields);
+					root = withEnv(env, () => scope.make(component, fields));
 				} catch (error) {
 					assert.throws(() => wasm.start(component, fields), { message: error.message }, component);
 					continue;
 				}
-				const js = new Driver({ root, document: dom().document });
+				const js = new Driver({ root, env, document: dom().document });
 				wasm.start(component, fields);
 				wasm.mount();
 				assert.deepEqual(wasm.state(), JSON.parse(JSON.stringify(js.state)), `${component}: made`);

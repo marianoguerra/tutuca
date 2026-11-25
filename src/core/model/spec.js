@@ -19,7 +19,24 @@ export class MakeContext {
 			throw new Error(`ctx.make(${name}): ${this.name} has no scope to make it in`);
 		return this.scope.make(name, fields);
 	}
+	// The time, as the env of the host that runs says it (withEnv), so a Driver's runs repeat:
+	// what init stamps what it makes with. Date.now() outside any.
+	now() {
+		return ambientEnv === null ? Date.now() : ambientEnv.now();
+	}
 }
+// The env (host.js's: now, random, uuid) of the host running now, for what init reads of the
+// world: a host runs its tasks and applies with its env (host.js), and fn runs with env.
+let ambientEnv = null;
+export const withEnv = (env, fn) => {
+	const outer = ambientEnv;
+	ambientEnv = env;
+	try {
+		return fn();
+	} finally {
+		ambientEnv = outer;
+	}
+};
 // The ctx a pure message of the component c gets.
 export const makeContextOf = (c) => new MakeContext(specOf(c)?.name ?? "?", scopeOf(c));
 // A component this version doesn't define, kept as it came (sync/unknown.js): its spec says so.

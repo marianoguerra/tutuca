@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { componentModule } from "../../src/pure/module.js";
 import { Driver, testEnv } from "../../src/testing/driver.js";
-import { Scope } from "../../src/tutuca.js";
+import { Scope, withEnv } from "../../src/tutuca.js";
 import { dom } from "../../test/helpers.js";
 import { createRuntime } from "../js/tutuca-wasm.js";
 
@@ -98,7 +98,10 @@ async function sides(modules, type, fields, { asks = {} } = {}) {
 		assert.deepEqual(loaded.diagnostics, [], `${name} in tutuca-wasm`);
 		assert.deepEqual(loaded.model, r.model, `${name}: one model`);
 	}
-	const js = new Driver({ root: scope.make(type, fields), document: dom().document });
+	// The root is made with the env the Driver runs with, as tutuca-wasm makes it with its own.
+	const env = testEnv();
+	const root = withEnv(env, () => scope.make(type, fields));
+	const js = new Driver({ root, env, document: dom().document });
 	wasm.start(type, fields);
 	wasm.mount();
 	return {
@@ -581,4 +584,36 @@ describe("tutuca-wasm extends a component as tutuca does", () => {
 			{},
 			steps.filter(([n]) => typeof n === "string"),
 		));
+});
+
+describe("tutuca-wasm gives handlers and views what tutuca does", () => {
+	test("handles: a helper changing a draft, init's now, foreignObject and marker", async () => {
+		const s = await walk(["handles"], "Room", {}, [
+			["add", [1], { to: "shelf" }],
+			["add", [2], { to: "shelf" }],
+		]);
+		assert.equal(s.js().shelf.made, testEnv().now());
+		assert.deepEqual(s.js().shelf.log, ["stocked 1", "stocked 2"]);
+		assert.match(s.html().js, /<foreignObject[^>]*><div class="note">2<\/div><\/foreignObject>/);
+		assert.match(s.html().js, /<marker id="tip"/);
+	});
+	test("handles: ctx.preventDefault() once a run decides, from the key", async () => {
+		const s = await sides(["handles"], "Shelf", {});
+		const roots = s.roots();
+		const press = (key) =>
+			Object.fromEntries(
+				Object.entries(roots).map(([side, root]) => {
+					const node = root.querySelector("input");
+					const { KeyboardEvent } = node.ownerDocument.defaultView;
+					const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+					node.dispatchEvent(event);
+					return [side, event.defaultPrevented];
+				}),
+			);
+		assert.deepEqual(press("5"), { js: true, wasm: true });
+		assert.deepEqual(press("x"), { js: false, wasm: false });
+		assert.deepEqual(press("7"), { js: true, wasm: true });
+		assert.deepEqual(s.wasm(), s.js());
+		assert.equal(s.js().typed, "57");
+	});
 });
