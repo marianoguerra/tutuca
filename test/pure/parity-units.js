@@ -19,6 +19,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { kindHandlers } from "../../components/canvas/layout.js";
 import { notebook, trackerCell } from "../../components/composition/index.js";
+import { houseDrawing } from "../../components/drawing/stories.js";
 import {
 	apiOperation,
 	httpExchange,
@@ -42,10 +43,10 @@ import { makeApp } from "../../components/tutuca-dev/path-tree-app.js";
 import { exampleOf, examples } from "../../demos/paths/examples.js";
 import { STARTER, shelf } from "../../demos/workshop/shelf.js";
 import { componentAsks } from "../../src/pure/index.js";
-import { Driver } from "../../src/testing/driver.js";
-import { apply, component, Scope, specOf } from "../../src/tutuca.js";
+import { apply, component, Scope } from "../../src/tutuca.js";
 import {
 	CORNER_FIELDS,
+	DrawingQueries,
 	EditFrame,
 	POLYLINE_FIELDS,
 	ProbeTools,
@@ -299,11 +300,255 @@ const RENDER_MAKES = {
 	"todo-list": (C) => C.TodoList(),
 };
 
-// The notebook's picker's drawing choice (the drawing isn't ported: see its divergence).
-const NO_DRAWING = {
-	why: "a drawing cell isn't made in the port (components/drawing/index.js isn't ported)",
-	selector: '[data-choice="drawing"]',
+// Events the drawing's fuzzing adds: pointer presses, moves and releases at points (and a right
+// button's press), a double click, a right click, and the keys it handles, with and without
+// Ctrl, ⌘ and Shift.
+const DRAWING_EVENTS = [
+	["pointerdown", { clientX: 30, clientY: 45, pointerId: 1 }],
+	["pointerdown", { clientX: 70.25, clientY: 12, pointerId: 1 }],
+	["pointerdown", { clientX: 5, clientY: 5, button: 2, pointerId: 1 }],
+	["pointermove", { clientX: 90, clientY: 130.55 }],
+	["pointermove", { clientX: 64, clientY: 8 }],
+	["pointerup", { clientX: 90, clientY: 130 }],
+	["pointercancel", {}],
+	["dblclick", { clientX: 1, clientY: 1 }],
+	["contextmenu", {}],
+	...["r", "E", "l", "p", "s", "x", "Delete", "Backspace", "PageUp", "PageDown", "Escape"].map(
+		(key) => ["keydown", { key }],
+	),
+	["keydown", { key: "z", ctrlKey: true }],
+	["keydown", { key: "Z", ctrlKey: true, shiftKey: true }],
+	["keydown", { key: "y", metaKey: true }],
+	["keydown", { key: "d", ctrlKey: true }],
+	["keydown", { key: "q", metaKey: true }],
+];
+// The house of the drawing's stories, sun first, as data load takes.
+const SUN = {
+	width: 320,
+	height: 200,
+	shapes: [
+		{
+			kind: "rect",
+			id: "sky",
+			fill: "#99d9ea",
+			stroke: "none",
+			width: 1,
+			x0: 0,
+			y0: 0,
+			x1: 320,
+			y1: 200,
+			points: null,
+		},
+		{
+			kind: "ellipse",
+			id: "sun",
+			fill: "#ffc90e",
+			stroke: "#ff7f27",
+			width: 2,
+			x0: 220,
+			y0: 30,
+			x1: 280,
+			y1: 90,
+			points: null,
+		},
+		{
+			kind: "line",
+			id: "l",
+			fill: "none",
+			stroke: "#000000",
+			width: 8,
+			x0: 1,
+			y0: 2,
+			x1: 3,
+			y1: 4,
+			points: null,
+		},
+		{
+			kind: "polyline",
+			id: "p",
+			fill: "none",
+			stroke: "#000000",
+			width: 4,
+			x0: null,
+			y0: null,
+			x1: null,
+			y1: null,
+			points: [1, 2, 30, 40, 5, 60],
+		},
+	],
 };
+const drawingSend = (name, ...args) => ["send", name, args];
+// The agent's messages and loads, on the house.
+const DRAWING_AGENT_OPS = [
+	drawingSend("add_shape", "rect", 1, 2, 30, 40, "none", "#000000", 2),
+	drawingSend("add_shape", "ellipse", 10, 10, 50, 30, "#fff200", "none", 8),
+	drawingSend("add_shape", "line", 0, 0, 0, 0, "none", "#000000", 1),
+	drawingSend("add_shape", "circle", 0, 0, 1, 1, "none", "#000000", 1),
+	drawingSend("add_shape", "rect", 0, 0, 20000, 1, "none", "#000000", 1),
+	drawingSend("add_shape", "rect", 0, 0, 1, 1, "blue", "#000000", 1),
+	drawingSend("add_shape", "rect", 0, 0, 1, 1, "none", "#000000", 3),
+	drawingSend("add_shape", "rect", 0, 0, 1, 1),
+	drawingSend("add_polyline", [0, 0, 10, 10, 20, 0], "none", "#3f48cc", 4),
+	drawingSend("add_polyline", [0, 0], "none", "#3f48cc", 4),
+	drawingSend("add_polyline", [0, 0, 1], "none", "#3f48cc", 4),
+	drawingSend("add_polyline", [0, 0, 1, 20000], "none", "#3f48cc", 4),
+	drawingSend("move_shape", "s1", 10, -5),
+	drawingSend("move_shape", "s9", 10, -5),
+	drawingSend("move_shape", "s4", 1e9, -1e9),
+	drawingSend("style_shape", "s2", "#ffffff", "none", 1),
+	drawingSend("style_shape", "s2", "#fff", "none", 1),
+	drawingSend("style_shape", "nope", "#ffffff", "none", 1),
+	drawingSend("layer_shape", "s1", "front"),
+	drawingSend("layer_shape", "s1", "front"),
+	drawingSend("layer_shape", "s1", "back"),
+	drawingSend("layer_shape", "s3", "up"),
+	drawingSend("layer_shape", "s3", "down"),
+	drawingSend("layer_shape", "s3", "sideways"),
+	drawingSend("layer_shape", "nope", "up"),
+	drawingSend("remove_shape", "s3"),
+	drawingSend("remove_shape", "s3"),
+	drawingSend("load", SUN),
+	drawingSend("undo"),
+	drawingSend("load", { ...SUN, width: 15 }),
+	drawingSend("load", { ...SUN, height: 400.5 }),
+	drawingSend("load", { ...SUN, shapes: [SUN.shapes[0], SUN.shapes[0]] }),
+	drawingSend("load", { ...SUN, shapes: [{ ...SUN.shapes[3], points: [1, 2, 3] }] }),
+	drawingSend("load", { ...SUN, shapes: [{ ...SUN.shapes[3], points: null }] }),
+	drawingSend("load", { ...SUN, shapes: [{ ...SUN.shapes[1], x0: null, fill: "#abcdef" }] }),
+	drawingSend("load", { ...SUN, shapes: [{ ...SUN.shapes[1], x0: 20001 }] }),
+	drawingSend("load", { ...SUN, shapes: [{ ...SUN.shapes[1], stroke: "orange" }] }),
+	drawingSend("load", { ...SUN, shapes: [{ ...SUN.shapes[1], kind: "star" }] }),
+	drawingSend("load", { ...SUN, shapes: [] }),
+	drawingSend("undo"),
+	drawingSend("redo"),
+	drawingSend("undo"),
+];
+const DRAWING_CASES = [
+	{
+		name: "a drawing drawn with the pointer: each tool, a polyline finished with a double click",
+		make: (C) => C.Drawing({ width: 320, height: 240 }),
+		ops: [
+			["fire", "click", '[value="rect"]'],
+			["fire", "pointerdown", "svg", { clientX: 10, clientY: 20, pointerId: 1 }],
+			["fire", "pointermove", "svg", { clientX: 60.04, clientY: 90.06 }],
+			["fire", "pointerup", "svg", {}],
+			["fire", "click", '[value="ellipse"]'],
+			["fire", "pointerdown", "rect", { clientX: 15, clientY: 25, pointerId: 1 }],
+			["fire", "pointermove", "svg", { clientX: 80, clientY: 30 }],
+			["fire", "pointerup", "svg", {}],
+			["fire", "click", '[value="polyline"]'],
+			["fire", "pointerdown", "svg", { clientX: 100, clientY: 100, pointerId: 1 }],
+			["fire", "pointermove", "svg", { clientX: 120, clientY: 80 }],
+			["fire", "pointerup", "svg", {}],
+			["fire", "pointerdown", "svg", { clientX: 120, clientY: 80, pointerId: 1 }],
+			["fire", "pointerdown", "svg", { clientX: 120, clientY: 80, pointerId: 1 }],
+			["fire", "pointermove", "svg", { clientX: 140, clientY: 120 }],
+			["fire", "dblclick", "svg", {}],
+			["fire", "pointerdown", "svg", { clientX: 1, clientY: 1, button: 2, pointerId: 1 }],
+			["fire", "pointerdown", "svg", {}],
+			["fire", "click", '[value="select"]'],
+			["fire", "pointerdown", "ellipse", { clientX: 30, clientY: 40, pointerId: 1 }],
+			["fire", "pointermove", "ellipse", { clientX: 35, clientY: 50 }],
+			["fire", "pointermove", "svg", { clientX: 45, clientY: 52 }],
+			["fire", "pointerup", "svg", {}],
+			["fire", "click", '[value="#ed1c24"]'],
+			["fire", "contextmenu", '[value="#22b14c"]'],
+			["fire", "click", '[value="8"]'],
+			["fire", "keydown", '[tabindex="0"]', { key: "d", ctrlKey: true }],
+			["fire", "keydown", '[tabindex="0"]', { key: "PageDown" }],
+			["fire", "keydown", '[tabindex="0"]', { key: "PageUp" }],
+			["fire", "keydown", '[tabindex="0"]', { key: "Delete" }],
+			["fire", "keydown", '[tabindex="0"]', { key: "z", metaKey: true }],
+			["fire", "keydown", '[tabindex="0"]', { key: "z", ctrlKey: true, shiftKey: true }],
+			["fire", "keydown", '[tabindex="0"]', { key: "y", ctrlKey: true }],
+			["fire", "keydown", '[tabindex="0"]', { key: "p" }],
+			["fire", "pointerdown", "svg", { clientX: 3, clientY: 3, pointerId: 1 }],
+			["fire", "keydown", '[tabindex="0"]', { key: "Enter" }],
+			["fire", "pointerdown", "svg", { clientX: 3, clientY: 3, pointerId: 1 }],
+			["fire", "keydown", '[tabindex="0"]', { key: "Escape" }],
+			["fire", "click", "button:not([value])"],
+		],
+	},
+	{
+		name: "the house, sent each message by hand: tools, paints, drags, layers and history",
+		make: (C) => houseDrawing(C),
+		ops: [
+			drawingSend("setTool", "nope"),
+			drawingSend("setWidth", "3"),
+			drawingSend("setFill", "red"),
+			drawingSend("setStroke", "#zzzzzz"),
+			drawingSend("startAt", 20000, 0),
+			drawingSend("shapeDown", "nope", 1, 2),
+			drawingSend("shapeDown", "s2", 280, 140),
+			drawingSend("moveTo", 9990, 9990),
+			drawingSend("moveTo", 9999, 9999),
+			drawingSend("end"),
+			drawingSend("duplicate"),
+			drawingSend("raise"),
+			drawingSend("raise"),
+			drawingSend("raise"),
+			drawingSend("raise"),
+			drawingSend("lower"),
+			drawingSend("setWidth", "1"),
+			drawingSend("setFill", "none"),
+			drawingSend("setStroke", "#3f48cc"),
+			drawingSend("cancel"),
+			drawingSend("setTool", "line"),
+			drawingSend("shapeDown", "s1", 5, 5),
+			drawingSend("shapeMove", 50, 60),
+			drawingSend("shapeUp"),
+			drawingSend("setTool", "polyline"),
+			drawingSend("startAt", 1, 1),
+			drawingSend("moveTo", 1, 1),
+			drawingSend("startAt", 1, 1),
+			drawingSend("finish"),
+			drawingSend("startAt", 1, 1),
+			drawingSend("startAt", 2, 1),
+			drawingSend("startAt", 2, 1),
+			drawingSend("finish"),
+			drawingSend("finish"),
+			drawingSend("undo"),
+			drawingSend("undo"),
+			drawingSend("redo"),
+			drawingSend("clear"),
+			drawingSend("clear"),
+			drawingSend("undo"),
+			drawingSend("exportSvg"),
+			["answer", "saveFile", "ok", ["drawing.svg"]],
+			["answer", "saveFile", "error", [new Error("no disk")]],
+			["answer", "saveFile", "unhandled"],
+		],
+	},
+	{
+		name: "the agent's messages and loads on the house",
+		make: (C) => houseDrawing(C, { selected: "s3", tool: "select" }),
+		ops: DRAWING_AGENT_OPS,
+	},
+	{
+		name: "the house's summary, content and svg, as it's sent the agent's messages",
+		make: (C) => C.DrawingQueries({ drawing: houseDrawing(C) }),
+		ops: DRAWING_AGENT_OPS.map(([kind, name, args]) => [kind, name, args, { to: ["drawing"] }]),
+		fuzz: { steps: 80 },
+	},
+	{
+		name: "a drawing at the coordinates' edge, duplicated and moved past it",
+		make: (C) =>
+			C.Drawing({
+				selected: "e",
+				shapes: [
+					C.Ellipse({ id: "e", x0: 9995, y0: -9999, x1: 9999, y1: -9990 }),
+					C.Polyline({ id: "p", points: [9998, 9998, 9999, 10000] }),
+				],
+			}),
+		ops: [
+			drawingSend("duplicate"),
+			drawingSend("shapeDown", "p", 9999, 9999),
+			drawingSend("duplicate"),
+			drawingSend("moveTo", -10000, -10000),
+			drawingSend("end"),
+		],
+	},
+];
 
 const unit = (name, rest) => ({ name, js: [name], ...rest });
 
@@ -448,15 +693,8 @@ export const UNITS = [
 	unit("components/composition/index.js", {
 		port: ["components/composition/index.tutuca.ts"],
 		books: ["components/composition/stories.js"],
-		bookOnly: {
-			Drawing: "components/drawing/index.js isn't ported: a drawing cell holds the JS Drawing",
-			Rect: "the JS Drawing's shapes, which it makes in its scope",
-			Ellipse: "the JS Drawing's shapes, which it makes in its scope",
-			Line: "the JS Drawing's shapes, which it makes in its scope",
-			Polyline: "the JS Drawing's shapes, which it makes in its scope",
-		},
-		storyFuzz: { drags: true, steps: 60, skip: [NO_DRAWING] },
-		caseFuzz: { drags: true, skip: [NO_DRAWING] },
+		storyFuzz: { drags: true, steps: 60 },
+		caseFuzz: { drags: true },
 		cases: [
 			{
 				name: "five pickers, each picked as another kind, then collapsed with Ctrl and ⌘",
@@ -493,6 +731,21 @@ export const UNITS = [
 				],
 			},
 			{
+				name: "a picker picked as a drawing, drawn in, then collapsed",
+				make: (C) => notebook(C, { now: 0 }),
+				ops: [
+					["pfire", "click", '[data-choice="drawing"]', 0],
+					["pfire", "click", '[value="rect"]', 0],
+					["pfire", "pointerdown", "svg", 0, { clientX: 10, clientY: 20, pointerId: 1 }],
+					["pfire", "pointermove", "svg", 0, { clientX: 70, clientY: 90 }],
+					["pfire", "pointerup", "svg", 0, {}],
+					["pfire", "keydown", '[tabindex="0"]', 0, { key: "z", ctrlKey: true }],
+					["pfire", "keydown", '[tabindex="0"]', 0, { key: "y", ctrlKey: true }],
+					["pfire", "click", '[title^="Collapse or expand"]', 1],
+					["pfire", "click", '[title^="Collapse or expand"]', 1],
+				],
+			},
+			{
 				name: "a tracker cell of moods, logged, backdated and toggled",
 				make: (C) => trackerCell(C, "group:mood/mood", { tz: 60 }),
 				ops: [
@@ -503,21 +756,6 @@ export const UNITS = [
 					["send", "toggleSection", ["group:mood/mood"]],
 					["send", "toggleAllSections"],
 				],
-			},
-		],
-		divergences: [
-			{
-				name: "a picker picked as a drawing",
-				why: "components/drawing/index.js isn't ported, so the port's notebook can't make a Drawing (tryMake's unknown can't be a Cell's content): it leaves the picker; JS makes the Drawing",
-				check: ({ pair }) => {
-					const p = pair("pick drawing", (scope) => notebook(scope.components, { now: 0 }));
-					for (const d of [p.js, p.port]) {
-						d.rootNode.querySelector('[data-choice="drawing"]').click();
-						d.drain();
-					}
-					const kindOf = (d) => specOf(d.state.entries["entry-1"].content).name;
-					assert.deepEqual([kindOf(p.js), kindOf(p.port)], ["Drawing", "Picker"]);
-				},
 			},
 		],
 	}),
@@ -949,6 +1187,17 @@ export const UNITS = [
 			},
 		],
 	}),
+	// The drawing's stories and sequences, pointer events on the canvas and its shapes (at the
+	// stubbed boxes' points), keys, the agent's messages and loads, and fuzzing with them all.
+	unit("components/drawing/index.js", {
+		port: ["components/drawing/index.tutuca.ts"],
+		books: ["components/drawing/stories.js"],
+		wrappers: { DrawingQueries },
+		fuzz: { events: DRAWING_EVENTS },
+		storyFuzz: { steps: 80 },
+		caseFuzz: { steps: 60 },
+		cases: DRAWING_CASES,
+	}),
 	unit("components/drawing/shapes.js", {
 		port: ["components/drawing/shapes.tutuca.ts"],
 		wrappers: { ShapeHolder },
@@ -980,22 +1229,6 @@ export const UNITS = [
 						],
 					}),
 				ops: ["rect", "ellipse", "line", "polyline"].flatMap((sel) => pointerOps(sel)),
-			},
-		],
-		noDefaults: { Polyline: "neither can make one with no points (see divergences)" },
-		divergences: [
-			{
-				name: "a Polyline with an odd number of points",
-				why: "JS throws on make (points has a check the port can't say yet); the port makes it, with a failing invariant (gap A8: named checks)",
-				check: ({ js, port }) => {
-					// With no points both refuse, alike.
-					assert.throws(() => js.make("Polyline", {}), /Polyline\.points/);
-					assert.throws(() => port.make("Polyline", {}), /Polyline\.points/);
-					const fields = { points: [1, 2, 3] };
-					assert.throws(() => js.make("Polyline", fields), /Polyline\.points/);
-					const driver = new Driver({ root: port.make("Polyline", fields) });
-					assert.deepEqual(issuesOf(driver.problems), ["Polyline: invariant:pairs"]);
-				},
 			},
 		],
 	}),

@@ -13,9 +13,6 @@
 // - The picker's kinds are their components' display meta as those modules write it (KIND_LABELS):
 //   JS reads it from the picker's scope (displayOf(spec, scope)), which a query can't here
 //   (metaOf takes a component, not a name). The same words in a scope that has all six.
-// - No drawing cell: Drawing (components/drawing/index.js) isn't ported, so become("drawing")
-//   leaves the picker as it is; JS makes a Drawing. (ctx.tryMake("Drawing") gives an unknown,
-//   which the cell's content, a Component, can't hold.)
 // - A todos cell's today is the UTC day of ctx.now() (dateParts); JS's isoDay reads the machine's
 //   local day (new Date(now).getFullYear() ...). The same but in the hours the two days differ.
 import { dateParts, fieldsOf, get, metaOf, nameOf } from "tutuca/data";
@@ -38,6 +35,7 @@ import {
 	when,
 } from "tutuca/view";
 
+import type { Drawing } from "../drawing/index.tutuca.ts";
 import type { Board, Column } from "../kanban/kanban.tutuca.ts";
 import type { Notes } from "../notes/notes.tutuca.ts";
 import { BUNDLE_DEFS } from "../thing-tracker/bundle-defs.tutuca.ts";
@@ -46,7 +44,6 @@ import type { Section, Thing } from "../thing-tracker/rows.tutuca.ts";
 import { formatTime, pad } from "../thing-tracker/time.tutuca.ts";
 import type { TodoApp } from "../todo/index.tutuca.ts";
 import type { TodoProject } from "../todo/project.tutuca.ts";
-import type { TodoTask } from "../todo/task.tutuca.ts";
 
 const DISPLAY = "https://tutuca.dev/meta/display";
 
@@ -252,7 +249,7 @@ function makeContent(
 	now: number,
 	tz: number,
 	key: string,
-): Notes | TodoApp | Board | TrackerCell | Notebook {
+): Notes | TodoApp | Board | Drawing | TrackerCell | Notebook {
 	if (kind === "notes") return ctx.make("Notes", { title: "Notes" });
 	if (kind === "todos")
 		return ctx.make("TodoApp", {
@@ -265,6 +262,7 @@ function makeContent(
 		return ctx.make("Board", {
 			columns: ["To do", "Doing", "Done"].map((title) => ctx.make("Column", { title })),
 		});
+	if (kind === "drawing") return ctx.make("Drawing");
 	if (kind === "tracker") return trackerCell(ctx, group, tz);
 	const entries: { [key: string]: Cell } = {};
 	entries[key] = ctx.make("Cell", { content: ctx.make("Picker") });
@@ -625,8 +623,6 @@ export const Notebook = {
 				if (typeof at !== "string") return;
 				const cell = this.entries[at];
 				if (cell === undefined) return;
-				// No drawing: components/drawing/index.js isn't ported (see the top).
-				if (kind === "drawing") return;
 				const now = ctx.now();
 				// A nested notebook's first key; only a notebook takes one, as in JS.
 				const key = kind === "notebook" ? ctx.uuid() : "";

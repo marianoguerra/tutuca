@@ -137,3 +137,22 @@ export const ProbeTools = component({
 		each(field("tools"), tag.pre({ class: "tools" }, field("it"))),
 	),
 });
+
+// Shows a drawing and, below it, what its queries give an agent or a page: its summary, its
+// content as JSON (what load takes) and its standalone SVG (JS's toSvg() method, the port's
+// toSvg query), so a comparison covers them too.
+export const DrawingQueries = component({
+	name: "DrawingQueries",
+	fields: { drawing: t.component() },
+	queries: {
+		get answers() {
+			const d = this.drawing;
+			const svg = typeof d.toSvg === "function" ? d.toSvg() : d.toSvg;
+			return [d.summary, JSON.stringify(d.content), svg];
+		},
+	},
+	view: div(
+		render(field("drawing")),
+		each(field("answers"), tag.pre({ class: "answers" }, field("it"))),
+	),
+});

@@ -3,20 +3,36 @@
 //
 // Where the original reads the pointer's point off ctx.event (svgPoint) and captures it, the
 // view sends svgPoint() on "on:pointerdown+capture", so down and move take the point as an arg.
-// shapes.js's named checks are data here: paint is a pattern, a polyline has at least one
-// point (minLength 2, so one with none isn't made, as in JS), and its points being even x, y
-// pairs in range is an invariant (made, then reported, where JS doesn't make it), so what's
-// generated for them isn't said. A stroke width is
-// one of 2, 1, 4 or 8 (widthType's enum). toSvg and isEmpty are queries.
+// shapes.js's paint check is a pattern here; its pairs is the module's named check, and each
+// point is a coordinate in range (items), as coord() is in JS. A stroke width
+// is one of 2, 1, 4 or 8 (widthType's enum). toSvg and isEmpty are queries.
 
 import { range } from "tutuca/data";
 import { ellipse, field, line, polyline, rect, send, svgPoint } from "tutuca/view";
 
-const COORD_MAX = 10000;
+export const PALETTE: string[] = [
+	"#000000",
+	"#7f7f7f",
+	"#c3c3c3",
+	"#ffffff",
+	"#880015",
+	"#ed1c24",
+	"#ff7f27",
+	"#fff200",
+	"#22b14c",
+	"#00a2e8",
+	"#3f48cc",
+	"#a349a4",
+	"#b97a57",
+	"#ffaec9",
+	"#99d9ea",
+	"#c8bfe7",
+];
+export const COORD_MAX = 10000;
 // A color like #1f2937, or none, as SVG's fill and stroke take them.
-const PAINT = { pattern: "^(none|#[0-9a-f]{6})$" };
+export const PAINT = { pattern: "^(none|#[0-9a-f]{6})$" };
 // A coordinate, -COORD_MAX to COORD_MAX.
-const COORD = { min: -10000, max: 10000 };
+export const COORD = { min: -10000, max: 10000 };
 // Math.min() and Math.max() of no numbers, as the original's spread gives them.
 const INFINITY = 1 / 0;
 
@@ -33,13 +49,18 @@ function inRange(d: number, start: number, size: number): number {
 function paintAttrs(fill: string, stroke: string, width: number): string {
 	return `fill="${fill}" stroke="${stroke}" stroke-width="${width}"`;
 }
-function evenPairs(ps: readonly number[], minPairs: number): boolean {
-	return (
-		ps.length >= minPairs * 2 &&
-		ps.length % 2 === 0 &&
-		ps.every((v) => v >= -COORD_MAX && v <= COORD_MAX)
-	);
+/** At least minPairs x, y pairs (shapes.js's pairsCheck). */
+export function evenPairs(ps: readonly number[], minPairs: number): boolean {
+	return ps.length >= minPairs * 2 && ps.length % 2 === 0;
 }
+
+// shapes.js's shapeChecks' pairs, for a polyline's points (its twoPairs, for the points an agent
+// adds a polyline with, is index.tutuca.ts's: a module's checks are its own).
+export const checks = {
+	pairs(ps: number[]): boolean {
+		return evenPairs(ps, 1);
+	},
+};
 
 // Pressing a shape selects it or starts a new shape over it, as the tool says.
 // The canvas captures the pointer (+capture), so a drag's moves and release reach it, not the
@@ -433,16 +454,9 @@ export const Polyline = {
 	constraints: {
 		fill: PAINT,
 		stroke: PAINT,
-		// At least one x, y pair, so a polyline with none isn't made (its default [] doesn't meet
-		// it), as shapes.js's "pairs" check has it.
-		points: { minLength: 2 },
-	},
-	invariants: {
-		// x, y pairs, each coordinate in range: what minLength can't say (an odd count, a point
-		// out of range) is checked here, not as it's made, until a field takes a named check.
-		pairs() {
-			return evenPairs(this.points, 1);
-		},
+		// x, y pairs, at least one (so one with none, its default [], isn't made), each
+		// coordinate in range: shapes.js's pointsType.
+		points: { check: "pairs", items: COORD },
 	},
 	queries: {
 		get pointsAttr(): string {
