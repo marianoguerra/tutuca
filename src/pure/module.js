@@ -683,6 +683,8 @@ const signatures = (decl) => {
 						params: [read(name), read(name), args, "unknown"],
 						result: "boolean",
 					};
+				// Why pre doesn't hold, in words, from what pre reads.
+				if (fn === "why") return { this: read(name), params: [read(name), args], result: "string" };
 				return null;
 			}
 			case "init":
@@ -1058,7 +1060,8 @@ const specOptions = (c, ns, decl, components, data) => {
 			...(params === undefined ? {} : { params }),
 			pure: info.pure === true,
 			swap: info.swap === true,
-			...(info.why === undefined ? {} : { why: info.why }),
+			// A why is words, or an entry that gives them (as compiled).
+			...(entry.why === undefined ? {} : { why: entry.why }),
 			...(entry.pre === undefined ? {} : { pre: entry.pre }),
 			...(entry.post === undefined ? {} : { post: entry.post }),
 			run,
@@ -1086,6 +1089,13 @@ const specOptions = (c, ns, decl, components, data) => {
 	};
 };
 
+// What a message's why is: its words (a string), true for an entry that gives them, null for none.
+const whyOf = (handlerNode) => {
+	const p = propertyOf(handlerNode, "why");
+	if (p === undefined) return null;
+	const words = literal(p.value);
+	return typeof words === "string" ? words : true;
+};
 // The model, format 2: what the shared corpus records and any other loader must also give.
 const modelOf = (decl, comps, components, checked) => {
 	const typeText = (node) => printNode(node, { types: true });
@@ -1121,7 +1131,7 @@ const modelOf = (decl, comps, components, checked) => {
 						sourceKey: info.sourceKey ?? null,
 						pre: propertyOf(h.node, "pre") !== undefined,
 						post: propertyOf(h.node, "post") !== undefined,
-						why: info.why ?? null,
+						why: whyOf(h.node),
 					};
 				}),
 				invariants: handlerNames(c, "invariants").map((h) => h.name),
@@ -1463,7 +1473,7 @@ const componentModuleSourceOf = (
 				swap: meta.swap === true,
 				pre: propertyOf(h.node, "pre") !== undefined,
 				post: propertyOf(h.node, "post") !== undefined,
-				why: propertyOf(h.node, "why") !== undefined,
+				why: whyOf(h.node) ?? false,
 				...(meta.sourceKey === undefined ? {} : { sourceKey: meta.sourceKey }),
 				...(meta.changes === undefined ? {} : { changes: meta.changes }),
 			};

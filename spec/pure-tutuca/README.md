@@ -35,7 +35,7 @@ say what isn't code, methods and getters are its entries.
 | `sync`, `public` | per field: its sync level; the fields that are also queries |
 | | a data member may name a module constant, as it may any data of its own (`constraints: LIMITS`, `const LIMITS = { total: { max: 1000 } }`) |
 | `queries` | getters (`get q(): T`) and methods with arguments |
-| `on` | messages: `{ run, pure?, changes?, constraints?, why?, pre?, post?, sourceKey?, swap? }`; `constraints` are the arguments', by name, as a component's are its fields' (`{ n: { int: true } }`, `{ from: { keyOf: "items" } }`); a `swap` message's `run` returns the component it becomes (`ctx.make(...)`), or nothing to stay; what a message emits is read from its literal `ctx.notify`, `ctx.ask` and `ctx.make` calls |
+| `on` | messages: `{ run, pure?, changes?, constraints?, why?, pre?, post?, sourceKey?, swap? }`; `constraints` are the arguments', by name, as a component's are its fields' (`{ n: { int: true } }`, `{ from: { keyOf: "items" } }`); a `swap` message's `run` returns the component it becomes (`ctx.make(...)`), or nothing to stay; what a message emits is read from its literal `ctx.notify`, `ctx.ask` and `ctx.make` calls; `why` says in words why `pre` doesn't hold: a string, or an entry with `pre`'s arguments giving them (`why(prev, [by]: [number]): string`); a message whose `pre` doesn't hold isn't run, and its error (as `tutuca.apply`'s ContractError) says the words after the issue, `Gate.raise: pre (9 + 5 is over 10)` (none when they're `""`) |
 | `answers` | an ask's answers: `{ a: { ok(next, [value], ctx), error(next, [error], ctx), unhandled(next, [], ctx) } }`, each as `run` |
 | `examples` | `{ e: { start: { f: v }, steps: [{ send: "m", args }, { expect: { f: v } }] } }`: regression tests, an expect saying each field or query it names has the value |
 | `invariants` | `n(): boolean` |
@@ -54,6 +54,7 @@ pure-js checks each entry against the signature its path gives it:
 |---|---|---|---|
 | `C.on.m.run` | read C | `next`: draft C, the args (the run's annotation, `[]: []`, `[a]: [T]`), `ctx` (a `pure` message's only makes) | void |
 | `C.on.m.pre` | read C | prev: read C, the args, info | boolean |
+| `C.on.m.why` | read C | prev: read C, the args | string |
 | `C.on.m.post` | read C | prev, next: read C, the args, info | boolean |
 | `C.queries.q` | read C | as annotated | inferred |
 | `C.invariants.n` | read C | | boolean |
@@ -213,7 +214,8 @@ what one returns is checked against its declared type.
 
 `componentModule` gives, besides the components, their **model** (format 2): each component's
 fields (name, type as TypeScript, constraints, default, sync, public), queries and their
-types, messages (args, pure, changes, sourceKey, pre, post, why), invariants, views, meta and
+types, messages (args, pure, changes, sourceKey, pre, post, why: its words, true for an entry,
+null for none), invariants, views, meta and
 implements; the interfaces; the meta schemas; the entries' return types. The corpus, `conformance/` (`accept/`
 and `reject/`, one module each, a reject's `@expect` the code it is rejected with), records it
 in `golden/` (`node scripts/pure-tutuca-goldens.js`), and any other loader is held to the same

@@ -110,6 +110,18 @@ async function sides(modules, type, fields, { asks = {} } = {}) {
 			return {
 				js: jsIssues(js.problems.filter((r) => js.reports.indexOf(r) >= jsBefore)).sort(),
 				wasm: wasmIssues(wasm.reports().slice(wasmBefore)).sort(),
+				// What each failed task's error says, in order.
+				errors: {
+					js: js.reports
+						.slice(jsBefore)
+						.filter((r) => r.error != null)
+						.map((r) => r.error?.message ?? String(r.error)),
+					wasm: wasm
+						.reports()
+						.slice(wasmBefore)
+						.filter((r) => r.error != null)
+						.map((r) => r.error),
+				},
 			};
 		},
 		// An event on the nth element that has event bindings, in each page: with a value or a
@@ -436,4 +448,39 @@ describe("tutuca-wasm reads another module's helpers and constants as tutuca doe
 			["retitle", ["b"]],
 			["retitle", [""]],
 		]));
+});
+
+// Sends each step to both sides, comparing what each failed task's error says too.
+async function walkSaying(modules, type, fields, steps) {
+	const s = await sides(modules, type, fields);
+	for (const [name, args, init] of steps) {
+		const said = s.send(name, args, init);
+		const at = `after ${name}(${JSON.stringify(args ?? [])})`;
+		assert.deepEqual(said.wasm, said.js, `${at}: what went wrong`);
+		assert.deepEqual(said.errors.wasm, said.errors.js, `${at}: what the errors say`);
+		assert.deepEqual(s.wasm(), s.js(), at);
+	}
+	return s;
+}
+
+describe("tutuca-wasm says why a message is refused as tutuca does", () => {
+	test("why: an entry's words, a string's, empty ones, and tutuca.apply's ContractError", async () => {
+		await walkSaying(["why"], "Gate", {}, [
+			["raise", [4]],
+			["raise", [9]],
+			["lower"],
+			["lower"],
+			["reset"],
+			["lower"],
+			["lower"],
+			["reset"],
+		]);
+		const s = await walkSaying(["why"], "Panel", {}, [
+			["push", [6]],
+			["push", [6]],
+			["pull"],
+			["pull"],
+		]);
+		assert.deepEqual(s.send("push", [20]).errors.js, ["Gate.raise: pre (4 + 20 is over 10)"]);
+	});
 });

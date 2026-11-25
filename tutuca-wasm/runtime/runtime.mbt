@@ -29,6 +29,49 @@ priv struct Handler {
   swap : Bool
   pre : Bool
   post : Bool
+  why : Why
+}
+
+///|
+/// What a message says in words when its pre doesn't hold.
+priv enum Why {
+  NoWhy
+  /// The same words whatever the state and args.
+  Words(String)
+  /// Its why entry gives them, from prev and the args.
+  Entry
+}
+
+///|
+/// The words a message's why says of its pre not holding on prev with args:
+/// "" for none.
+fn why_of(
+  spec : Spec,
+  handler : Handler,
+  prev : Val,
+  args : Val,
+) -> String raise Fault {
+  match handler.why {
+    NoWhy => ""
+    Words(words) => words
+    Entry =>
+      text_of(
+        call_entry("\{spec.at}.on.\{handler.name}.why", prev, [prev, args]),
+      )
+  }
+}
+
+///|
+/// A ContractError's text, as tutuca's: "Component.message: issues", with the
+/// words of a failed pre's why after them in parentheses.
+fn contract_text(
+  component : String,
+  name : String,
+  issues : Array[String],
+  why : String,
+) -> String {
+  let detail = if why == "" { "" } else { " (\{why})" }
+  "\{component}.\{name}: \{issues.join(", ")}\{detail}"
 }
 
 ///|
@@ -570,19 +613,35 @@ fn World::settle(self : World) -> Unit {
 /// tutuca.apply: a pure message on a component, in the caller's own
 /// transaction. What it gives is the component after it.
 fn Scope::apply(self : Scope, c : Val, name : String, args : Array[Val]) -> Val {
-  let fail = (component : String, issues : Array[String]) => {
-    throw_ffi("ContractError", "\{component}.\{name}: \{issues.join(", ")}")
+  match self.try_apply(c, name, args) {
+    Ok(next) => next
+    Err((kind, message)) => {
+      throw_ffi(kind, message)
+      undefined()
+    }
+  }
+}
+
+///|
+/// apply's result instead of its throw: the component after the message, or
+/// the kind of error it fails with (ContractError, Error) and its text.
+fn Scope::try_apply(
+  self : Scope,
+  c : Val,
+  name : String,
+  args : Array[Val],
+) -> Result[Val, (String, String)] {
+  let fail = (component : String, issues : Array[String], why : String) => {
+    Err(("ContractError", contract_text(component, name, issues, why)))
   }
   guard self.spec_of(c) is Some(spec) else {
-    throw_ffi("ContractError", "not a component: not-component")
-    return undefined()
+    return Err(("ContractError", "not a component: not-component"))
   }
   guard spec.on.get(name) is Some(handler) else {
-    fail(spec.name, ["unknown"])
-    return undefined()
+    return fail(spec.name, ["unknown"], "")
   }
   if !handler.pure {
-    fail(spec.name, ["not-pure"])
+    return fail(spec.name, ["not-pure"], "")
   }
   let is_draft = !v_frozen(c)
   let prev = if is_draft { v_freeze(v_copy(c)) } else { c }
@@ -590,10 +649,13 @@ fn Scope::apply(self : Scope, c : Val, name : String, args : Array[Val]) -> Val 
   let arg_list = list_of(args)
   let issues = self.arg_issues(handler.args, args, prev)
   if issues.length() > 0 {
-    fail(spec.name, issues)
+    return fail(spec.name, issues, "")
   }
   if handler.pre && !holds("\{at}.pre", prev, [prev, arg_list, obj_new()]) {
-    fail(spec.name, ["pre"])
+    let why = why_of(spec, handler, prev, arg_list) catch {
+      Fault(message, ..) => return Err(("Error", message))
+    }
+    return fail(spec.name, ["pre"], why)
   }
   // Its ctx only makes, in the scope c lives in, as an init's does.
   let ctx = v_handle("Ctx_\{spec.name}_\{name}", obj_new())
@@ -602,35 +664,40 @@ fn Scope::apply(self : Scope, c : Val, name : String, args : Array[Val]) -> Val 
     let result = call_entry("\{at}.run", prev, [draft, arg_list, ctx]) catch {
       Fault(message, ..) => {
         ignore(making.pop())
-        throw_ffi("Error", message)
-        return draft
+        return Err(("Error", message))
       }
     }
     ignore(making.pop())
     if is_undefined(result) || v_same(result, draft) {
-      return draft
+      return Ok(draft)
     }
     if !handler.swap || self.spec_of(result) is None {
-      fail(spec.name, ["returned"])
+      return fail(spec.name, ["returned"], "")
     }
-    result
+    Ok(result)
   }
   let next = if is_draft {
-    run(c)
+    match run(c) {
+      Ok(next) => next
+      Err(e) => return Err(e)
+    }
   } else {
-    v_freeze(v_share(c, run(v_copy(c))))
+    match run(v_copy(c)) {
+      Ok(next) => v_freeze(v_share(c, next))
+      Err(e) => return Err(e)
+    }
   }
   if handler.post &&
     !holds("\{at}.post", prev, [prev, next, arg_list, obj_new()]) {
-    fail(spec.name, ["post"])
+    return fail(spec.name, ["post"], "")
   }
   if v_frozen(next) && !v_same(next, c) {
     let broken = self.broken_invariants(next)
     if broken.length() > 0 {
-      fail(spec.name, broken.map(n => "invariant:\{n}"))
+      return fail(spec.name, broken.map(n => "invariant:\{n}"), "")
     }
   }
-  next
+  Ok(next)
 }
 
 ///|
@@ -938,6 +1005,11 @@ fn compile_spec(d : Map[String, Json], tag : String) -> Spec raise Fault {
           swap: h.get("swap") is Some(True),
           pre: h.get("pre") is Some(True),
           post: h.get("post") is Some(True),
+          why: match h.get("why") {
+            Some(String(words)) => Words(words)
+            Some(True) => Entry
+            _ => NoWhy
+          },
         }
       }
     _ => ()

@@ -231,6 +231,7 @@ fn World::deliver(self : World, task : Task) -> Unit {
           swap: false,
           pre: false,
           post: false,
+          why: NoWhy,
         })
       } else {
         None
@@ -284,8 +285,23 @@ fn World::deliver(self : World, task : Task) -> Unit {
       // task fails, saying why, as in tutuca.
       let refused = self.scope.call_issues(spec, h, instance, task.args)
       if refused.length() > 0 {
-        refusals = refused
-        ran = Err("\{spec.name}.\{h.name}: \{refused.join(", ")}")
+        // A why that fails fails the task with its own error, as in tutuca.
+        let why : Result[String, String] = if refused.contains("pre") {
+          try why_of(spec, h, instance, task.args) catch {
+            Fault(message, ..) => Err(message)
+          } noraise {
+            words => Ok(words)
+          }
+        } else {
+          Ok("")
+        }
+        match why {
+          Ok(words) => {
+            refusals = refused
+            ran = Err(contract_text(spec.name, h.name, refused, words))
+          }
+          Err(message) => ran = Err(message)
+        }
       } else {
         self.ctxs.push(ctx)
         ran = try {
@@ -475,7 +491,11 @@ extern "wasm" fn event_stop() = "tutuca" "event_stop"
 /// What the page reads of where the event happened, by the send arg's name
 /// (dropHalf, dropIndex, svgPoint) and its arg, on the element with the
 /// binding, the eid-th the event went through.
-extern "wasm" fn event_geometry(name : String, arg : String, eid : Double) -> Val = "tutuca" "event_geometry"
+extern "wasm" fn event_geometry(
+  name : String,
+  arg : String,
+  eid : Double,
+) -> Val = "tutuca" "event_geometry"
 
 ///|
 extern "wasm" fn event_capture() = "tutuca" "event_capture"

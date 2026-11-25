@@ -4,6 +4,11 @@
 
 ### Added
 
+- **pure-tutuca: `why` as an entry.** A message's `why` may be a method with `pre`'s arguments
+  giving the words (`why(prev, [by]: [number]): string { ... }`), as well as a string. The
+  error of a message refused for its `pre`, and `tutuca.apply`'s ContractError, say them after
+  the issue (`Gate.raise: pre (9 + 5 is over 10)`) in tutuca-wasm too, which now knows each
+  message's why. The model's `why` is the words, true for an entry, or null.
 - **pure-tutuca: value imports between component modules.** `import { badge, CARD } from
   "./chrome.tutuca"` gives a module another's exported helpers and constants (view constants
   among them), with what they use there; the loader writes them into the importer's text, so
