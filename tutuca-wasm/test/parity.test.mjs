@@ -465,6 +465,81 @@ describe("tutuca-wasm reads where the pointer is as tutuca does", () => {
 		]));
 });
 
+describe("tutuca-wasm reports who writes what as tutuca does", () => {
+	test("foreign: a handler writing a descendant's fields, applying, replacing, moving and undoing", async () => {
+		const s = await sides(["foreign"], "Root", {});
+		const reasons = {};
+		for (const name of [
+			"addMid",
+			"writeLeaf",
+			"applyLeaf",
+			"applyMid",
+			"applyMidDirect",
+			"ownFields",
+			"replaceChild",
+			"snapshot",
+			"snapshot",
+			"undo",
+			"writeKept",
+		]) {
+			const issues = s.send(name);
+			assert.deepEqual(issues.wasm, issues.js, `after ${name}: what went wrong`);
+			assert.deepEqual(s.wasm(), s.js(), `after ${name}`);
+			reasons[name] = [...(reasons[name] ?? []), ...issues.js];
+		}
+		assert.deepEqual(reasons, {
+			addMid: [],
+			writeLeaf: ["foreign-write:Leaf.n", "foreign-write:Leaf.tags"],
+			applyLeaf: [],
+			applyMid: [],
+			applyMidDirect: ["foreign-write:Leaf.n"],
+			ownFields: [],
+			replaceChild: [],
+			snapshot: [],
+			undo: [],
+			writeKept: ["foreign-write:Leaf.n"],
+		});
+	});
+});
+
+describe("tutuca-wasm starts from what tutuca makes from", () => {
+	test("start takes components tutuca made, at any depth, as scope.make does, and keeps renders", async () => {
+		const scope = new Scope();
+		const r = componentModule(read("foreign"), {});
+		scope.register(r.components);
+		const C = scope.components;
+		const leaf = (n) => C.Leaf({ n, tags: [`t${n}`] });
+		const fields = {
+			mids: [C.Mid({ leaf: leaf(2) }), C.Mid({ leaf: leaf(3) })],
+			keep: leaf(4),
+			count: 1,
+		};
+		const js = scope.make("Root", fields);
+		const wasm = await createRuntime({ env: testEnv() });
+		await wasm.load(read("foreign"), { register: {} });
+		wasm.start("Root", fields);
+		assert.deepEqual(wasm.state(), JSON.parse(JSON.stringify(js)));
+		wasm.start("Root", js);
+		assert.deepEqual(wasm.state(), JSON.parse(JSON.stringify(js)), "the root itself");
+		assert.deepEqual(wasm.fits("Root", js), { ok: true, error: "", issues: [] });
+		const renders = await wasm.load(
+			readFileSync(
+				new URL("../../demos/renders/examples/counter.tutuca.ts", import.meta.url),
+				"utf8",
+			),
+		);
+		assert.deepEqual(renders.renders.Counter, [
+			"tui",
+			"js",
+			"md",
+			"ps",
+			"docx",
+			"llmContext",
+			"llmTools",
+		]);
+	});
+});
+
 describe("tutuca-wasm hands files to asks as tutuca does", () => {
 	test("files: targetFiles and droppedFiles give FileRefs, read and passed on, and the ask's handler gets the File", async () => {
 		const seen = [];

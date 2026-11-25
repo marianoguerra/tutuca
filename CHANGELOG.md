@@ -281,6 +281,15 @@
 
 ### Fixed
 
+- tutuca-wasm reports `foreign-write:Owner.field`, as tutuca's dev checks do: a handler that
+  writes a descendant's fields instead of applying one of its pure messages. A component's
+  class now carries an identity, fresh for each one made and kept by a draft's copies, so a
+  child changed is told from a child replaced, and a version of a child put back (an undo) is
+  the holder's write.
+- tutuca-wasm: `start` and `fits` take components tutuca made, nested or as the fields
+  themselves, as `scope.make` does (they were turned into plain records and dropped), and
+  `load` says which render targets each component has: its `renders` load, and only the page
+  is rendered, by design.
 - tutuca-wasm: tutuca/data's `kindOf`, `get` and `keysOf` of a component give `"component"`,
   `undefined` and `[]`, as in tutuca, not what they give for a record of its fields.
 - components/http: a header named `constructor` has no doc (`headerDoc` read

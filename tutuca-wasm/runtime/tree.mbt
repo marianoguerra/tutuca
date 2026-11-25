@@ -254,6 +254,8 @@ fn World::deliver(self : World, task : Task) -> Unit {
   let draft = get_in(draft_root, keys)
   let mut ran : Result[Val, String] = Ok(draft)
   let mut refusals : Array[String] = []
+  // The components the handler applied pure messages to, whose writes are their own.
+  let mut applied_ids : Array[Int32] = []
   match handler {
     Some(h) => {
       let params = [draft, task.args]
@@ -288,12 +290,14 @@ fn World::deliver(self : World, task : Task) -> Unit {
         ran = Err("\{spec.name}.\{h.name}: \{refused.join(", ")}")
       } else {
         self.ctxs.push(ctx)
+        applied.push([])
         ran = try {
           let result = call_entry(entry, instance, params)
           Ok(self.scope.result_of(h, result, draft))
         } catch {
           Fault(message, ..) => Err(message)
         }
+        applied_ids = applied.pop().unwrap_or([])
         ignore(self.ctxs.pop())
       }
     }
@@ -352,6 +356,12 @@ fn World::deliver(self : World, task : Task) -> Unit {
         issues.push(message_issue(reason))
       }
     None => ()
+  }
+  if handler is Some(_) {
+    for
+      write in self.foreign_writes(instance, get_in(after, keys), applied_ids) {
+      issues.push(message_issue("foreign-write:\{write}"))
+    }
   }
   record["outcome"] = if handler is Some(_) {
     "handled"

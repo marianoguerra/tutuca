@@ -66,7 +66,12 @@ selects, `start(type, fields, { scope })` makes the root there, and `leave(scope
 A name is looked up from a scope outwards, so an inner registration hides an outer one, and a
 component carries the scope it was made in: what its handlers make, list and ask for, they do
 from there. In fields, message arguments and an ask's answer, `{ $make: Type, fields, scope }`
-is a component to make.
+is a component to make; `start` and `fits` also take components tutuca made (`scope.make`),
+anywhere in the fields or as the fields themselves, as tutuca's `scope.make` does: each is
+made again here from its fields, by the name its scope makes it by. A component's class is
+its scope, its type and its identity, fresh for each component made and kept by the copies a
+draft makes, as tutuca's: what the foreign-write check tells a child changed from a child
+replaced by.
 
 What a page asks without running anything: `fits` (whether a type makes from JSON as it is),
 `messageProblem` (why a message can't be handled now), `query`, `typeAt`, `names`, `capture`
@@ -98,8 +103,9 @@ The studio has no test of its own yet: it was checked by hand in a browser.
 ## Not yet
 
 - Watches on `ctx.sendAt` (settled, progress, timeout) and `ctx.cancel`: no module uses them.
-- Render targets other than the page (`renders`).
-- The identity checks on a task's address (stale, orphaned, lost) and the foreign-write check.
+- Render targets other than the page: a module's `renders` load, and `load` says which targets
+  each component has (`renders: { Counter: ["tui", ...] }`), but only the page is rendered.
+- The identity checks on a task's address (stale, orphaned, lost).
 - The checks a scope makes when a component is registered (its interfaces, its meta against a
   schema).
 - One root for each runtime: a page with several makes several runtimes.

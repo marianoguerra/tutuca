@@ -12,7 +12,9 @@
 // The state, the components' code and the runtime are WebAssembly.
 
 import { droppedFiles, fileOf, targetFiles } from "../../src/core/model/files.js";
+import { isComponent } from "../../src/core/model/spec.js";
 import { capturePointer, dropHalf, dropIndex, svgPoint } from "../../src/core/view/geometry.js";
+import { dataImpls } from "../../src/pure/data.js";
 import { componentModuleSource } from "../../src/pure/module.js";
 import { load as loadPureJs, withDirectives } from "../dist/pure-js/pure-js.js";
 import { compileBytes, Fail, Instance } from "../dist/pure-js/pure-js-run.js";
@@ -182,6 +184,19 @@ const TRIG = { "Data.atan2": Math.atan2, "Data.cos": Math.cos, "Data.sin": Math.
 // What tutuca/data's readers of unknown values give for a component (src/pure/data.js): it is
 // one, and none of its members can be read. As JSON a component would be a plain record.
 const OF_COMPONENT = { "Data.kindOf": "component", "Data.get": undefined, "Data.keysOf": [] };
+
+// fields with each component tutuca made in them (and fields itself, when it is one) as what
+// makes it again here: { $make: the name its scope makes it by, fields }.
+const asMade = (v) => {
+	if (isComponent(v))
+		return { $make: dataImpls["Data.nameOf"](v), fields: asMade(dataImpls["Data.fieldsOf"](v)) };
+	if (Array.isArray(v)) return v.map(asMade);
+	if (v === null || typeof v !== "object") return v;
+	const proto = Object.getPrototypeOf(v);
+	if (proto !== Object.prototype && proto !== null) return v;
+	return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, asMade(x)]));
+};
+const asFields = (v) => (isComponent(v) ? asMade(v).fields : asMade(v));
 
 const browserEnv = { now: () => Date.now(), uuid: () => globalThis.crypto.randomUUID() };
 
@@ -503,26 +518,41 @@ export async function createRuntime({
 			for (const name of instance.entries) entries.set(`${tag}${name}`, instance.exports[name]);
 			instance.exports.init?.();
 			// Each component's namespace, as the module made it: its views and its data.
+			// What it renders for targets other than the page loads, and the load says which targets
+			// each component has (renders: { Component: ["tui", ...] }), but isn't rendered:
+			// tutuca-wasm renders the page alone.
+			const renders = {};
 			for (const name of Object.keys(front.definitions)) {
 				const made = instance.exports[`const:${name}`];
-				if (made !== undefined) rt.tw_component(`${tag}${name}`, made());
+				if (made === undefined) continue;
+				const ns = made();
+				rt.tw_component(`${tag}${name}`, ns);
+				const byTarget = values.obj_get(ns, "renders");
+				if (values.v_kind(byTarget) !== 7) continue;
+				renders[name] = [];
+				for (let i = 0; i < values.v_len(byTarget); i++)
+					renders[name].push(values.v_key(byTarget, i));
 			}
 			listen();
-			return done;
+			return { ...done, renders };
 		},
 		/**
 		 * Makes the root: a component of a type, from fields, in a scope (a path of names from the
-		 * base; the base for none). In fields, { $make: Type, fields, scope } is a component to make.
+		 * base; the base for none). In fields, { $make: Type, fields, scope } is a component to make,
+		 * and so is a component tutuca made (scope.make), as tutuca's scope.make takes one: made
+		 * again from its fields, by the name its scope makes it by.
 		 */
 		start(type, fields = {}, { scope = [] } = {}) {
-			must(rt.tw_start(type, JSON.stringify(fields), JSON.stringify(scope)));
+			must(rt.tw_start(type, JSON.stringify(asFields(fields)), JSON.stringify(scope)));
 		},
 		/**
 		 * Whether a type makes from fields as they are, in a scope, changing nothing:
 		 * { ok, error, issues: [{ field, problem }] }. A missing field with a default is fine.
 		 */
 		fits(type, fields = {}, { scope = [] } = {}) {
-			const out = JSON.parse(rt.tw_fits(type, JSON.stringify(fields), JSON.stringify(scope)));
+			const out = JSON.parse(
+				rt.tw_fits(type, JSON.stringify(asFields(fields)), JSON.stringify(scope)),
+			);
 			return { ok: out.error === "" && out.issues.length === 0, ...out };
 		},
 		/**
