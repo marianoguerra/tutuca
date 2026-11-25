@@ -79,6 +79,16 @@ export const demos = [
 		sources: ["tree-spec"],
 	},
 	{
+		dir: "skateboard",
+		emoji: "🛹",
+		title: "Skateboard configurator",
+		blurb:
+			"Lume's 3D skateboard configurator as a component: a WebGL scene of Lume's elements rendered by the view, a deck picture projected on the board and trucks in the color you pick. Shift + move slides the picture.",
+		story: null,
+		sources: ["skateboard"],
+		sync: false, // Its state is a few picks, not worth keeping: no sync engines.
+	},
+	{
 		dir: "paths",
 		emoji: "🛤️",
 		title: "Paths tour",
@@ -122,16 +132,19 @@ const SOURCE = "https://github.com/marianoguerra/tutuca/tree/main/components/";
 const DEMO_SOURCE = "https://github.com/marianoguerra/tutuca/tree/main/demos/";
 const storyHref = (story) =>
 	`./storybook.html#${story.split("/").map(encodeURIComponent).join("/")}`;
-// Links to a demo with each sync engine (see sync/engines.js), from its folder's parent.
-const syncLinks = (href) =>
-	Object.entries(SYNC_MODES)
-		.map(([mode, label]) => `<a href="${href}?sync=${mode}">${label}</a>`)
-		.join(' <span aria-hidden="true">·</span> ');
+// Links to a demo with each sync engine (see sync/engines.js), from its folder's parent; none
+// for a demo that says sync: false.
+const syncLinks = (href, sync = true) =>
+	!sync
+		? "none"
+		: Object.entries(SYNC_MODES)
+				.map(([mode, label]) => `<a href="${href}?sync=${mode}">${label}</a>`)
+				.join(' <span aria-hidden="true">·</span> ');
 
 // The demo list of the site's landing page, from its root.
 export const siteList = () =>
 	demos
-		.map(({ dir, emoji, title, blurb, story, sources }) => {
+		.map(({ dir, emoji, title, blurb, story, sources, sync }) => {
 			const links =
 				sources.length === 0
 					? `<a href="${DEMO_SOURCE}${dir}">demos/${escapeHtml(dir)}</a>`
@@ -144,7 +157,7 @@ export const siteList = () =>
 	<a class="demo-title" href="./demos/${dir}/"><span aria-hidden="true">${emoji}</span> ${escapeHtml(title)} <span class="arrow">↗</span></a>
 	<p>${escapeHtml(blurb)}</p>
 	<p class="demo-links">${storybook}Source: ${links}</p>
-	<p class="demo-links">Sync: ${syncLinks(`./demos/${dir}/`)}</p>
+	<p class="demo-links">Sync: ${syncLinks(`./demos/${dir}/`, sync)}</p>
 </li>`;
 		})
 		.join("\n");
@@ -153,7 +166,7 @@ export const siteList = () =>
 export const indexList = () =>
 	demos
 		.map(
-			({ dir, title, blurb }) =>
-				`<div class="demo-card"><a href="./${dir}/"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(blurb)}</p></a><p class="demo-sync">Sync: ${syncLinks(`./${dir}/`)}</p></div>`,
+			({ dir, title, blurb, sync }) =>
+				`<div class="demo-card"><a href="./${dir}/"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(blurb)}</p></a><p class="demo-sync">Sync: ${syncLinks(`./${dir}/`, sync)}</p></div>`,
 		)
 		.join("\n");
