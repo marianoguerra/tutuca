@@ -2,8 +2,8 @@
 // example payload in a JSON editor and the schema inferred from it (./infer.tutuca.ts), kept
 // in step.
 //
-// What JS's fromJson and schemaTree make, a JsonRoot's load and a SchemaRoot's load make here
-// (components/json/index.tutuca.ts, ./index.tutuca.ts). JS's infer and loadJson methods are
+// What JS's schemaTree makes, a SchemaRoot's load makes here (./index.tutuca.ts); the JSON is
+// json's fromJson (components/json/index.tutuca.ts), as in JS. JS's infer and loadJson methods are
 // helpers given the draft. A dropped file comes as an arg (droppedFiles(), where JS reads
 // ctx.event); the page reads it (readText) and saves the schema (saveFile), as in JS.
 import { matches, parseJsonResult, toJson } from "tutuca/data";
@@ -28,7 +28,19 @@ import {
 	textarea,
 	when,
 } from "tutuca/view";
-import type { JsonEditor, JsonNull, JsonRoot, JsonValue } from "../json/index.tutuca.ts";
+// What fromJson makes, by type: ctx.make takes the components the module imports.
+import type {
+	JsonArray,
+	JsonBool,
+	JsonEditor,
+	JsonEntry,
+	JsonNull,
+	JsonNumber,
+	JsonObject,
+	JsonString,
+	JsonValue,
+} from "../json/index.tutuca.ts";
+import { fromJson } from "../json/index.tutuca.ts";
 import type { SchemaRoot } from "./index.tutuca.ts";
 import { inferSchema, schemaDocument } from "./infer.tutuca.ts";
 
@@ -121,10 +133,6 @@ function isJsonFile(file: Readonly<FileRef>): boolean {
 	);
 }
 
-/** The components for a JSON value (JS: fromJson(C, v)). */
-function jsonValueOf(ctx: Readonly<MakeCtx>, v: unknown): JsonNull | JsonValue {
-	return tutuca.apply(ctx.make("JsonRoot"), "load", v).value;
-}
 /** Infers the schema again from the editor's payload, read in view (JS: infer(next)). */
 function infer(next: Studio, ctx: Readonly<MakeCtx>, view: "main" | "format"): void {
 	const json = next.editor.json;
@@ -140,7 +148,7 @@ function loadJson(
 	title: string,
 	view: "main" | "format",
 ): void {
-	next.editor = ctx.make("JsonEditor", { mode: "edit", value: jsonValueOf(ctx, value) });
+	next.editor = ctx.make("JsonEditor", { mode: "edit", value: fromJson(ctx, value) });
 	next.pasteText = "";
 	next.pasteError = "";
 	next.title = title;
@@ -268,7 +276,7 @@ export const Studio = {
 				next.title = sample.title;
 				next.editor = ctx.make("JsonEditor", {
 					mode: "edit",
-					value: jsonValueOf(ctx, sample.value),
+					value: fromJson(ctx, sample.value),
 				});
 				infer(next, ctx, this.schema.view);
 			},

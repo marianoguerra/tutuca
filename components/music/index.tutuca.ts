@@ -44,7 +44,7 @@ import {
 	sortPickable,
 	spell,
 } from "./theory.tutuca.ts";
-import type { KindItem, PaintName, Swatch } from "./ui.tutuca.ts";
+import type { KindItem } from "./ui.tutuca.ts";
 import {
 	COLOR_ROOT,
 	INSTRUMENT_TOGGLE_CLASSES,

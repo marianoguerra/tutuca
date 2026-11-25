@@ -3,15 +3,25 @@
 // view, pushed from above, edits the JSON in place. The tree follows the JSON as long as it
 // reads as a schema; the schema is the last JSON that did.
 //
-// What JS's fromJson and fromSchema make, a JsonRoot's load and a bare SchemaRoot's load make
-// here (components/json/index.tutuca.ts, ./index.tutuca.ts), whose value and node they are:
-// importing json's fromJson would bring its JsonNull component along (see the port report).
+// What JS's fromSchema makes, a bare SchemaRoot's load makes here (./index.tutuca.ts), whose
+// node it is; the JSON is json's fromJson (components/json/index.tutuca.ts), as in JS.
 //
 // The schema query is parseJson(source): undefined, where JS's JSON.parse throws, while source
 // is still "" (a JsonSchemaEditor made from its defaults).
 import { parseJson, toJson, validateJsonSchema } from "tutuca/data";
 import { button, div, field, header, p, render, send, span, when } from "tutuca/view";
-import type { JsonNull, JsonRoot, JsonValue } from "../json/index.tutuca.ts";
+// What fromJson makes, by type: ctx.make takes the components the module imports.
+import type {
+	JsonArray,
+	JsonBool,
+	JsonEntry,
+	JsonNull,
+	JsonNumber,
+	JsonObject,
+	JsonString,
+	JsonValue,
+} from "../json/index.tutuca.ts";
+import { fromJson } from "../json/index.tutuca.ts";
 import type { SchemaRoot } from "./index.tutuca.ts";
 import { isSchema } from "./index.tutuca.ts";
 
@@ -28,10 +38,6 @@ export const checks = {
 	},
 };
 
-/** The components for a JSON value (JS: fromJson(C, v)). */
-function jsonValueOf(ctx: Readonly<MakeCtx>, v: unknown): JsonNull | JsonValue {
-	return tutuca.apply(ctx.make("JsonRoot"), "load", v).value;
-}
 /** The tree of a schema, without its toolbar. */
 function bareTree(ctx: Readonly<MakeCtx>, schema: unknown): SchemaRoot {
 	return tutuca.apply(ctx.make("SchemaRoot", { bare: true }), "load", schema);
@@ -168,7 +174,7 @@ export const JsonSchemaEditor = {
 			changes: ["json", "source", "tree"],
 			constraints: { schema: { check: "schema" } },
 			run(next, [schema]: [unknown], ctx) {
-				next.json = jsonValueOf(ctx, schema);
+				next.json = fromJson(ctx, schema);
 				next.source = toJson(schema, 0);
 				next.tree = bareTree(ctx, schema);
 			},

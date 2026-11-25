@@ -17,6 +17,29 @@ import { isNamespaceLiteral, parseModule } from "../../pure-js/lib/index.js";
 
 const isComponentSpecifier = (spec) => /\.tutuca(\.ts)?$/.test(spec);
 const pathOf = (spec) => (spec.endsWith(".ts") ? spec : `${spec}.ts`);
+const isRelative = (spec) => spec.startsWith("./") || spec.startsWith("../");
+// A specifier written in the module at base (a specifier relative to the top importer, or null
+// for the top importer itself) as the top importer would write it: what resolve is given, so a
+// module's imports are read from its own folder. An absolute or bare one is the same anywhere.
+export const specifierFrom = (base, spec) => {
+	if (base === null || base === undefined || !isRelative(spec)) return spec;
+	const absolute = base.startsWith("/");
+	const parts = base
+		.split("/")
+		.slice(0, -1)
+		.filter((p) => p !== "." && p !== "");
+	for (const part of spec.split("/")) {
+		if (part === "." || part === "") continue;
+		if (part !== "..") parts.push(part);
+		else if (parts.length > 0 && parts.at(-1) !== "..") parts.pop();
+		else if (!absolute) parts.push("..");
+	}
+	if (absolute) return `/${parts.join("/")}`;
+	return parts[0] === ".." ? parts.join("/") : `./${parts.join("/")}`;
+};
+// The same module, however its specifier is written: with .ts, without ./ segments.
+export const sameModule = (a, b) =>
+	pathOf(specifierFrom("./", a)) === pathOf(specifierFrom("./", b));
 
 // What an item of a module declares: [kind, name, the item's declaration node] for types,
 // helpers and constants (one per declarator), and its imports.
@@ -40,6 +63,9 @@ const declaredBy = (item) => {
 // The value names and type names a tree uses (more than it needs: a local that shadows a
 // module name counts, which at most brings along what isn't used).
 const namesUsed = (node, values = new Set(), types = new Set()) => {
+	// The declaration's own name isn't a use (a type C doesn't name its component C), what it's
+	// annotated with is (const METHODS: { [m: string]: Promise }).
+	const top = node?.id === undefined ? node : { ...node, id: node.id?.typeAnnotation ?? null };
 	const walk = (n, key) => {
 		if (n === null || typeof n !== "object") return;
 		if (Array.isArray(n)) {
@@ -60,16 +86,31 @@ const namesUsed = (node, values = new Set(), types = new Set()) => {
 			else walk(v, k);
 		}
 	};
-	walk(node, "");
+	walk(top, "");
 	return { values, types };
 };
 const isComponentLiteral = (init) =>
 	init?.type === "ObjectExpression" &&
 	init.properties.some((p) => p.type === "Property" && !p.computed && p.key?.name === "view");
+// Whether a type of a module is a component's (its state type: a component or namespace of its
+// name) or a component interface: what code brought elsewhere names by import type, as the
+// importer would, not a copy (a copied state type would be data there, an interface its own).
+const isComponentType = (name, d, decls) => {
+	const init = decls.get(`value:${name}`)?.node.init;
+	if (isComponentLiteral(init) || isNamespaceLiteral(init)) return true;
+	return (
+		d.node.type === "InterfaceDeclaration" && !name.endsWith("Notifies") && !name.endsWith("Asks")
+	);
+};
 
 // The importer's text with its value imports of component modules resolved: { source,
-// diagnostics }. resolve(specifier) gives a module's text, as componentModule's does.
-export const flattenValueImports = (source, resolve, visiting = new Set()) => {
+// diagnostics }. resolve(specifier) gives a module's text, as componentModule's does: a
+// specifier as the importer would write it (an imported module's own relative ones are joined to
+// where it is, specifierFrom), so the text brought in names other modules that way too.
+// base: where the module is, as the top importer's specifier of it (null for the top importer).
+export const flattenValueImports = (source, resolve, base = null) =>
+	flatten(source, resolve, new Set(), base);
+const flatten = (source, resolve, visiting, base) => {
 	const parsed = parseModule(source);
 	if (parsed.module === null) return same(source);
 	const items = parsed.module.items;
@@ -86,12 +127,15 @@ export const flattenValueImports = (source, resolve, visiting = new Set()) => {
 	// What the importer declares and imports, by name: a clash is one of these brought again.
 	const own = new Set();
 	const hostImported = new Map(); // local name -> "specifier#imported"
+	const typeImported = new Map(); // local name -> [specifier, name]: its import type of a module
 	for (const item of items) {
 		for (const [kind, name] of declaredBy(item))
 			own.add(`${kind === "type" ? "type" : "value"}:${name}`);
 		if (item.type === "ImportDeclaration" && !valueImports.includes(item)) {
 			for (const sp of item.specifiers) {
 				own.add(`${item.importKind === "type" ? "type" : "value"}:${sp.local.name}`);
+				if (item.importKind === "type" && isComponentSpecifier(item.source.value))
+					typeImported.set(sp.local.name, [item.source.value, sp.imported?.name]);
 				if (!isComponentSpecifier(item.source.value))
 					hostImported.set(sp.local.name, `${item.source.value}#${sp.imported?.name}`);
 			}
@@ -112,16 +156,18 @@ export const flattenValueImports = (source, resolve, visiting = new Set()) => {
 	for (const imp of valueImports) {
 		const spec = imp.source.value;
 		const path = pathOf(spec);
-		if (visiting.has(spec)) {
+		const at = specifierFrom(base, spec);
+		const key = pathOf(specifierFrom("./", at));
+		if (visiting.has(key)) {
 			problem(imp.source, `${path} imports this module back`);
 			continue;
 		}
-		const raw = typeof resolve === "function" ? resolve(spec) : null;
+		const raw = typeof resolve === "function" ? resolve(at) : null;
 		if (typeof raw !== "string") {
 			problem(imp.source, `can't read ${path}`);
 			continue;
 		}
-		const inner = flattenValueImports(raw, resolve, new Set([...visiting, spec]));
+		const inner = flatten(raw, resolve, new Set([...visiting, key]), at);
 		if (inner.diagnostics.length > 0) {
 			problem(imp.source, `${path} doesn't load: ${inner.diagnostics[0].message}`);
 			continue;
@@ -156,6 +202,10 @@ export const flattenValueImports = (source, resolve, visiting = new Set()) => {
 		const visit = (name, isType) => {
 			if (take.has(keyOf(name, isType))) return;
 			const d = decls.get(keyOf(name, isType));
+			if (d !== undefined && isType && isComponentType(name, d, decls)) {
+				extraTypes.push([spec, name, name]);
+				return;
+			}
 			if (d !== undefined) {
 				take.set(keyOf(name, isType), d);
 				const used = namesUsed(d.node);
@@ -166,7 +216,8 @@ export const flattenValueImports = (source, resolve, visiting = new Set()) => {
 			const i = imported.get(name);
 			if (i === undefined) return;
 			if (isComponentSpecifier(i.spec)) {
-				if (i.kind === "type" || isType) extraTypes.push([i.spec, i.name, name]);
+				if (i.kind === "type" || isType)
+					extraTypes.push([specifierFrom(spec, i.spec), i.name, name]);
 				return;
 			}
 			if (!extraHost.has(i.spec)) extraHost.set(i.spec, new Map());
@@ -212,6 +263,9 @@ export const flattenValueImports = (source, resolve, visiting = new Set()) => {
 		for (const [key, d] of ordered) {
 			const name = key.slice(key.indexOf(":") + 1);
 			if (added.has(key)) continue;
+			// A type the importer imports from the same module is the one brought: it's there.
+			const had = key.startsWith("type:") ? typeImported.get(name) : undefined;
+			if (had !== undefined && had[1] === name && sameModule(had[0], spec)) continue;
 			if (own.has(key)) {
 				problem(imp.source, `${path} brings ${name}, which this module declares too`);
 				continue;

@@ -67,7 +67,7 @@ import { button, tag } from "../core/view/tag.js";
 import * as V from "../core/view/view.js";
 import { errorMessage } from "../tree/text.js";
 import { dataDeclaration, dataImpls } from "./data.js";
-import { flattenValueImports } from "./imports.js";
+import { flattenValueImports, specifierFrom } from "./imports.js";
 import { pageDeclaration, pageImpls } from "./page.js";
 
 const RESERVED = new Set(RESERVED_NAMES);
@@ -687,6 +687,28 @@ const argsProblems = (comps, decl) => {
 				help: 'ask the page for what you need of it, ctx.ask("readText", [file]), and keep the answer',
 			});
 		}
+		// A query that takes no args reads as a field in both runtimes (this.q, field("q")), one
+		// that takes some is called (this.q(x)): its state member says which, as its query does.
+		const members = new Map(membersOf(c.state).map((m) => [m.name, m]));
+		const queries = propertyOf(c.literal, "queries")?.value;
+		for (const p of queries?.type === "ObjectExpression" ? queries.properties : []) {
+			const name = p.key.type === "Identifier" ? p.key.name : String(p.key.value);
+			const m = members.get(name);
+			if (m === undefined || p.value?.type !== "FunctionExpression") continue;
+			const field = isGetQuery(p);
+			if (field === (m.type !== "TypeMethod")) continue;
+			problems.push({
+				code: "pure-tutuca::query-member",
+				message: field
+					? `${c.name}.queries.${name} takes no args, so it reads as a field (this.${name}, field("${name}")), but ${c.name}'s ${name} is a method`
+					: `${c.name}.queries.${name} takes args, so it's called (this.${name}(...)), but ${c.name}'s ${name} isn't a method`,
+				start: m.start,
+				end: m.end,
+				help: field
+					? `declare it as a field: readonly ${name}: ${m.result ? printNode(m.result, { types: true }) : "T"}`
+					: `declare it as a method: ${name}(${(p.value.params ?? []).map((x) => (x.typeAnnotation ? `${x.name}: ${printNode(x.typeAnnotation, { types: true })}` : x.name)).join(", ")}): T`,
+			});
+		}
 		for (const h of handlerNames(c, "on")) {
 			check(propertyOf(h.node, "run")?.value, `${c.name}.on.${h.name}`);
 		}
@@ -706,9 +728,9 @@ const ctxName = (component, message) =>
 const quoted = (names) =>
 	names.length === 0 ? "string" : names.map((n) => JSON.stringify(n)).join(" | ");
 
-// The host types of what a module imports: each type by its local name, and the other module's
-// types those name (a field's item type, Tag of Todo's tags: Tag[]), by their own names, unless
-// this module has a type of that name.
+// The host types of what a module imports: each type by its local name, and the types those
+// name (a field's item type, Tag of Todo's tags: Tag[]) in the module they're from, its own or
+// those it imports in turn, by their names there, unless this module has a type of that name.
 const importedTypes = (decl) => {
 	const out = {};
 	const refsIn = (node, found = []) => {
@@ -720,14 +742,23 @@ const importedTypes = (decl) => {
 		}
 		return found;
 	};
+	const named = (node, from) => {
+		for (const ref of refsIn(node))
+			if (!decl.types.has(ref) && !decl.imported.has(ref) && from.has(ref))
+				add(ref, from.get(ref).node, from.get(ref).from);
+	};
 	const add = (name, node, from) => {
 		if (Object.hasOwn(out, name)) return;
 		out[name] = printNode(node, { types: true });
-		for (const ref of refsIn(node))
-			if (!decl.types.has(ref) && !decl.imported.has(ref) && from.has(ref))
-				add(ref, from.get(ref), from);
+		named(node, from);
 	};
-	for (const [local, { node, from }] of decl.imported) add(local, node, from);
+	for (const [local, { node, from, component }] of decl.imported) {
+		add(local, node, from);
+		// What its pure messages take, which tutuca.apply's overloads for it name.
+		for (const h of component === null ? [] : handlerNames(component, "on"))
+			if (literal(propertyOf(h.node, "pure")?.value) === true)
+				named(propertyOf(h.node, "run")?.value?.params?.[1]?.typeAnnotation ?? null, from);
+	}
 	return out;
 };
 
@@ -1675,10 +1706,37 @@ const modelOf = (decl, comps, components, checked) => {
 };
 
 // A module's imports of other component modules (a specifier ending in .tutuca): the types they
-// name, local name -> { name, node }, and the module's other items. Only types are imported.
+// name, local name -> { name, node, from }, and the module's other items. Only types are
+// imported. from is the types of the module a type is in, name -> { node, from }: its own, the
+// ones its value imports bring, and the ones it imports from others (read from its own folder:
+// resolve takes a specifier as this module would write it, specifierFrom).
 const isComponentSpecifier = (spec) => /\.tutuca(\.ts)?$/.test(spec);
 const componentImports = (module, resolve) => {
 	const types = new Map();
+	const read = new Map(); // a module's specifier -> { theirs, env }, or null when it can't be read
+	const typesOf = (at) => {
+		const key = specifierFrom("./", at).replace(/\.ts$/, "");
+		if (read.has(key)) return read.get(key);
+		const text = typeof resolve === "function" ? resolve(at) : null;
+		if (typeof text !== "string") return read.set(key, null).get(key);
+		const flat = flattenValueImports(text, resolve, at);
+		const other = parseModule(flat.diagnostics.length === 0 ? flat.source : text).module;
+		if (other === null) return read.set(key, null).get(key);
+		const theirs = declarationsOf(other);
+		const env = new Map();
+		for (const [name, node] of theirs.types) env.set(name, { node, from: env });
+		read.set(key, { theirs, env });
+		for (const item of other.items) {
+			if (item.type !== "ImportDeclaration" || item.importKind !== "type") continue;
+			if (!isComponentSpecifier(item.source.value)) continue;
+			const next = typesOf(specifierFrom(at, item.source.value));
+			for (const sp of item.specifiers) {
+				const entry = next?.env.get(sp.imported.name);
+				if (entry !== undefined && !env.has(sp.local.name)) env.set(sp.local.name, entry);
+			}
+		}
+		return read.get(key);
+	};
 	const diagnostics = [];
 	const problem = (node, message) =>
 		diagnostics.push({ code: "pure-tutuca::import", message, start: node.start, end: node.end });
@@ -1693,13 +1751,12 @@ const componentImports = (module, resolve) => {
 			);
 			return false;
 		}
-		const text = typeof resolve === "function" ? resolve(spec) : null;
-		const other = typeof text === "string" ? parseModule(text).module : null;
+		const other = typesOf(spec);
 		if (other === null) {
 			problem(item.source, `can't read ${path}`);
 			return false;
 		}
-		const theirs = declarationsOf(other);
+		const { theirs, env } = other;
 		for (const sp of item.specifiers) {
 			const node = theirs.types.get(sp.imported.name);
 			if (node === undefined) problem(sp.imported, `${path} declares no type ${sp.imported.name}`);
@@ -1711,7 +1768,7 @@ const componentImports = (module, resolve) => {
 					// The other module's component of that name: a component type here too.
 					component: componentsOf(theirs).find((c) => c.name === sp.imported.name) ?? null,
 					// The other module's types, for the ones this one's names (a field's item type).
-					from: theirs.types,
+					from: env,
 				});
 		}
 		return false;

@@ -353,6 +353,11 @@
 
 ### Fixed
 
+- pure-tutuca: an imported module's own imports, value or type, are read from its folder, not the top importer's: `resolve` is given each specifier as the top module would write it (`./lib/a.tutuca` importing `./b.tutuca` asks for `./lib/b.tutuca`), and brought code names other modules that way (`specifierFrom` in `src/pure/imports.js`).
+- pure-tutuca: `import type` of a component whose type, or a pure message's args, names a type its module imports from a third one brings that type along, where the load threw "there is no type X".
+- pure-tutuca: a value import of a helper whose signature names a component (`fromJson(...): JsonNull | JsonValue`) brings it as an `import type`, not a copy of the component; component interfaces too.
+- pure-tutuca: an `import type` of a type that a value import of the same module also brings is that one type, not one declared twice.
+- pure-tutuca: a query method without args is read as a field in both runtimes (`this.q`, `field("q")`), so its state member must be `readonly q: T`; one declared as a method (`q(): T`), which type-checked and then failed in tutuca JS, is `pure-tutuca::query-member`, and so is a query with args whose member isn't a method.
 - `components/drawing/shapes.tutuca.ts`: a Polyline with no points isn't made, as in JS
   (`points: { minLength: 2 }`, which its default `[]` doesn't meet). One with an odd count or a
   point out of range is still made with a failing invariant, until a field takes a named check.

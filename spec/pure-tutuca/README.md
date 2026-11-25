@@ -34,7 +34,7 @@ say what isn't code, methods and getters are its entries.
 | `constraints` | per field: `int`, `min`, `max`, `minLength`, `maxLength`, `pattern`, `check: "name"` (or names: the module's `checks` the value must pass), `items: { ... }` (the constraints of each item of a list or a map, `tags: { maxLength: 3, items: { minLength: 1, check: "word" } }`), `keyOf: "f"` (an index of field `f`), tutuca's type options by the same names (a field's type is its state member's type with them, its default, sync and public: data `componentModule` hands to `component()` as it is); a getter's, under its name, constrain what it gives (`share: { min: 0, max: 1 }`) |
 | `sync`, `public` | per field: its sync level; the fields that are also queries |
 | | a data member may name a module constant, as it may any data of its own (`constraints: LIMITS`, `const LIMITS = { total: { max: 1000 } }`) |
-| `queries` | getters (`get q(): T`) and methods with arguments |
+| `queries` | getters (`get q(): T`) and methods with arguments; a method without them is read as a getter is (`this.q`, `field("q")`), in both runtimes. A query's state member says which: `readonly q: T` for one read as a field, a method `q(x: X): T` for one called, `pure-tutuca::query-member` otherwise |
 | `on` | messages: `{ run, pure?, changes?, constraints?, why?, pre?, post?, sourceKey?, swap? }`; `constraints` are the arguments', by name, as a component's are its fields' (`{ n: { int: true } }`, `{ from: { keyOf: "items" } }`); a `swap` message's `run` returns the component it becomes (`ctx.make(...)`), or nothing to stay; what a message emits is read from its literal `ctx.notify`, `ctx.ask` and `ctx.make` calls; `why` says in words why `pre` doesn't hold: a string, or an entry with `pre`'s arguments giving them (`why(prev, [by]: [number]): string`); a message whose `pre` doesn't hold isn't run, and its error (as `tutuca.apply`'s ContractError) says the words after the issue, `Gate.raise: pre (9 + 5 is over 10)` (none when they're `""`) |
 | `answers` | an ask's answers: `{ a: { ok(next, [value], ctx), error(next, [error], ctx), unhandled(next, [], ctx) } }`, each as `run` |
 | `examples` | `{ e: { start: { f: v }, steps: [{ send: "m", args }, { expect: { f: v } }] } }`: regression tests, an expect saying each field or query it names has the value |
@@ -164,8 +164,16 @@ couldn't implement an interface of the name of its own component): each type it 
 of the module's code by its local name, an interface or a component among them a component type
 (made by its own name: `ctx.make("TodoItem")`; a field of it is made as it when it isn't given),
 whose pure messages `tutuca.apply` takes as the module's own, and the loader takes the other module's interfaces
-and meta schemas (`implements` and `meta` are checked against them as the module is built). A
+and meta schemas (`implements` and `meta` are checked against them as the module is built). The
+types an imported type names come along with it, the other module's own and those it imports
+in turn (Holder's `leaves: Leaf[]`, Leaf imported by Holder's module from a third). A
 name the other module doesn't declare is rejected (`pure-tutuca::import`).
+
+A specifier is relative to the module that writes it: an imported module's own imports, value
+or type, are read from its folder. The loader's `resolve(specifier)` is the top module's: it is
+given each specifier as the top module would write it (`./lib/a.tutuca` importing
+`./b.tutuca` is asked for `./lib/b.tutuca`), and the code it brings names other modules that
+way too.
 
 A module also imports another's exported **helpers and constants** (data, view constants) for
 their values, by their own names:
@@ -176,7 +184,10 @@ import { badge, CARD, HEADING } from "./chrome.tutuca";
 
 The loader writes what such an import needs into the module before either runtime reads it:
 each name, the helpers, constants and types of the other module those use in turn (exported or
-not), and the imports they use there (a host module's names, types from a third module). So the
+not), and the imports they use there (a host module's names, types from a third module). A
+component's state type or a component interface the brought code names is an `import type` of
+it, not a copy (the component stays the other module's), and a type the importer imports from
+the same module itself is that one, not a second. So the
 code is the importer's own, checked and compiled with it, the same in tutuca and tutuca-wasm.
 Rejected (`pure-tutuca::import`): importing a component or a namespace for its value (import
 its type), renaming (`{ badge as b }`), a name brought along that the importer declares or

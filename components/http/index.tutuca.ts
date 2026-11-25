@@ -53,9 +53,6 @@ import {
 } from "../common/card.tutuca.ts";
 import type { JsonRoot } from "../json/index.tutuca.ts";
 import type { JsonSchemaEditor } from "../json-schema/editor.tutuca.ts";
-// Only for JsonSchemaEditor's tree field: the loader doesn't bring a type an imported type names
-// from a third module (without it, the load throws "there is no type SchemaRoot").
-import type { SchemaRoot } from "../json-schema/index.tutuca.ts";
 import {
 	cachingOf,
 	checkExchange,

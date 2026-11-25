@@ -45,7 +45,6 @@ import {
 	when,
 } from "tutuca/view";
 import { BANNER, ICON_TOGGLE, LINK, MUTED, pick, SEG, STICKY, seg } from "./common.tutuca.ts";
-import type { EmojiPicker } from "./emoji-picker.tutuca.ts";
 import {
 	findMeasurement,
 	findUnit,

@@ -6,7 +6,7 @@
 //
 // SchemaRoot's load is read.js's fromSchema, a helper that calls itself on the parts of the
 // schema (pure-js's structural recursion), making with the load's ctx; enum and const values
-// are made by a JsonRoot's load (components/json/index.tutuca.ts), whose value they take. Its
+// are made by json's fromJson (components/json/index.tutuca.ts), as in JS. Its
 // file drop takes the drop's files as an arg (droppedFiles(), where JS reads ctx.event) and asks
 // the page to read the first JSON one; the answer loads it through load, as JS's dataDrop does.
 //
@@ -40,7 +40,18 @@ import {
 	span,
 	when,
 } from "tutuca/view";
-import type { JsonNull, JsonRoot, JsonValue } from "../json/index.tutuca.ts";
+// What fromJson makes, by type: ctx.make takes the components the module imports.
+import type {
+	JsonArray,
+	JsonBool,
+	JsonEntry,
+	JsonNull,
+	JsonNumber,
+	JsonObject,
+	JsonString,
+	JsonValue,
+} from "../json/index.tutuca.ts";
+import { fromJson } from "../json/index.tutuca.ts";
 
 /** Any node (JS: t.component(SCHEMA_NAMES)), a SchemaObject when none is given. */
 export type SchemaAnyNode =
@@ -159,10 +170,6 @@ function pagerFor(ctx: Readonly<MakeCtx>, total: number, perPage: number): Schem
 		? null
 		: ctx.make("SchemaPager", { total, perPage: Math.max(1, perPage) });
 }
-/** The components for a JSON value: a JsonRoot's load makes them (json's fromJson). */
-function jsonValueOf(ctx: Readonly<MakeCtx>, v: unknown): JsonNull | JsonValue {
-	return tutuca.apply(ctx.make("JsonRoot"), "load", v).value;
-}
 /** The node for schema j (read.js's fromSchema); open is how every node starts. */
 function fromSchema(
 	ctx: Readonly<MakeCtx>,
@@ -233,7 +240,7 @@ function fromSchema(
 		return ctx.make("SchemaUnion", { title, description, types });
 	}
 	if (kind === "enum") {
-		const values = itemsOf(get(j, "enum")).map((x) => jsonValueOf(ctx, x));
+		const values = itemsOf(get(j, "enum")).map((x) => fromJson(ctx, x));
 		return ctx.make("SchemaEnum", {
 			title,
 			description,
@@ -246,7 +253,7 @@ function fromSchema(
 		return ctx.make("SchemaConst", {
 			title,
 			description,
-			value: jsonValueOf(ctx, get(j, "const")),
+			value: fromJson(ctx, get(j, "const")),
 		});
 	if (kind === "ref") return ctx.make("SchemaRef", { target: get(j, "$ref") });
 	if (kind === "not") {

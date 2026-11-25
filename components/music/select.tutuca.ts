@@ -14,7 +14,7 @@ import {
 	selectionNotes,
 	selectionSymbol,
 } from "./theory.tutuca.ts";
-import type { KindItem, Marks, PaintName, Range, Swatch } from "./ui.tutuca.ts";
+import type { KindItem, Marks } from "./ui.tutuca.ts";
 import {
 	COLOR_BOTH,
 	COLOR_NOTE,
