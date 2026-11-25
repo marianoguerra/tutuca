@@ -94,6 +94,10 @@ export class Checker {
 		// node -> { t, mode, place }: what each expression is, for backends that need types.
 		this.typeTable = typeTable;
 		this.modes = new Map(); // node -> mode, as computed when it was last checked
+		// For a function that calls itself: each expression's type, and the calls of host members
+		// whose result is a part of their first argument (partOf).
+		this.types = new Map();
+		this.partCalls = new Set();
 	}
 	error(code, node, message, help = null) {
 		this.diagnostics.push(
@@ -216,9 +220,10 @@ export class Checker {
 				const rest =
 					t.k === "tuple"
 						? T.tuple(
-								t.elems.slice(i).map((_, j) => T.tupleElemOf(t, i + j)),
+								t.elems.slice(i).map((_, j) => T.tupleItemOf(t, i + j)),
 								true,
 								false,
+								Math.max(0, T.requiredOf(t) - i),
 							)
 						: t.k === "list"
 							? T.list(T.elemOf(t), true, false)
@@ -393,6 +398,7 @@ export class Checker {
 				mode,
 				mode === "draft" && param.type === "Identifier" ? param.name : null,
 			);
+			this.markPart(param, { root: i, strict: false });
 			if (this.draftName === null && param.type === "Identifier" && this.topMut(type))
 				this.draftName = param.name;
 		});
@@ -501,6 +507,7 @@ export class Checker {
 					const mode = this.modeOf(d.init);
 					const place = s.kind === "const" && mode === "draft" ? this.placeOf(d.init) : null;
 					this.bindPattern(d.id, declared, s.kind, mode === "value" ? null : mode, place);
+					if (s.kind === "const") this.markPart(d.id, this.partOf(d.init));
 					// A let starts known to hold what it was given.
 					if (s.kind === "let" && d.id.type === "Identifier" && declared !== t)
 						env.refine.set(d.id.name, t);
@@ -598,6 +605,7 @@ export class Checker {
 			mode === "draft" ? "draft" : null,
 			place === null ? null : `${place}[*]`,
 		);
+		if (s.left.kind === "const") this.markPart(d.id, this.elementPart(s.right));
 		const end = this.statement(s.body, start.copy());
 		this.popScope();
 		this.loops.pop();
@@ -790,6 +798,7 @@ export class Checker {
 		const t = this.exprType(e, env, expected);
 		const mode = this.computeMode(e, t);
 		this.modes.set(e, mode);
+		if (this.program.recursive) this.types.set(e, t);
 		this.record(e, t, mode, mode === "draft" ? this.placeOf(e) : null);
 		return t;
 	}
@@ -1062,6 +1071,7 @@ export class Checker {
 		if (e.type === "MemberExpression" || e.type === "CallExpression") {
 			const r = this.link(e, env);
 			this.modes.set(e, this.computeMode(e, r.t));
+			if (this.program.recursive) this.types.set(e, r.t);
 			return r;
 		}
 		return { t: this.expr(e, env, null), short: false };
@@ -1289,6 +1299,15 @@ export class Checker {
 			);
 		}
 		const result = this.applySigs(e, target, env);
+		if (this.program.recursive) {
+			if (this.host.parts.has(target.qualified)) this.partCalls.add(e);
+			if (
+				callee.type === "Identifier" &&
+				callee.name === this.program.name &&
+				this.scope.lookup(callee.name)?.kind === "helper"
+			)
+				this.selfCall(e);
+		}
 		// What the program may change after the call.
 		let t = result;
 		if (target.row?.self) t = target.receiver;
@@ -1387,14 +1406,7 @@ export class Checker {
 			const kinds = new Set(recv.types.map((u) => this.receiverKind(this.resolve(u))));
 			if (kinds.size === 1 && kinds.has("string")) recv = T.STRING;
 			else if (kinds.size === 1 && kinds.has("number")) recv = T.NUMBER;
-			else {
-				this.error(
-					"method-on-union",
-					callee,
-					`${this.describe(callee.object)} is ${this.show(recv)}: narrow it to one kind before calling ${name}`,
-				);
-				return null;
-			}
+			else return this.unionMethod(callee, recv, describe, receiverKey);
 		}
 		const r = this.resolve(recv);
 		if (r.k === "never") return null;
@@ -1476,6 +1488,52 @@ export class Checker {
 		}
 		this.error("unknown-method", callee.property, `${this.show(r)} has no method ${name}`);
 		return null;
+	}
+	// A method of a union of records and handles: every member has it, with the same signature
+	// (overloads and all), so the call means one thing whichever member the value is.
+	unionMethod(callee, recv, describe, receiverKey) {
+		const name = callee.property.name;
+		const members = recv.types.map((u) => this.resolve(u));
+		const fail = (why) => {
+			this.error(
+				"method-on-union",
+				callee,
+				`${this.describe(callee.object)} is ${this.show(recv)}: ${why}`,
+				"narrow it to one kind first, or give every member the method with one signature",
+			);
+			return null;
+		};
+		let sigs = null;
+		let shown = null;
+		for (let i = 0; i < members.length; i++) {
+			const r = members[i];
+			const u = this.show(recv.types[i]);
+			if (r.k !== "record" && r.k !== "handle")
+				return fail(`${u} has no methods, so narrow it before calling ${name}`);
+			if (r.entries?.has(name)) return fail(`${name} is an entry of ${u}`);
+			const own = r.methods[name];
+			if (own === undefined) return fail(`${u} has no method ${name}`);
+			const text = own.map((x) => T.sigToString(x)).join(" & ");
+			if (shown === null) {
+				sigs = own;
+				shown = text;
+			} else if (text !== shown) return fail(`its members' ${name} differ: ${shown} and ${text}`);
+		}
+		const qualified = members.map((r) => `${r.name ?? "record"}.${name}`);
+		// A member's method that depends on more than its arguments makes the call one; a result
+		// is fresh only when every member's is.
+		const pick =
+			qualified.find((q) => this.host.nondeterministic.has(q)) ??
+			qualified.find((q) => !this.host.fresh.has(q)) ??
+			qualified[0];
+		return {
+			sigs,
+			bindings: new Map(),
+			qualified: pick,
+			receiver: members.find((r) => r.mut) ?? members[0],
+			receiverKey,
+			describe,
+		};
 	}
 	readOnlyHelp(node) {
 		const key = this.pathKey(node);
@@ -1655,7 +1713,8 @@ export class Checker {
 				type = ann;
 			}
 			const dp = declared?.params[i]?.type;
-			const element = dp?.k === "var" && dp.name === "T" && receiverMode === "draft";
+			const isElement = dp?.k === "var" && dp.name === "T";
+			const element = isElement && receiverMode === "draft";
 			this.bindPattern(
 				param,
 				type,
@@ -1663,6 +1722,8 @@ export class Checker {
 				element ? "draft" : null,
 				element && receiverPlace !== null ? `${receiverPlace}[*]` : null,
 			);
+			if (isElement && target.receiverNode)
+				this.markPart(param, this.elementPart(target.receiverNode));
 		});
 		const expected = T.hasVars(cbSig.result) || cbSig.result.k === "unknown" ? null : cbSig.result;
 		const t = a.expression
@@ -1730,6 +1791,85 @@ export class Checker {
 		return changes;
 	}
 
+	// Structural recursion (spec/types.md, Termination). What e is of the function's parameters:
+	// { root, strict }, root the parameter's position, strict when e is a part of it (a field,
+	// an element, a host member's part of it) rather than it; null when it is neither. A
+	// string's characters are not parts: a character of a string is a string, maybe the same.
+	partOf(e) {
+		switch (e.type) {
+			case "Identifier":
+				return this.scope.lookup(e.name)?.part ?? null;
+			case "ChainExpression":
+				return this.partOf(e.expression);
+			case "MemberExpression": {
+				const o = this.partOf(e.object);
+				if (o === null) return null;
+				if (e.computed && this.mayBeString(e.object)) return null;
+				return { root: o.root, strict: true };
+			}
+			case "CallExpression": {
+				if (!this.partCalls.has(e) || e.arguments.length === 0) return null;
+				const a = e.arguments[0];
+				const o = a.type === "SpreadElement" ? null : this.partOf(a);
+				return o === null ? null : { root: o.root, strict: true };
+			}
+			default:
+				return null;
+		}
+	}
+	// What an element of the list e (a callback's, a loop's) is of the parameters.
+	elementPart(e) {
+		const o = this.partOf(e);
+		if (o === null || this.mayBeString(e)) return null;
+		return { root: o.root, strict: true };
+	}
+	mayBeString(e) {
+		const t = this.types.get(e);
+		return (
+			t === undefined ||
+			T.members(this.expand(t)).some(
+				(u) => this.receiverKind(this.resolve(u)) === "string" || this.resolve(u).k === "unknown",
+			)
+		);
+	}
+	markPart(id, part) {
+		if (!this.program.recursive || part === null || id.type !== "Identifier") return;
+		const b = this.scope.lookup(id.name);
+		if (b !== null) b.part = part;
+	}
+	// A call of the function by itself: some argument must be a part of the parameter in its
+	// place, so each call is on less of what the first was given.
+	selfCall(e) {
+		const params = this.program.function.params;
+		const nameOf = (p, i) =>
+			p.type === "Identifier"
+				? p.name
+				: p.type === "AssignmentPattern" && p.left.type === "Identifier"
+					? p.left.name
+					: `parameter ${i + 1}`;
+		const why = [];
+		for (let i = 0; i < e.arguments.length && i < params.length; i++) {
+			const a = e.arguments[i];
+			if (a.type === "SpreadElement") break;
+			const part = this.partOf(a);
+			if (part?.strict && part.root === i) return;
+			const p = nameOf(params[i], i);
+			why.push(
+				part === null
+					? `${this.text(a)} isn't a part of ${p}`
+					: part.root !== i
+						? `${this.text(a)} is ${part.strict ? "a part of " : "the parameter "}${nameOf(params[part.root], part.root)}, not a part of ${p}`
+						: `${this.text(a)} is ${p} itself, not a part of it`,
+			);
+		}
+		this.error(
+			"recursive-argument",
+			e,
+			`${this.program.name} calls itself on no part of its parameters: ${why.length === 0 ? "it gives it no argument" : why.join("; ")}`,
+			"a function calls itself with a part of a parameter in that parameter's place: a field or an element of it (t.children, xs[i]), a callback's element of a list in it, so every run ends",
+		);
+	}
+
 	// Literals: fresh values, which the program may change; their elements are what they were
 	// given. An expected type flows into them.
 	arrayLiteral(e, env, expected0) {
@@ -1743,6 +1883,8 @@ export class Checker {
 			return T.tuple(elems, true, false);
 		}
 		const expElem = expected?.k === "list" ? T.elemOf(expected) : null;
+		// Where only unknown is expected, so is each element: an empty list in it is unknown[].
+		const inner = expected?.k === "unknown" ? T.UNKNOWN : null;
 		const parts = [];
 		for (const x of e.elements) {
 			if (x === null) continue;
@@ -1769,9 +1911,13 @@ export class Checker {
 				continue;
 			}
 			// What the list is said to hold is what each element must be.
-			parts.push(expElem === null ? this.value(x, env, null) : this.checked(x, env, expElem));
+			parts.push(expElem === null ? this.value(x, env, inner) : this.checked(x, env, expElem));
 		}
 		if (expElem !== null) return T.list(expElem, true, false);
+		if (e.elements.length === 0 && expected0 !== null) {
+			const t = this.emptyListFor(expected0);
+			if (t !== null) return t;
+		}
 		if (parts.length === 0) {
 			this.error(
 				"empty-array-type",
@@ -1781,6 +1927,15 @@ export class Checker {
 			return T.list(T.UNKNOWN, true, false);
 		}
 		return T.list(T.union(parts.map(T.widen)), true, false);
+	}
+	// What an empty [] is where expected is: the first list a union of them has, unknown[] where
+	// the value is only known to be unknown; null when nothing expected holds a list.
+	emptyListFor(expected) {
+		const members = T.members(this.expand(T.removeNullish(expected))).map((u) => this.resolve(u));
+		const list = members.find((u) => u.k === "list");
+		if (list !== undefined) return T.list(T.elemOf(list), true, false);
+		if (members.some((u) => u.k === "unknown")) return T.list(T.UNKNOWN, true, false);
+		return null;
 	}
 	objectLiteral(e, env, expected0) {
 		const expected = expected0 === null ? null : this.resolve(T.removeNullish(expected0));
@@ -1819,7 +1974,8 @@ export class Checker {
 					this.error("excess-property", p.key, `${this.show(expRecord)} has no field ${name}`);
 				} else fexp = T.fieldTypeOf(expRecord, f);
 			} else if (expDict !== null) fexp = T.dictValueOf(expDict);
-			const t = this.value(p.value, env, fexp);
+			// Where only unknown is expected, so is each field's value (an empty list in it).
+			const t = this.value(p.value, env, fexp ?? (expected?.k === "unknown" ? T.UNKNOWN : null));
 			if (fexp !== null && !this.assignable(t, fexp)) {
 				this.error(
 					"not-assignable",

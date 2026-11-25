@@ -1,0 +1,323 @@
+{
+ "exit": 3,
+ "stage": "check",
+ "codes": [
+  "method-on-union"
+ ],
+ "tree": {
+  "type": "PureModule",
+  "items": [
+   {
+    "type": "ExportNamedDeclaration",
+    "declaration": {
+     "type": "InterfaceDeclaration",
+     "id": {
+      "type": "Identifier",
+      "name": "Num"
+     },
+     "body": {
+      "type": "TypeObject",
+      "members": [
+       {
+        "type": "TypeProperty",
+        "name": "kind",
+        "optional": false,
+        "readonly": false,
+        "value": {
+         "type": "TypeLiteral",
+         "value": "num"
+        }
+       },
+       {
+        "type": "TypeMethod",
+        "name": "evaluate",
+        "optional": false,
+        "typeParams": [],
+        "params": [
+         {
+          "type": "TypeParam",
+          "name": "scale",
+          "optional": false,
+          "rest": false,
+          "value": {
+           "type": "TypeKeyword",
+           "name": "number"
+          }
+         }
+        ],
+        "result": {
+         "type": "TypeKeyword",
+         "name": "number"
+        }
+       }
+      ]
+     }
+    },
+    "specifiers": [],
+    "attributes": []
+   },
+   {
+    "type": "ExportNamedDeclaration",
+    "declaration": {
+     "type": "InterfaceDeclaration",
+     "id": {
+      "type": "Identifier",
+      "name": "Text"
+     },
+     "body": {
+      "type": "TypeObject",
+      "members": [
+       {
+        "type": "TypeProperty",
+        "name": "kind",
+        "optional": false,
+        "readonly": false,
+        "value": {
+         "type": "TypeLiteral",
+         "value": "text"
+        }
+       },
+       {
+        "type": "TypeMethod",
+        "name": "evaluate",
+        "optional": false,
+        "typeParams": [],
+        "params": [
+         {
+          "type": "TypeParam",
+          "name": "scale",
+          "optional": false,
+          "rest": false,
+          "value": {
+           "type": "TypeKeyword",
+           "name": "number"
+          }
+         }
+        ],
+        "result": {
+         "type": "TypeKeyword",
+         "name": "string"
+        }
+       }
+      ]
+     }
+    },
+    "specifiers": [],
+    "attributes": []
+   },
+   {
+    "type": "ExportNamedDeclaration",
+    "declaration": {
+     "type": "TypeAlias",
+     "id": {
+      "type": "Identifier",
+      "name": "Expr"
+     },
+     "typeAnnotation": {
+      "type": "TypeUnion",
+      "types": [
+       {
+        "type": "TypeRef",
+        "name": "Num",
+        "args": []
+       },
+       {
+        "type": "TypeRef",
+        "name": "Text",
+        "args": []
+       }
+      ]
+     }
+    },
+    "specifiers": [],
+    "attributes": []
+   },
+   {
+    "type": "FunctionDeclaration",
+    "id": {
+     "type": "Identifier",
+     "name": "show"
+    },
+    "expression": false,
+    "generator": false,
+    "async": false,
+    "params": [
+     {
+      "type": "Identifier",
+      "name": "e",
+      "typeAnnotation": {
+       "type": "TypeRef",
+       "name": "Readonly",
+       "args": [
+        {
+         "type": "TypeRef",
+         "name": "Expr",
+         "args": []
+        }
+       ]
+      }
+     }
+    ],
+    "body": {
+     "type": "BlockStatement",
+     "body": [
+      {
+       "type": "ReturnStatement",
+       "argument": {
+        "type": "CallExpression",
+        "callee": {
+         "type": "Identifier",
+         "name": "String"
+        },
+        "arguments": [
+         {
+          "type": "CallExpression",
+          "callee": {
+           "type": "MemberExpression",
+           "object": {
+            "type": "Identifier",
+            "name": "e"
+           },
+           "property": {
+            "type": "Identifier",
+            "name": "evaluate"
+           },
+           "computed": false,
+           "optional": false
+          },
+          "arguments": [
+           {
+            "type": "Literal",
+            "value": 1,
+            "raw": "1"
+           }
+          ],
+          "optional": false
+         }
+        ],
+        "optional": false
+       }
+      }
+     ]
+    },
+    "returnType": {
+     "type": "TypeKeyword",
+     "name": "string"
+    }
+   },
+   {
+    "type": "ExportNamedDeclaration",
+    "declaration": {
+     "type": "VariableDeclaration",
+     "declarations": [
+      {
+       "type": "VariableDeclarator",
+       "id": {
+        "type": "Identifier",
+        "name": "N"
+       },
+       "init": {
+        "type": "ObjectExpression",
+        "properties": [
+         {
+          "type": "Property",
+          "method": false,
+          "shorthand": false,
+          "computed": false,
+          "key": {
+           "type": "Identifier",
+           "name": "start"
+          },
+          "value": {
+           "type": "Literal",
+           "value": 1,
+           "raw": "1"
+          },
+          "kind": "init"
+         }
+        ]
+       }
+      }
+     ],
+     "kind": "const"
+    },
+    "specifiers": [],
+    "attributes": []
+   }
+  ]
+ },
+ "printed": "export interface Num { kind: \"num\"; evaluate(scale: number): number }\nexport interface Text { kind: \"text\"; evaluate(scale: number): string }\nexport type Expr = Num | Text;\nfunction show(e: Readonly<Expr>): string {\n\treturn String(e.evaluate(1));\n}\nexport const N = { start: 1 };",
+ "entries": {},
+ "callGraph": {
+  "show": []
+ },
+ "summaries": {
+  "show": {
+   "params": [
+    {
+     "name": "e",
+     "type": "Expr",
+     "mutable": false
+    }
+   ],
+   "result": "string",
+   "fresh": false
+  }
+ },
+ "types": [
+  [
+   221,
+   222,
+   "Expr",
+   "read"
+  ],
+  [
+   258,
+   264,
+   "(value: unknown) => string",
+   "value"
+  ],
+  [
+   258,
+   279,
+   "string",
+   "value"
+  ],
+  [
+   265,
+   266,
+   "Expr",
+   "read"
+  ],
+  [
+   265,
+   278,
+   "never",
+   "value"
+  ],
+  [
+   276,
+   277,
+   "1",
+   "value"
+  ],
+  [
+   296,
+   297,
+   "{ start: number }",
+   "read"
+  ],
+  [
+   300,
+   312,
+   "{ start: number }",
+   "fresh"
+  ],
+  [
+   309,
+   310,
+   "1",
+   "value"
+  ]
+ ]
+}

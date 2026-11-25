@@ -1,0 +1,67 @@
+{
+ "exit": 3,
+ "stage": "check",
+ "codes": [
+  "param-type",
+  "return-type"
+ ],
+ "returnType": "number",
+ "tree": {
+  "type": "PureProgram",
+  "form": "function",
+  "name": null,
+  "function": {
+   "type": "FunctionExpression",
+   "id": null,
+   "expression": false,
+   "generator": false,
+   "async": false,
+   "params": [
+    {
+     "type": "Identifier",
+     "name": "t",
+     "typeAnnotation": {
+      "type": "TypeTuple",
+      "elements": [
+       {
+        "type": "TypeKeyword",
+        "name": "string"
+       },
+       {
+        "type": "TypeKeyword",
+        "name": "number"
+       }
+      ]
+     }
+    }
+   ],
+   "body": {
+    "type": "BlockStatement",
+    "body": [
+     {
+      "type": "ReturnStatement",
+      "argument": {
+       "type": "MemberExpression",
+       "object": {
+        "type": "Identifier",
+        "name": "t"
+       },
+       "property": {
+        "type": "Literal",
+        "value": 1,
+        "raw": "1"
+       },
+       "computed": true,
+       "optional": false
+      }
+     }
+    ]
+   },
+   "returnType": {
+    "type": "TypeKeyword",
+    "name": "number"
+   }
+  }
+ },
+ "printed": "function (t: [string, number]): number {\n\treturn t[1];\n}"
+}

@@ -16,5 +16,9 @@
   "Data.without",
   "Data.parseJson",
   "Data.keysOf"
+ ],
+ "parts": [
+  "Data.get",
+  "Data.itemsOf"
  ]
 }

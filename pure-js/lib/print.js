@@ -347,6 +347,12 @@ class Printer {
 			}
 			case "TypeTuple":
 				return `[${t.elements.map((x) => this.type(x)).join(", ")}]`;
+			case "TypeOptional": {
+				const inner = this.type(t.element);
+				return t.element.type === "TypeUnion" || t.element.type === "TypeFunction"
+					? `(${inner})?`
+					: `${inner}?`;
+			}
 			case "TypeUnion":
 				return t.types
 					.map((x) => (x.type === "TypeFunction" ? `(${this.type(x)})` : this.type(x)))

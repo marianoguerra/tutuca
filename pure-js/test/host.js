@@ -81,17 +81,40 @@ export const fixtures = () => {
 	};
 };
 
-// The host module cases run against: the conformance host, and a module offered by specifier
-// (import { upper } from "app/text").
+// The host module cases run against: the conformance host, and modules offered by specifier
+// (import { upper } from "app/text"): Json reads JSON values pure-js types unknown, and its get
+// and itemsOf give parts of what they're given, which a function may call itself on.
 export const moduleHost = host.extend(
 	{
 		modules: {
 			Text: { upper: "(text: string) => string", repeat: "(text: string, n: number) => string" },
+			Json: {
+				kindOf:
+					'(value: unknown) => "null" | "undefined" | "boolean" | "number" | "string" | "list" | "object"',
+				get: "(value: unknown, key: string | number) => unknown",
+				itemsOf: "(value: unknown) => readonly unknown[]",
+				keysOf: "(value: unknown) => string[]",
+			},
 		},
-		imports: { "app/text": "Text" },
+		imports: { "app/text": "Text", "app/json": "Json" },
+		fresh: ["Json.keysOf"],
+		parts: ["Json.get", "Json.itemsOf"],
 	},
 	{
 		"Text.upper": (t) => t.toUpperCase(),
 		"Text.repeat": (t, n) => t.repeat(Math.max(0, Math.min(n, 100))),
+		"Json.kindOf": (v) =>
+			v === null ? "null" : Array.isArray(v) ? "list" : typeof v === "object" ? "object" : typeof v,
+		"Json.get": (v, k) =>
+			Array.isArray(v)
+				? typeof k === "number"
+					? v[k]
+					: undefined
+				: v !== null && typeof v === "object" && typeof k === "string" && Object.hasOwn(v, k)
+					? v[k]
+					: undefined,
+		"Json.itemsOf": (v) => (Array.isArray(v) ? v : []),
+		"Json.keysOf": (v) =>
+			v !== null && typeof v === "object" && !Array.isArray(v) ? Object.keys(v) : [],
 	},
 );

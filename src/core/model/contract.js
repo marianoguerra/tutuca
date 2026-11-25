@@ -57,7 +57,7 @@ const failIf = (spec, name, issues, detail) => {
 // Throws a ContractError when args don't fit message name of spec, or its pre doesn't hold on
 // prev, saying why when the message has a why.
 export const checkCall = (spec, name, handler, prev, args, scope = scopeOf(prev)) => {
-	failIf(spec, name, argIssues(handler.args, args, scope, prev));
+	failIf(spec, name, argIssues(handler.args, args, scope, prev, handler.required));
 	if (!preHolds(handler, prev, args, {})) {
 		failIf(spec, name, ["pre"], handler.why?.call(prev, prev, args) ?? "");
 	}

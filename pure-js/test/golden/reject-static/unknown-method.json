@@ -60,7 +60,7 @@
          },
          "property": {
           "type": "Identifier",
-          "name": "padStart"
+          "name": "normalize"
          },
          "computed": false,
          "optional": false
@@ -68,8 +68,8 @@
         "arguments": [
          {
           "type": "Literal",
-          "value": 10,
-          "raw": "10"
+          "value": "NFC",
+          "raw": "\"NFC\""
          }
         ],
         "optional": false
@@ -80,5 +80,5 @@
    }
   }
  },
- "printed": "function (next) {\n\tnext.text = this.text.padStart(10);\n}"
+ "printed": "function (next) {\n\tnext.text = this.text.normalize(\"NFC\");\n}"
 }

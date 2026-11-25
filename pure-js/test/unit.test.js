@@ -11,18 +11,23 @@ import { fileURLToPath } from "node:url";
 import {
 	CALLBACK_METHODS,
 	compile,
+	compileModule,
 	draft,
 	formatDiagnostic,
 	Host,
+	instantiate,
 	METHODS,
 	PureUndefined,
 	parse,
+	parseModule,
 	RESERVED_NAMES,
 	run,
+	runEntry,
 	runtime,
 	sieve,
 	stdHost,
 	verify,
+	verifyModule,
 } from "../lib/index.js";
 
 describe("hosts", () => {
@@ -68,6 +73,34 @@ describe("hosts", () => {
 		const d = new Host({ types: { P: "{ x: number }" } }).declarations({ lib: false });
 		assert.match(d, /type P = \{ x: number \};/);
 		assert.match(d, /type P\$R = \{ readonly x: number \};/);
+	});
+});
+
+describe("the standard host", () => {
+	test("has sqrt, NaN, Object.is, String of anything, padStart and padEnd", () => {
+		const v = (src, result, ...args) => {
+			const c = compile(src, {
+				host: stdHost,
+				signature: { params: args.map(() => "unknown"), result },
+			});
+			assert.ok(c.ok, c.diagnostics.map((d) => d.message).join("\n"));
+			const { program } = parse(src);
+			const o = run(program, { host: stdHost, args });
+			assert.deepEqual(o.value, c.fn(...args));
+			return o.value;
+		};
+		assert.equal(v("() => Math.sqrt(2)", "number"), Math.SQRT2);
+		assert.equal(v("() => Number.isNaN(Number.NaN)", "boolean"), true);
+		assert.deepEqual(v("(x) => [Object.is(x, x), Object.is(0, -0)]", "boolean[]", [1]), [
+			true,
+			false,
+		]);
+		assert.equal(v("(x) => String(x)", "string", [1, [null, 2], { a: 1 }]), "1,,2,[object Object]");
+		assert.equal(v('() => "5".padStart(3, "0") + "|" + "ab".padEnd(4)', "string"), "005|ab  ");
+	});
+	test("leaves out what engines approximate", () => {
+		for (const name of ["sin", "cos", "atan2", "exp", "pow", "random"])
+			assert.equal(stdHost.member("Math", name), null, name);
 	});
 });
 
@@ -164,6 +197,159 @@ describe("the interpreter", () => {
 		const { program } = parse("(s) => JSON.parse(s)");
 		const o = run(program, { host, args: ["{"] });
 		assert.equal(o.kind, "terminated");
+	});
+});
+
+describe("structural recursion", () => {
+	const source = `export type List = { value: number; next: List | null };
+function sum(l: Readonly<List | null>): number {
+	if (l === null) return 0;
+	return l.value + sum(l.next);
+}
+export const L = { total(l: Readonly<List | null>): number { return sum(l); } };`;
+	const list = (n) => {
+		let l = null;
+		for (let i = 0; i < n; i++) l = { value: 1, next: l };
+		return l;
+	};
+	const both = (l) => {
+		const c = compileModule(source, { host: stdHost });
+		let compiled;
+		try {
+			compiled = { kind: "finished", value: c.namespaces.L.total(l) };
+		} catch (e) {
+			compiled = { kind: "terminated", message: e.message };
+		}
+		const inst = instantiate(parseModule(source).module, { host: stdHost });
+		const o = runEntry(inst, ["L", "total"], { args: [l] });
+		return { compiled, interpreted: { kind: o.kind, value: o.value, message: o.message } };
+	};
+	test("calls of a function by itself nest up to the recursion limit, in both backends", () => {
+		assert.equal(runtime.recur.length, 1);
+		// The entry calls sum, which calls itself on each of the 100 nexts (the last null).
+		const ok = both(list(100));
+		assert.deepEqual(ok.compiled, { kind: "finished", value: 100 });
+		assert.deepEqual(ok.interpreted, { kind: "finished", value: 100, message: undefined });
+		const deep = both(list(101));
+		assert.equal(deep.compiled.kind, "terminated");
+		assert.equal(deep.interpreted.kind, "terminated");
+		assert.match(deep.compiled.message, /nested more than 100 deep/);
+		assert.equal(deep.compiled.message, deep.interpreted.message);
+		// The count goes back down: a run after one that hit the limit has all of it.
+		assert.deepEqual(both(list(100)).compiled, { kind: "finished", value: 100 });
+	});
+	test("a call of itself says which argument isn't a part of its parameter", () => {
+		const v = verifyModule(
+			`export type T = { kids: T[] };
+function f(a: Readonly<T>, b: number): number { return f(a, b - 1); }
+export const N = { n: 1 };`,
+			{ host: stdHost },
+		);
+		assert.deepEqual(
+			v.diagnostics.map((d) => d.code),
+			["recursive-argument"],
+		);
+		assert.match(
+			v.diagnostics[0].message,
+			/a is a itself, not a part of it; b - 1 isn't a part of b/,
+		);
+	});
+	test("a host's parts are what a function may call itself on", () => {
+		const host = stdHost.extend({
+			modules: { J: { get: "(v: unknown, k: string) => unknown" } },
+			parts: ["J.get"],
+		});
+		assert.deepEqual(host.describe().parts, ["J.get"]);
+		const src = (
+			get,
+		) => `function f(v: unknown): number { return typeof v === "number" ? v : f(${get}); }
+export const N = { n: 1 };`;
+		assert.deepEqual(verifyModule(src('J.get(v, "a")'), { host }).diagnostics, []);
+		assert.equal(
+			verifyModule(src('J.get(v, "a")'), {
+				host: stdHost.extend({ modules: { J: { get: "(v: unknown, k: string) => unknown" } } }),
+			}).diagnostics[0].code,
+			"recursive-argument",
+		);
+	});
+});
+
+describe("methods of a union", () => {
+	const check = (a, b) =>
+		verifyModule(
+			`export interface A { kind: "a"; f(x: number): ${a} }
+export interface B { kind: "b"; f(x: number): ${b} }
+function g(v: Readonly<A | B>): ${a} { return v.f(1); }
+export const N = { n: 1 };`,
+			{ host: stdHost },
+		).diagnostics;
+	test("are called when every member has the method with one signature", () => {
+		assert.deepEqual(check("number", "number"), []);
+		assert.deepEqual(check("string[]", "string[]"), []);
+	});
+	test("say which members differ", () => {
+		const d = check("number", "string");
+		assert.equal(d[0].code, "method-on-union");
+		assert.match(d[0].message, /differ: \(x: number\) => number and \(x: number\) => string/);
+	});
+});
+
+describe("empty literals", () => {
+	const sig = (result) => ({ params: [], result });
+	test("take their type from what is expected of them", () => {
+		for (const result of ["unknown", "string[] | null", "number[] | string"])
+			assert.deepEqual(
+				verify("() => []", { host: stdHost, signature: sig(result) }).diagnostics,
+				[],
+			);
+		assert.deepEqual(
+			verify("() => JSON.stringify({ a: [], b: [[]] }) ?? ''", {
+				host: stdHost,
+				signature: sig("string"),
+			}).diagnostics,
+			[],
+		);
+	});
+	test("need an annotation when nothing is expected", () => {
+		const d = verify("() => [].length", { host: stdHost, signature: sig("number") }).diagnostics;
+		assert.equal(d[0].code, "empty-array-type");
+		const s = verify("() => []", { host: stdHost, signature: sig("{ [k: string]: number }") });
+		assert.equal(s.diagnostics[0].code, "empty-array-type");
+	});
+});
+
+describe("optional tuple elements", () => {
+	const sig = { params: ["[string, number?]"], result: "string" };
+	test("read as undefined too, and may be left off", () => {
+		const src = "function ([a, b]) { return b === undefined ? a : a + String(b); }";
+		assert.deepEqual(verify(src, { host: stdHost, signature: sig }).diagnostics, []);
+		const c = compile(src, { host: stdHost, signature: sig });
+		assert.equal(c.fn(["x"]), "x");
+		assert.equal(c.fn(["x", 2]), "x2");
+		const used = verify("function ([a, b]) { return a + b; }", {
+			host: stdHost,
+			signature: { params: ["[number, number?]"], result: "number" },
+		});
+		assert.equal(used.diagnostics[0].code, "operand-type");
+	});
+	test("fit as TypeScript says", () => {
+		const fits = (from, to) =>
+			verify(`(t: ${from}): ${to} => t`, { host: stdHost }).diagnostics.length === 0;
+		assert.ok(fits("[string]", "[string, number?]"));
+		assert.ok(fits("[string, number]", "[string, number?]"));
+		assert.ok(!fits("[string, number?]", "[string, number]"));
+		assert.ok(!fits("[string, number, boolean]", "[string, number?]"));
+		assert.equal(
+			stdHost
+				.extend({ types: { X: "[string, (number | null)?]" } })
+				.toType(parse("(x: X) => 0").program.function.params[0].typeAnnotation).k,
+			"ref",
+		);
+	});
+	test("are only the trailing ones", () => {
+		const d = verify("(t: [string?, number]): number => 1", { host: stdHost }).diagnostics;
+		assert.equal(d[0].code, "syntax-error");
+		assert.match(d[0].message, /a required element can't follow an optional one/);
 	});
 });
 

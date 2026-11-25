@@ -546,7 +546,11 @@ const buildHost = (decl, hostModules = []) => {
 					const params =
 						tuple === ""
 							? []
-							: tuple.split(/,(?![^[{(]*[\]})])/).map((x, i) => `a${i}: ${x.trim()}`);
+							: tuple.split(/,(?![^[{(]*[\]})])/).map((x, i) => {
+									// An optional element, [string, number?]: a parameter that may be left off.
+									const e = x.trim();
+									return e.endsWith("?") ? `a${i}?: ${e.slice(0, -1)}` : `a${i}: ${e}`;
+								});
 					return [h.name, params];
 				}),
 		);
@@ -996,8 +1000,17 @@ const argsTypes = (text, decl, components) => {
 	if (!text.startsWith("[")) return undefined;
 	const node = parseModule(`type A = ${text};`).module?.items[0]?.typeAnnotation;
 	return node?.type === "TypeTuple"
-		? node.elements.map((e) => toT(e, decl, components))
+		? node.elements.map((e) => toT(e.type === "TypeOptional" ? e.element : e, decl, components))
 		: undefined;
+};
+// How many of a tuple's elements a call must give: those before its first optional one (args
+// after them may be left out). undefined when none is optional.
+const requiredArgs = (text) => {
+	if (!text.startsWith("[")) return undefined;
+	const node = parseModule(`type A = ${text};`).module?.items[0]?.typeAnnotation;
+	if (node?.type !== "TypeTuple") return undefined;
+	const at = node.elements.findIndex((e) => e.type === "TypeOptional");
+	return at === -1 ? undefined : at;
 };
 
 // A query property that reads as a field: a getter, or a method that takes no args (core's
@@ -1053,8 +1066,10 @@ const specOptions = (c, ns, decl, components, data) => {
 			args !== undefined && names.length === args.length && names.every((n) => n !== null)
 				? names
 				: undefined;
+		const required = requiredArgs(argsText(h.node));
 		on[h.name] = {
 			...(args === undefined ? {} : { args }),
+			...(required === undefined ? {} : { required }),
 			...(params === undefined ? {} : { params }),
 			pure: info.pure === true,
 			swap: info.swap === true,
@@ -1457,8 +1472,10 @@ const componentModuleSourceOf = (
 				if (cons?.keyOf === undefined) return constrained(type, cons);
 				return type.type === "option" ? t.option(t.index(cons.keyOf)) : t.index(cons.keyOf);
 			});
+			const required = requiredArgs(argsText(h.node));
 			on[h.name] = {
 				...(args === undefined ? {} : { args, names }),
+				...(required === undefined ? {} : { required }),
 				pure: meta.pure === true,
 				swap: meta.swap === true,
 				pre: propertyOf(h.node, "pre") !== undefined,

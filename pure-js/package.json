@@ -1,6 +1,6 @@
 {
 	"name": "pure-js",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "A statically verifiable, deterministic subset of JavaScript and TypeScript",
 	"type": "module",
 	"license": "MIT",

@@ -43,6 +43,8 @@ export const dataDeclaration = Object.freeze({
 		parseJson: "(text: string) => unknown",
 	},
 	fresh: ["Data.range", "Data.without", "Data.parseJson", "Data.keysOf"],
+	// What get and itemsOf give is a part of their first argument: a function may call itself on it.
+	parts: ["Data.get", "Data.itemsOf"],
 });
 
 const range = (start, end) => {

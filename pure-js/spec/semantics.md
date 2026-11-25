@@ -2,10 +2,11 @@
 
 ## Values
 
-`undefined`, `null`, booleans, numbers (IEEE doubles), strings (UTF-16), lists, records,
+`undefined`, `null`, booleans, numbers (IEEE doubles), strings (UTF-16: any sequence of code
+units, a surrogate on its own too, as a literal's `"\udfff"` makes), lists, records,
 dictionaries, callbacks, host functions (by name) and host handles (opaque). There are no
-prototypes: a program reaches no property but the ones its types give it, and the reserved
-names ([Features](features.md)) are never reachable, whatever a type says.
+prototypes: a program reaches no property but the ones its types give it, and the reserved names
+([Features](features.md)) are never reachable, whatever a type says.
 
 ## Evaluation
 
@@ -16,8 +17,16 @@ pure-js's own stable top-down merge sort (`compare(a, b)` above 0 puts `b` first
 comparator runs the same times, in the same order, on every engine and in every port, and a
 run's steps count the same everywhere; with a consistent comparator its result is JavaScript's.
 
-Every run ends: there are no loops, and functions aren't values, so nothing recurses; the
-built-in methods walk finite lists. An arrow is only ever the callback of a list method (the
+Every run ends: the only loop is for-of over a snapshot, functions aren't values, so nothing
+calls program code but by name, and a module's function calls itself only on a strict part of
+one of its parameters ([Types](types.md), Termination); the built-in methods walk finite lists.
+Recursion on a part ends on any value without a cycle. A value with a cycle (a draft made to
+hold itself, a host's) could make it go on, so a function's calls of itself nest at most
+**100** deep: a call of itself while 100 of its calls of itself are under way ends the run as
+`terminated`, the same in compiled code and in the interpreter, in every port. Each function
+counts its own (its first call, by another function or an entry, is not one of them); as
+functions call each other in no cycle, a run's calls nest at most 100 deep per function that
+calls itself. An arrow is only ever the callback of a list method (the
 first argument of `map`, `filter`, `sort`, ...), a rule the sieve keeps without types, so no
 arrow becomes an element, a field or a host function's argument, and nothing calls program code
 after the run (a `then`, a `toString` the host would call).
@@ -31,7 +40,9 @@ when the loop began (as built-in methods do), so a body that adds to it still en
 is walked by code points, as JavaScript does.
 
 The interpreter counts a step for each statement and expression, each iteration of a for-of
-and each call of a helper; a helper's call counts toward the callback depth limit too.
+and each call of a helper; a helper's call counts toward the callback depth limit too. A call
+of a function by itself counts toward the recursion limit, compiled code through
+`$pure.recur(f, ...args)`.
 
 ## The realm
 
@@ -64,7 +75,8 @@ that reaches any of these aborts with `undefined` instead of doing what JavaScri
 
 A run is `{ kind: "finished", value }`, `{ kind: "undefined", why }`, or
 `{ kind: "terminated", error }` when an error ends it: a host function throws, a value that
-isn't there is read (writing through a read-only value that was stored in a mutable place).
+isn't there is read (writing through a read-only value that was stored in a mutable place), a
+function's calls of itself nest past the recursion limit.
 The interpreter also stops a run past its limits, `maxSteps` (1,000,000) and callback depth
 `maxDepth` (1,000), as `undefined`; steps are counted the same way on every run.
 

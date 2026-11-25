@@ -3,7 +3,9 @@
 // export and what the host offers by specifier. Functions are never values: a helper is called
 // by name, a namespace's methods and getters are entries the embedder calls (with a signature
 // it gives for each, by path), and neither is read or passed. The calls between functions are
-// therefore known from the tree, and a module whose calls form a cycle is rejected, so every
+// therefore known from the tree: a function may call itself on a part of one of its parameters
+// (structural recursion, which ends on any data that holds no cycle, and the run's recursion
+// limit ends it on data that does), and calls that form any other cycle are rejected, so every
 // run still ends. Constants are made in the order they're written, as JavaScript makes them,
 // and a constant that needs one written after it (directly or through the functions it calls)
 // is rejected too.
@@ -350,11 +352,15 @@ class ModuleChecker {
 		const refs = new Map();
 		for (const [name, n] of names) {
 			const node = n.kind === "const" ? n.item.init : n.item.decl.body;
-			const ids = references(node, keys, true);
+			const all = references(node, keys, true);
+			// A helper calling itself is structural recursion, which the checker holds to its
+			// rule (Checker.selfCall); only a cycle through others is one of calls.
+			const ids = n.kind === "helper" ? all.filter((i) => i.name !== name) : all;
+			if (n.kind === "helper" && ids.length < all.length) n.item.recursive = true;
 			refs.set(name, ids);
 			if (n.kind === "helper")
 				this.callGraph[name] = [
-					...new Set(ids.filter((i) => names.get(i.name).kind === "helper").map((i) => i.name)),
+					...new Set(all.filter((i) => names.get(i.name).kind === "helper").map((i) => i.name)),
 				];
 		}
 		const out = [];
@@ -372,7 +378,8 @@ class ModuleChecker {
 					this.report(
 						"recursive-call",
 						at,
-						`${[...cycle, name].join(" calls ")}: the functions of a module can't call themselves, so every run ends`,
+						`${[...cycle, name].join(" calls ")}: the functions of a module can't call each other in a cycle, so every run ends`,
+						"a function may call itself, on a part of one of its parameters",
 					);
 				else
 					this.report(
@@ -482,12 +489,21 @@ class ModuleChecker {
 				fn.thisType,
 				`${h.name} is called by name, so nothing gives it a this: pass what it needs as a parameter`,
 			);
+		// A function that calls itself says what it returns: its calls of itself are checked
+		// against what it says, before what it returns is known.
+		if (h.recursive && !fn.returnType)
+			this.report(
+				"recursive-result",
+				fn.id,
+				`${h.name} calls itself, so it says what it returns: function ${h.name}(...): T`,
+			);
 		const program = {
 			type: "PureProgram",
 			form: "function",
 			name: h.name,
 			function: fn,
 			source: this.src,
+			recursive: h.recursive === true,
 		};
 		const c = this.makeChecker(program);
 		const result = c.run();

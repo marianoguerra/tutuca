@@ -98,7 +98,7 @@ Exit status 1. No profile admits these.
 | `module-let` | let in a module | what a module declares is constant |
 | `default-export` | export default and export lists | an export is a declaration |
 | `namespace-import` | import * and side-effect imports | an import names what it takes |
-| `recursive-call` | functions that call themselves, directly or through others | a program must terminate: the calls between a module's functions can't form a cycle |
+| `recursive-call` | functions that call each other in a cycle, or themselves on what isn't a part of a parameter | a program must terminate: a function calls itself only on a part of one of its parameters, and the calls between a module's functions form no other cycle |
 | `var-declaration` | var declarations | var is function-scoped and hoisted |
 | `loop-statement` | while, do-while and C-style for loops | a program must terminate: it can only iterate through the methods of lists |
 | `for-in-statement` | for-in loops | it walks inherited properties |
@@ -199,4 +199,6 @@ No property, key or host member may have these names:
 | string | `slice` | `(start?: number, end?: number) => string` |  |
 | string | `at` | `(index: number) => string | undefined` |  |
 | string | `replaceAll` | `(search: string, replacement: string) => string` |  |
+| string | `padStart` | `(length: number, fill?: string) => string` |  |
+| string | `padEnd` | `(length: number, fill?: string) => string` |  |
 | number | `toFixed` | `(digits: number) => string` |  |

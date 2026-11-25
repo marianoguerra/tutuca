@@ -1,6 +1,8 @@
 // The standard host: what JavaScript gives every program that pure-js keeps, the parts whose
-// results depend on their arguments alone. Math has the functions whose results JavaScript
-// specifies exactly (not sin, exp or pow, which are implementation-approximated, nor random);
+// results depend on their arguments alone. Math has the functions whose results are exact (not
+// sin, exp or pow, which are implementation-approximated, nor random): sqrt is one, as IEEE 754
+// requires it correctly rounded, which every engine's (and WebAssembly's f64.sqrt) is, though
+// ECMAScript only asks for an approximation; String converts any value as JavaScript does;
 // JSON.parse drops reserved keys and Object.fromEntries refuses them. Embedders extend it:
 // stdHost.extend({ ... }, { ... }).
 
@@ -22,6 +24,7 @@ export const stdDeclaration = Object.freeze({
 			round: unary,
 			trunc: unary,
 			sign: unary,
+			sqrt: unary,
 		},
 		Number: {
 			isInteger: "(value: unknown) => boolean",
@@ -29,6 +32,7 @@ export const stdDeclaration = Object.freeze({
 			isNaN: "(value: unknown) => boolean",
 			parseInt: "(text: string, radix: number) => number",
 			parseFloat: "(text: string) => number",
+			NaN: "number",
 		},
 		JSON: {
 			stringify: [
@@ -42,13 +46,14 @@ export const stdDeclaration = Object.freeze({
 			entries: "<V>(record: { [key: string]: V }) => [string, V][]",
 			fromEntries: "<V>(entries: [string, V][]) => { [key: string]: V }",
 			hasOwn: "(record: { [key: string]: unknown }, key: string) => boolean",
+			is: "(a: unknown, b: unknown) => boolean",
 		},
 		Array: {
 			isArray: "(value: unknown) => boolean",
 		},
 	},
 	functions: {
-		String: "(value: string | number | boolean) => string",
+		String: "(value: unknown) => string",
 		Number: "(value: string | number | boolean) => number",
 	},
 	fresh: ["Object.keys", "Object.entries", "Object.fromEntries"],
@@ -91,17 +96,20 @@ export const stdImplementations = Object.freeze({
 	"Math.round": Math.round,
 	"Math.trunc": Math.trunc,
 	"Math.sign": Math.sign,
+	"Math.sqrt": Math.sqrt,
 	"Number.isInteger": Number.isInteger,
 	"Number.isFinite": Number.isFinite,
 	"Number.isNaN": Number.isNaN,
 	"Number.parseInt": Number.parseInt,
 	"Number.parseFloat": Number.parseFloat,
+	"Number.NaN": Number.NaN,
 	"JSON.stringify": (value, replacer, space) => JSON.stringify(value, replacer, space),
 	"JSON.parse": (text) => JSON.parse(text, withoutReserved),
 	"Object.keys": Object.keys,
 	"Object.entries": Object.entries,
 	"Object.fromEntries": fromEntries,
 	"Object.hasOwn": Object.hasOwn,
+	"Object.is": Object.is,
 	"Array.isArray": Array.isArray,
 	String: (value) => String(value),
 	Number: (value) => Number(value),

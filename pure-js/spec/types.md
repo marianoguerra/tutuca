@@ -15,7 +15,7 @@ what the entry signature makes mutable may change. A well-formed program also ty
 | `unknown` | `unknown` | only compared, passed on, or narrowed with `typeof` |
 | `void` | `void` | what returns nothing; not a value |
 | list | `T[]` | indexing gives `T \| undefined` |
-| tuple | `[A, B]` | an argument pattern's type |
+| tuple | `[A, B]`, `[A, B?]` | an argument pattern's type; the trailing elements written `B?` are optional |
 | record | `{ a: T; b?: U }` or a host name | closed: no field it doesn't declare |
 | dictionary | `{ [key: string]: T }` | indexing gives `T \| undefined` |
 | union | `A \| B` | nullable values, enums, tagged records |
@@ -42,7 +42,9 @@ A host declares, as TypeScript text:
 - `modules`: namespaces of functions and values (`Math.max`);
 - `functions`: names called as they are (`String`); a name may be both;
 - `nondeterministic`: members whose results depend on more than their arguments;
-- `fresh`: members whose results the program may change.
+- `fresh`: members whose results the program may change;
+- `parts`: members whose result is a part of their first argument (`get(value, key)`,
+  `itemsOf(value)`), which a function may call itself on (Termination).
 
 Members may be overloaded (an array of signatures) and generic (`<V>(r: { [key: string]: V })
 => [string, V][]`). The entry signature gives `this`, the parameters and the result, each a
@@ -60,7 +62,23 @@ written, so it can only agree).
   name, never by a computed key.
 - **Calls.** A host function, a module member, a record's or handle's method, or a built-in
   method ([Features](features.md)), with arguments that fit one overload: arity, types (an
-  expected type flows into literals and callbacks), a spread only into a rest parameter.
+  expected type flows into literals and callbacks), a spread only into a rest parameter. A
+  method of a union is called when every member is a record or a handle with a method of that
+  name and the same signature (its overloads written alike), and gives what that signature
+  returns; otherwise the value is narrowed first (`method-on-union`). It depends on more than
+  its arguments when one member's does, and is fresh when every member's is.
+- **Tuples.** An optional element may be missing: it reads as `B | undefined`, so a pattern
+  `[a, b]` of `[A, B?]` binds `b: B | undefined` and a message may be sent with fewer
+  arguments. A tuple fits another when it has the elements the other requires, no more than
+  the other has, and each fits (`[A]` and `[A, B]` fit `[A, B?]`; `[A, B?]` doesn't fit
+  `[A, B]`). Only the trailing elements may be optional (a required element after an optional
+  one doesn't parse), as in TypeScript.
+- **Literals.** What is expected of a literal (a declared field's type, a parameter's, a
+  return's, an annotation) flows into it. An empty `[]` takes its type from it: a list's (the
+  first list of a union, so `[]` is `string[]` where `string[] | null` is expected), and
+  `unknown[]` where only `unknown` is; with nothing expected, it needs an annotation
+  (`empty-array-type`). `{}` is a record without fields, or the dictionary or the record (whose
+  fields are all optional) expected.
   Callbacks get their parameters' types from the signature and say its type parameters by what
   they return.
 - **Operators.** `+` takes two numbers or two strings; `- * / %` numbers; `< > <= >=` two numbers
@@ -108,9 +126,28 @@ annotated; it is **fresh** (the caller may change it) when every value it return
 it. A helper has no `this`.
 
 **Termination.** The calls between a module's functions are known from the tree: no function
-is a value. A cycle of calls, a function calling itself directly or through others, is
-excluded by design (`recursive-call`); a cycle through constants is `const-cycle`. Imports
-form no cycle either.
+is a value. A cycle of calls through two functions or more is excluded by design
+(`recursive-call`); a cycle through constants is `const-cycle`. Imports form no cycle either.
+
+A function may call itself directly, **structural recursion**, when at every call of itself
+some argument is a *strict part* of the parameter in its place (`recursive-argument`
+otherwise, saying of each argument why it isn't). The parts of a parameter `p` are:
+
+- a field or an element of `p` or of a part of it: `p.f`, `p[k]`, `p?.f`, but not an index of
+  a string (a character of a string is a string, maybe the same one);
+- a callback's element parameter (the one a method's signature types `T`) of a list method
+  called on `p` or a part of it, `p.items.map((c) => f(c))`, and the variable of a `for-of`
+  over one;
+- the result of a host member the host declares in `parts`, given `p` or a part of it first;
+- a `const` initialized with one: `const kids = p.children` is a part of `p`, and narrowing a
+  part (`if (x !== null)`) leaves it one.
+
+`p` itself, a `const` that is `p`, and anything else (a `let`, a literal, a host member's result
+that isn't declared a part, `n - 1`) is not. A function that calls itself has a return
+annotation (`recursive-result`), as its calls of itself are checked before what it returns is.
+On data without cycles each call is on less of what the first call was given, so the run ends;
+data a draft makes hold itself (`n.next = n`) or a host gives with a cycle is what the recursion
+limit is for ([Semantics](semantics.md)).
 
 **Namespaces.** A namespace is not a value (`namespace-as-value`): code reads its data
 members, which are read-only, and neither reads nor calls its entries (`entry-access`). Each

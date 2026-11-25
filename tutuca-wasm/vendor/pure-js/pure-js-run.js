@@ -229,7 +229,10 @@ export class Instance {
 			case "Math.round":
 			case "Math.trunc":
 			case "Math.sign":
+			case "Math.sqrt":
 				return x.v_num(Math[name.slice(5)](...values.map((_, i) => number(i))));
+			case "Number.NaN":
+				return x.v_num(Number.NaN);
 			case "Number.isInteger":
 			case "Number.isFinite":
 			case "Number.isNaN":
@@ -266,6 +269,12 @@ export class Instance {
 			}
 			case "Array.isArray":
 				return this.toValue(x.v_kind(arg(0)) === 6);
+			// SameValue: a list or a record is itself; anything else as JavaScript's.
+			case "Object.is": {
+				const [a, b] = [arg(0), arg(1)];
+				if (x.v_kind(a) >= 6 || x.v_kind(b) >= 6) return this.toValue(a === b);
+				return this.toValue(Object.is(this.fromValue(a), this.fromValue(b)));
+			}
 			case "String":
 				return x.v_str(this.#text(arg(0)));
 			case "Number":

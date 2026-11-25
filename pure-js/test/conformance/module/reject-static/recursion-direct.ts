@@ -1,4 +1,4 @@
-// @expect recursive-call
+// @expect recursive-argument
 function down(n: number): number {
 	return n <= 0 ? 0 : down(n - 1);
 }

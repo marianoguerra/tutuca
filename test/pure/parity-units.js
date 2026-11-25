@@ -539,27 +539,13 @@ export const UNITS = [
 				ops: [
 					["send", "light", [TOUR_ROWS.slice(1, 4).map((r) => r.key), "walk", "inc() handled"]],
 					["send", "light", [[TOUR_ROWS[2].key], "target", ""]],
+					// The note left out: it defaults to "".
+					["send", "light", [[TOUR_ROWS[3].key], "hop"]],
 					["send", "copied", [TOUR_ROWS.slice(0, 3).map((r) => r.key)]],
 					["send", "hover", [TOUR_ROWS[1].key]],
 					["send", "hover", [""]],
 					["send", "clear"],
 				],
-			},
-		],
-		divergences: [
-			{
-				name: "light without its note",
-				why: "JS's light(keys, kind, note = '') defaults the note; the port's run takes three args (pure-js has no optional args, gap A8), so two are an args problem and it doesn't run",
-				check: ({ pair }) => {
-					const p = pair("light(keys, kind)", (scope) =>
-						scope.make("TourTree", { rows: [scope.make("TourStep", { key: "a" })] }),
-					);
-					const before = p.marks();
-					for (const d of [p.js, p.port]) d.send("light", [["a"], "walk"]);
-					assert.equal(p.js.state.rows[0].light, "walk");
-					assert.equal(p.port.state.rows[0].light, "");
-					assert.ok(issuesOf(p.port.problemsSince(before[1])).includes("args"));
-				},
 			},
 		],
 	}),

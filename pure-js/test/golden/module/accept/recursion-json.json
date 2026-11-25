@@ -1,0 +1,1388 @@
+{
+ "exit": 0,
+ "stage": null,
+ "codes": [],
+ "tree": {
+  "type": "PureModule",
+  "items": [
+   {
+    "type": "ImportDeclaration",
+    "importKind": "value",
+    "specifiers": [
+     {
+      "type": "ImportSpecifier",
+      "imported": {
+       "type": "Identifier",
+       "name": "get"
+      },
+      "local": {
+       "type": "Identifier",
+       "name": "get"
+      }
+     },
+     {
+      "type": "ImportSpecifier",
+      "imported": {
+       "type": "Identifier",
+       "name": "itemsOf"
+      },
+      "local": {
+       "type": "Identifier",
+       "name": "itemsOf"
+      }
+     },
+     {
+      "type": "ImportSpecifier",
+      "imported": {
+       "type": "Identifier",
+       "name": "keysOf"
+      },
+      "local": {
+       "type": "Identifier",
+       "name": "keysOf"
+      }
+     },
+     {
+      "type": "ImportSpecifier",
+      "imported": {
+       "type": "Identifier",
+       "name": "kindOf"
+      },
+      "local": {
+       "type": "Identifier",
+       "name": "kindOf"
+      }
+     }
+    ],
+    "attributes": []
+   },
+   {
+    "type": "FunctionDeclaration",
+    "id": {
+     "type": "Identifier",
+     "name": "count"
+    },
+    "expression": false,
+    "generator": false,
+    "async": false,
+    "params": [
+     {
+      "type": "Identifier",
+      "name": "v",
+      "typeAnnotation": {
+       "type": "TypeKeyword",
+       "name": "unknown"
+      }
+     }
+    ],
+    "body": {
+     "type": "BlockStatement",
+     "body": [
+      {
+       "type": "VariableDeclaration",
+       "declarations": [
+        {
+         "type": "VariableDeclarator",
+         "id": {
+          "type": "Identifier",
+          "name": "kind"
+         },
+         "init": {
+          "type": "CallExpression",
+          "callee": {
+           "type": "Identifier",
+           "name": "kindOf"
+          },
+          "arguments": [
+           {
+            "type": "Identifier",
+            "name": "v"
+           }
+          ],
+          "optional": false
+         }
+        }
+       ],
+       "kind": "const"
+      },
+      {
+       "type": "IfStatement",
+       "test": {
+        "type": "BinaryExpression",
+        "left": {
+         "type": "Identifier",
+         "name": "kind"
+        },
+        "operator": "===",
+        "right": {
+         "type": "Literal",
+         "value": "list",
+         "raw": "\"list\""
+        }
+       },
+       "consequent": {
+        "type": "ReturnStatement",
+        "argument": {
+         "type": "BinaryExpression",
+         "left": {
+          "type": "Literal",
+          "value": 1,
+          "raw": "1"
+         },
+         "operator": "+",
+         "right": {
+          "type": "CallExpression",
+          "callee": {
+           "type": "MemberExpression",
+           "object": {
+            "type": "CallExpression",
+            "callee": {
+             "type": "Identifier",
+             "name": "itemsOf"
+            },
+            "arguments": [
+             {
+              "type": "Identifier",
+              "name": "v"
+             }
+            ],
+            "optional": false
+           },
+           "property": {
+            "type": "Identifier",
+            "name": "reduce"
+           },
+           "computed": false,
+           "optional": false
+          },
+          "arguments": [
+           {
+            "type": "ArrowFunctionExpression",
+            "id": null,
+            "expression": true,
+            "generator": false,
+            "async": false,
+            "params": [
+             {
+              "type": "Identifier",
+              "name": "n"
+             },
+             {
+              "type": "Identifier",
+              "name": "x"
+             }
+            ],
+            "body": {
+             "type": "BinaryExpression",
+             "left": {
+              "type": "Identifier",
+              "name": "n"
+             },
+             "operator": "+",
+             "right": {
+              "type": "CallExpression",
+              "callee": {
+               "type": "Identifier",
+               "name": "count"
+              },
+              "arguments": [
+               {
+                "type": "Identifier",
+                "name": "x"
+               }
+              ],
+              "optional": false
+             }
+            }
+           },
+           {
+            "type": "Literal",
+            "value": 0,
+            "raw": "0"
+           }
+          ],
+          "optional": false
+         }
+        }
+       },
+       "alternate": null
+      },
+      {
+       "type": "IfStatement",
+       "test": {
+        "type": "BinaryExpression",
+        "left": {
+         "type": "Identifier",
+         "name": "kind"
+        },
+        "operator": "===",
+        "right": {
+         "type": "Literal",
+         "value": "object",
+         "raw": "\"object\""
+        }
+       },
+       "consequent": {
+        "type": "ReturnStatement",
+        "argument": {
+         "type": "BinaryExpression",
+         "left": {
+          "type": "Literal",
+          "value": 1,
+          "raw": "1"
+         },
+         "operator": "+",
+         "right": {
+          "type": "CallExpression",
+          "callee": {
+           "type": "MemberExpression",
+           "object": {
+            "type": "CallExpression",
+            "callee": {
+             "type": "Identifier",
+             "name": "keysOf"
+            },
+            "arguments": [
+             {
+              "type": "Identifier",
+              "name": "v"
+             }
+            ],
+            "optional": false
+           },
+           "property": {
+            "type": "Identifier",
+            "name": "reduce"
+           },
+           "computed": false,
+           "optional": false
+          },
+          "arguments": [
+           {
+            "type": "ArrowFunctionExpression",
+            "id": null,
+            "expression": true,
+            "generator": false,
+            "async": false,
+            "params": [
+             {
+              "type": "Identifier",
+              "name": "n"
+             },
+             {
+              "type": "Identifier",
+              "name": "k"
+             }
+            ],
+            "body": {
+             "type": "BinaryExpression",
+             "left": {
+              "type": "Identifier",
+              "name": "n"
+             },
+             "operator": "+",
+             "right": {
+              "type": "CallExpression",
+              "callee": {
+               "type": "Identifier",
+               "name": "count"
+              },
+              "arguments": [
+               {
+                "type": "CallExpression",
+                "callee": {
+                 "type": "Identifier",
+                 "name": "get"
+                },
+                "arguments": [
+                 {
+                  "type": "Identifier",
+                  "name": "v"
+                 },
+                 {
+                  "type": "Identifier",
+                  "name": "k"
+                 }
+                ],
+                "optional": false
+               }
+              ],
+              "optional": false
+             }
+            }
+           },
+           {
+            "type": "Literal",
+            "value": 0,
+            "raw": "0"
+           }
+          ],
+          "optional": false
+         }
+        }
+       },
+       "alternate": null
+      },
+      {
+       "type": "ReturnStatement",
+       "argument": {
+        "type": "Literal",
+        "value": 1,
+        "raw": "1"
+       }
+      }
+     ]
+    },
+    "returnType": {
+     "type": "TypeKeyword",
+     "name": "number"
+    }
+   },
+   {
+    "type": "FunctionDeclaration",
+    "id": {
+     "type": "Identifier",
+     "name": "deepest"
+    },
+    "expression": false,
+    "generator": false,
+    "async": false,
+    "params": [
+     {
+      "type": "Identifier",
+      "name": "v",
+      "typeAnnotation": {
+       "type": "TypeKeyword",
+       "name": "unknown"
+      }
+     }
+    ],
+    "body": {
+     "type": "BlockStatement",
+     "body": [
+      {
+       "type": "VariableDeclaration",
+       "declarations": [
+        {
+         "type": "VariableDeclarator",
+         "id": {
+          "type": "Identifier",
+          "name": "items"
+         },
+         "init": {
+          "type": "CallExpression",
+          "callee": {
+           "type": "Identifier",
+           "name": "itemsOf"
+          },
+          "arguments": [
+           {
+            "type": "Identifier",
+            "name": "v"
+           }
+          ],
+          "optional": false
+         }
+        }
+       ],
+       "kind": "const"
+      },
+      {
+       "type": "VariableDeclaration",
+       "declarations": [
+        {
+         "type": "VariableDeclarator",
+         "id": {
+          "type": "Identifier",
+          "name": "most"
+         },
+         "init": {
+          "type": "Literal",
+          "value": 0,
+          "raw": "0"
+         }
+        }
+       ],
+       "kind": "let"
+      },
+      {
+       "type": "ForOfStatement",
+       "await": false,
+       "left": {
+        "type": "VariableDeclaration",
+        "declarations": [
+         {
+          "type": "VariableDeclarator",
+          "id": {
+           "type": "Identifier",
+           "name": "x"
+          },
+          "init": null
+         }
+        ],
+        "kind": "const"
+       },
+       "right": {
+        "type": "Identifier",
+        "name": "items"
+       },
+       "body": {
+        "type": "ExpressionStatement",
+        "expression": {
+         "type": "AssignmentExpression",
+         "operator": "=",
+         "left": {
+          "type": "Identifier",
+          "name": "most"
+         },
+         "right": {
+          "type": "CallExpression",
+          "callee": {
+           "type": "MemberExpression",
+           "object": {
+            "type": "Identifier",
+            "name": "Math"
+           },
+           "property": {
+            "type": "Identifier",
+            "name": "max"
+           },
+           "computed": false,
+           "optional": false
+          },
+          "arguments": [
+           {
+            "type": "Identifier",
+            "name": "most"
+           },
+           {
+            "type": "CallExpression",
+            "callee": {
+             "type": "Identifier",
+             "name": "deepest"
+            },
+            "arguments": [
+             {
+              "type": "Identifier",
+              "name": "x"
+             }
+            ],
+            "optional": false
+           }
+          ],
+          "optional": false
+         }
+        }
+       }
+      },
+      {
+       "type": "ForOfStatement",
+       "await": false,
+       "left": {
+        "type": "VariableDeclaration",
+        "declarations": [
+         {
+          "type": "VariableDeclarator",
+          "id": {
+           "type": "Identifier",
+           "name": "k"
+          },
+          "init": null
+         }
+        ],
+        "kind": "const"
+       },
+       "right": {
+        "type": "CallExpression",
+        "callee": {
+         "type": "Identifier",
+         "name": "keysOf"
+        },
+        "arguments": [
+         {
+          "type": "Identifier",
+          "name": "v"
+         }
+        ],
+        "optional": false
+       },
+       "body": {
+        "type": "ExpressionStatement",
+        "expression": {
+         "type": "AssignmentExpression",
+         "operator": "=",
+         "left": {
+          "type": "Identifier",
+          "name": "most"
+         },
+         "right": {
+          "type": "CallExpression",
+          "callee": {
+           "type": "MemberExpression",
+           "object": {
+            "type": "Identifier",
+            "name": "Math"
+           },
+           "property": {
+            "type": "Identifier",
+            "name": "max"
+           },
+           "computed": false,
+           "optional": false
+          },
+          "arguments": [
+           {
+            "type": "Identifier",
+            "name": "most"
+           },
+           {
+            "type": "CallExpression",
+            "callee": {
+             "type": "Identifier",
+             "name": "deepest"
+            },
+            "arguments": [
+             {
+              "type": "CallExpression",
+              "callee": {
+               "type": "Identifier",
+               "name": "get"
+              },
+              "arguments": [
+               {
+                "type": "Identifier",
+                "name": "v"
+               },
+               {
+                "type": "Identifier",
+                "name": "k"
+               }
+              ],
+              "optional": false
+             }
+            ],
+            "optional": false
+           }
+          ],
+          "optional": false
+         }
+        }
+       }
+      },
+      {
+       "type": "ReturnStatement",
+       "argument": {
+        "type": "ConditionalExpression",
+        "test": {
+         "type": "LogicalExpression",
+         "left": {
+          "type": "BinaryExpression",
+          "left": {
+           "type": "CallExpression",
+           "callee": {
+            "type": "Identifier",
+            "name": "kindOf"
+           },
+           "arguments": [
+            {
+             "type": "Identifier",
+             "name": "v"
+            }
+           ],
+           "optional": false
+          },
+          "operator": "===",
+          "right": {
+           "type": "Literal",
+           "value": "list",
+           "raw": "\"list\""
+          }
+         },
+         "operator": "||",
+         "right": {
+          "type": "BinaryExpression",
+          "left": {
+           "type": "CallExpression",
+           "callee": {
+            "type": "Identifier",
+            "name": "kindOf"
+           },
+           "arguments": [
+            {
+             "type": "Identifier",
+             "name": "v"
+            }
+           ],
+           "optional": false
+          },
+          "operator": "===",
+          "right": {
+           "type": "Literal",
+           "value": "object",
+           "raw": "\"object\""
+          }
+         }
+        },
+        "consequent": {
+         "type": "BinaryExpression",
+         "left": {
+          "type": "Identifier",
+          "name": "most"
+         },
+         "operator": "+",
+         "right": {
+          "type": "Literal",
+          "value": 1,
+          "raw": "1"
+         }
+        },
+        "alternate": {
+         "type": "Literal",
+         "value": 0,
+         "raw": "0"
+        }
+       }
+      }
+     ]
+    },
+    "returnType": {
+     "type": "TypeKeyword",
+     "name": "number"
+    }
+   },
+   {
+    "type": "ExportNamedDeclaration",
+    "declaration": {
+     "type": "VariableDeclaration",
+     "declarations": [
+      {
+       "type": "VariableDeclarator",
+       "id": {
+        "type": "Identifier",
+        "name": "Walk"
+       },
+       "init": {
+        "type": "ObjectExpression",
+        "properties": [
+         {
+          "type": "Property",
+          "method": true,
+          "shorthand": false,
+          "computed": false,
+          "key": {
+           "type": "Identifier",
+           "name": "stats"
+          },
+          "value": {
+           "type": "FunctionExpression",
+           "id": null,
+           "expression": false,
+           "generator": false,
+           "async": false,
+           "params": [
+            {
+             "type": "Identifier",
+             "name": "v",
+             "typeAnnotation": {
+              "type": "TypeKeyword",
+              "name": "unknown"
+             }
+            }
+           ],
+           "body": {
+            "type": "BlockStatement",
+            "body": [
+             {
+              "type": "ReturnStatement",
+              "argument": {
+               "type": "ArrayExpression",
+               "elements": [
+                {
+                 "type": "CallExpression",
+                 "callee": {
+                  "type": "Identifier",
+                  "name": "count"
+                 },
+                 "arguments": [
+                  {
+                   "type": "Identifier",
+                   "name": "v"
+                  }
+                 ],
+                 "optional": false
+                },
+                {
+                 "type": "CallExpression",
+                 "callee": {
+                  "type": "Identifier",
+                  "name": "deepest"
+                 },
+                 "arguments": [
+                  {
+                   "type": "Identifier",
+                   "name": "v"
+                  }
+                 ],
+                 "optional": false
+                }
+               ]
+              }
+             }
+            ]
+           },
+           "returnType": {
+            "type": "TypeArray",
+            "element": {
+             "type": "TypeKeyword",
+             "name": "number"
+            }
+           }
+          },
+          "kind": "init"
+         }
+        ]
+       }
+      }
+     ],
+     "kind": "const"
+    },
+    "specifiers": [],
+    "attributes": []
+   }
+  ]
+ },
+ "printed": "import { get, itemsOf, keysOf, kindOf } from \"app/json\";\nfunction count(v: unknown): number {\n\tconst kind = kindOf(v);\n\tif (kind === \"list\") return 1 + itemsOf(v).reduce((n, x) => n + count(x), 0);\n\tif (kind === \"object\") return 1 + keysOf(v).reduce((n, k) => n + count(get(v, k)), 0);\n\treturn 1;\n}\nfunction deepest(v: unknown): number {\n\tconst items = itemsOf(v);\n\tlet most = 0;\n\tfor (const x of items) most = Math.max(most, deepest(x));\n\tfor (const k of keysOf(v)) most = Math.max(most, deepest(get(v, k)));\n\treturn kindOf(v) === \"list\" || kindOf(v) === \"object\" ? most + 1 : 0;\n}\nexport const Walk = {\n\tstats(v: unknown): number[] {\n\t\treturn [count(v), deepest(v)];\n\t},\n};",
+ "entries": {
+  "Walk.stats": "number[]"
+ },
+ "callGraph": {
+  "count": [
+   "count"
+  ],
+  "deepest": [
+   "deepest"
+  ]
+ },
+ "summaries": {
+  "count": {
+   "params": [
+    {
+     "name": "v",
+     "type": "unknown",
+     "mutable": false
+    }
+   ],
+   "result": "number",
+   "fresh": false
+  },
+  "deepest": {
+   "params": [
+    {
+     "name": "v",
+     "type": "unknown",
+     "mutable": false
+    }
+   ],
+   "result": "number",
+   "fresh": false
+  }
+ },
+ "types": [
+  [
+   220,
+   221,
+   "unknown",
+   "value"
+  ],
+  [
+   249,
+   253,
+   "\"null\" | \"undefined\" | \"boolean\" | \"number\" | \"string\" | \"list\" | \"object\"",
+   "value"
+  ],
+  [
+   256,
+   262,
+   "(value: unknown) => \"null\" | \"undefined\" | \"boolean\" | \"number\" | \"string\" | \"list\" | \"object\"",
+   "value"
+  ],
+  [
+   256,
+   265,
+   "\"null\" | \"undefined\" | \"boolean\" | \"number\" | \"string\" | \"list\" | \"object\"",
+   "value"
+  ],
+  [
+   263,
+   264,
+   "unknown",
+   "value"
+  ],
+  [
+   272,
+   276,
+   "\"null\" | \"undefined\" | \"boolean\" | \"number\" | \"string\" | \"list\" | \"object\"",
+   "value"
+  ],
+  [
+   272,
+   287,
+   "boolean",
+   "value"
+  ],
+  [
+   281,
+   287,
+   "\"list\"",
+   "value"
+  ],
+  [
+   296,
+   297,
+   "1",
+   "value"
+  ],
+  [
+   296,
+   344,
+   "number",
+   "value"
+  ],
+  [
+   300,
+   307,
+   "(value: unknown) => unknown[]",
+   "value"
+  ],
+  [
+   300,
+   344,
+   "number",
+   "value"
+  ],
+  [
+   308,
+   309,
+   "unknown",
+   "value"
+  ],
+  [
+   319,
+   320,
+   "number",
+   "value"
+  ],
+  [
+   322,
+   323,
+   "unknown",
+   "value"
+  ],
+  [
+   328,
+   329,
+   "number",
+   "value"
+  ],
+  [
+   328,
+   340,
+   "number",
+   "value"
+  ],
+  [
+   332,
+   337,
+   "(v: unknown) => number",
+   "value"
+  ],
+  [
+   332,
+   340,
+   "number",
+   "value"
+  ],
+  [
+   338,
+   339,
+   "unknown",
+   "value"
+  ],
+  [
+   342,
+   343,
+   "0",
+   "value"
+  ],
+  [
+   351,
+   355,
+   "\"null\" | \"undefined\" | \"boolean\" | \"number\" | \"string\" | \"object\"",
+   "value"
+  ],
+  [
+   351,
+   368,
+   "boolean",
+   "value"
+  ],
+  [
+   360,
+   368,
+   "\"object\"",
+   "value"
+  ],
+  [
+   377,
+   378,
+   "1",
+   "value"
+  ],
+  [
+   377,
+   432,
+   "number",
+   "value"
+  ],
+  [
+   381,
+   387,
+   "(value: unknown) => string[]",
+   "value"
+  ],
+  [
+   381,
+   432,
+   "number",
+   "value"
+  ],
+  [
+   388,
+   389,
+   "unknown",
+   "value"
+  ],
+  [
+   399,
+   400,
+   "number",
+   "value"
+  ],
+  [
+   402,
+   403,
+   "string",
+   "value"
+  ],
+  [
+   408,
+   409,
+   "number",
+   "value"
+  ],
+  [
+   408,
+   428,
+   "number",
+   "value"
+  ],
+  [
+   412,
+   417,
+   "(v: unknown) => number",
+   "value"
+  ],
+  [
+   412,
+   428,
+   "number",
+   "value"
+  ],
+  [
+   418,
+   421,
+   "(value: unknown, key: string | number) => unknown",
+   "value"
+  ],
+  [
+   418,
+   427,
+   "unknown",
+   "value"
+  ],
+  [
+   422,
+   423,
+   "unknown",
+   "value"
+  ],
+  [
+   425,
+   426,
+   "string",
+   "value"
+  ],
+  [
+   430,
+   431,
+   "0",
+   "value"
+  ],
+  [
+   442,
+   443,
+   "1",
+   "value"
+  ],
+  [
+   464,
+   465,
+   "unknown",
+   "value"
+  ],
+  [
+   493,
+   498,
+   "unknown[]",
+   "read"
+  ],
+  [
+   501,
+   508,
+   "(value: unknown) => unknown[]",
+   "value"
+  ],
+  [
+   501,
+   511,
+   "unknown[]",
+   "read"
+  ],
+  [
+   509,
+   510,
+   "unknown",
+   "value"
+  ],
+  [
+   518,
+   522,
+   "number",
+   "value"
+  ],
+  [
+   525,
+   526,
+   "0",
+   "value"
+  ],
+  [
+   540,
+   541,
+   "unknown",
+   "value"
+  ],
+  [
+   545,
+   550,
+   "unknown[]",
+   "read"
+  ],
+  [
+   552,
+   556,
+   "number",
+   "value"
+  ],
+  [
+   559,
+   563,
+   "the module Math",
+   "value"
+  ],
+  [
+   559,
+   585,
+   "number",
+   "value"
+  ],
+  [
+   568,
+   572,
+   "number",
+   "value"
+  ],
+  [
+   574,
+   581,
+   "(v: unknown) => number",
+   "value"
+  ],
+  [
+   574,
+   584,
+   "number",
+   "value"
+  ],
+  [
+   582,
+   583,
+   "unknown",
+   "value"
+  ],
+  [
+   599,
+   600,
+   "string",
+   "value"
+  ],
+  [
+   604,
+   610,
+   "(value: unknown) => string[]",
+   "value"
+  ],
+  [
+   604,
+   613,
+   "string[]",
+   "fresh"
+  ],
+  [
+   611,
+   612,
+   "unknown",
+   "value"
+  ],
+  [
+   615,
+   619,
+   "number",
+   "value"
+  ],
+  [
+   622,
+   626,
+   "the module Math",
+   "value"
+  ],
+  [
+   622,
+   656,
+   "number",
+   "value"
+  ],
+  [
+   631,
+   635,
+   "number",
+   "value"
+  ],
+  [
+   637,
+   644,
+   "(v: unknown) => number",
+   "value"
+  ],
+  [
+   637,
+   655,
+   "number",
+   "value"
+  ],
+  [
+   645,
+   648,
+   "(value: unknown, key: string | number) => unknown",
+   "value"
+  ],
+  [
+   645,
+   654,
+   "unknown",
+   "value"
+  ],
+  [
+   649,
+   650,
+   "unknown",
+   "value"
+  ],
+  [
+   652,
+   653,
+   "string",
+   "value"
+  ],
+  [
+   666,
+   672,
+   "(value: unknown) => \"null\" | \"undefined\" | \"boolean\" | \"number\" | \"string\" | \"list\" | \"object\"",
+   "value"
+  ],
+  [
+   666,
+   675,
+   "\"null\" | \"undefined\" | \"boolean\" | \"number\" | \"string\" | \"list\" | \"object\"",
+   "value"
+  ],
+  [
+   666,
+   686,
+   "boolean",
+   "value"
+  ],
+  [
+   666,
+   712,
+   "boolean",
+   "value"
+  ],
+  [
+   666,
+   727,
+   "number",
+   "value"
+  ],
+  [
+   673,
+   674,
+   "unknown",
+   "value"
+  ],
+  [
+   680,
+   686,
+   "\"list\"",
+   "value"
+  ],
+  [
+   690,
+   696,
+   "(value: unknown) => \"null\" | \"undefined\" | \"boolean\" | \"number\" | \"string\" | \"list\" | \"object\"",
+   "value"
+  ],
+  [
+   690,
+   699,
+   "\"null\" | \"undefined\" | \"boolean\" | \"number\" | \"string\" | \"list\" | \"object\"",
+   "value"
+  ],
+  [
+   690,
+   712,
+   "boolean",
+   "value"
+  ],
+  [
+   697,
+   698,
+   "unknown",
+   "value"
+  ],
+  [
+   704,
+   712,
+   "\"object\"",
+   "value"
+  ],
+  [
+   715,
+   719,
+   "number",
+   "value"
+  ],
+  [
+   715,
+   723,
+   "number",
+   "value"
+  ],
+  [
+   722,
+   723,
+   "1",
+   "value"
+  ],
+  [
+   726,
+   727,
+   "0",
+   "value"
+  ],
+  [
+   745,
+   749,
+   "{}",
+   "read"
+  ],
+  [
+   761,
+   762,
+   "unknown",
+   "value"
+  ],
+  [
+   794,
+   816,
+   "number[]",
+   "fresh"
+  ],
+  [
+   795,
+   800,
+   "(v: unknown) => number",
+   "value"
+  ],
+  [
+   795,
+   803,
+   "number",
+   "value"
+  ],
+  [
+   801,
+   802,
+   "unknown",
+   "value"
+  ],
+  [
+   805,
+   812,
+   "(v: unknown) => number",
+   "value"
+  ],
+  [
+   805,
+   815,
+   "number",
+   "value"
+  ],
+  [
+   813,
+   814,
+   "unknown",
+   "value"
+  ]
+ ],
+ "outcome": {
+  "kind": "finished",
+  "value": [
+   7,
+   3
+  ]
+ },
+ "steps": 416,
+ "after": [
+  {
+   "a": [
+    1,
+    2,
+    {
+     "b": null
+    }
+   ],
+   "c": "x"
+  }
+ ]
+}

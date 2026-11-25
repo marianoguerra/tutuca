@@ -35,8 +35,8 @@ export const FEATURES = Object.freeze({
 	"default-export": byDesign("export default and export lists", "an export is a declaration"),
 	"namespace-import": byDesign("import * and side-effect imports", "an import names what it takes"),
 	"recursive-call": byDesign(
-		"functions that call themselves, directly or through others",
-		"a program must terminate: the calls between a module's functions can't form a cycle",
+		"functions that call each other in a cycle, or themselves on what isn't a part of a parameter",
+		"a program must terminate: a function calls itself only on a part of one of its parameters, and the calls between a module's functions form no other cycle",
 	),
 	// Statements.
 	"const-declaration": core("const declarations"),
@@ -400,6 +400,8 @@ export const METHODS = Object.freeze({
 		slice: { sig: "(start?: number, end?: number) => string" },
 		at: { sig: "(index: number) => string | undefined" },
 		replaceAll: { sig: "(search: string, replacement: string) => string" },
+		padStart: { sig: "(length: number, fill?: string) => string" },
+		padEnd: { sig: "(length: number, fill?: string) => string" },
 	}),
 	number: Object.freeze({
 		toFixed: { sig: "(digits: number) => string" },

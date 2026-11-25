@@ -36,7 +36,15 @@ export const primitive = (name) => PRIMITIVES[name];
 
 export const lit = (value) => ({ k: "lit", value });
 export const list = (elem, mut = false, deep = true) => ({ k: "list", elem, mut, deep });
-export const tuple = (elems, mut = false, deep = true) => ({ k: "tuple", elems, mut, deep });
+// A tuple's first required elements must be there; the rest (written e?) may be missing.
+export const tuple = (elems, mut = false, deep = true, required = elems.length) => ({
+	k: "tuple",
+	elems,
+	mut,
+	deep,
+	required,
+});
+export const requiredOf = (t) => t.required ?? t.elems.length;
 export const dict = (value, mut = false, deep = true) => ({ k: "dict", value, mut, deep });
 // fields: name -> { type, optional, readonly }; methods: name -> sigs.
 export const record = (name, fields, methods = {}, mut = false, deep = true) => ({
@@ -67,7 +75,11 @@ export const withMut = (t, m) => {
 };
 const inner = (container, t) => (container.deep ? withMut(t, container.mut) : t);
 export const elemOf = (t) => inner(t, t.elem);
-export const tupleElemOf = (t, i) => inner(t, t.elems[i]);
+// What a tuple's element reads as: undefined too when it is optional.
+export const tupleElemOf = (t, i) =>
+	i >= requiredOf(t) ? union([inner(t, t.elems[i]), UNDEFINED]) : inner(t, t.elems[i]);
+// A tuple's element as written, without the undefined an optional one may be.
+export const tupleItemOf = (t, i) => inner(t, t.elems[i]);
 export const dictValueOf = (t) => inner(t, t.value);
 // The type a field reads as: its type, or undefined too when it's optional.
 export const fieldTypeOf = (t, field) => {
@@ -230,7 +242,12 @@ export const typeToString = (t) => {
 			return needsParens(t.elem) ? `(${e})[]` : `${e}[]`;
 		}
 		case "tuple":
-			return `[${t.elems.map(typeToString).join(", ")}]`;
+			return `[${t.elems
+				.map((e, i) => {
+					if (i < requiredOf(t)) return typeToString(e);
+					return needsParens(e) ? `(${typeToString(e)})?` : `${typeToString(e)}?`;
+				})
+				.join(", ")}]`;
 		case "dict":
 			return `{ [key: string]: ${typeToString(t.value)} }`;
 		case "record": {
@@ -367,9 +384,11 @@ export class Relation {
 					return s.elems.every((_, i) => this.assignable(tupleElemOf(s, i), elemOf(t)));
 				return false;
 			case "tuple":
+				// As many elements as it needs and no more than it has room for, each fitting.
 				return (
 					s.k === "tuple" &&
-					s.elems.length === t.elems.length &&
+					s.elems.length <= t.elems.length &&
+					requiredOf(s) >= requiredOf(t) &&
 					s.elems.every((_, i) => this.assignable(tupleElemOf(s, i), tupleElemOf(t, i)))
 				);
 			case "dict":

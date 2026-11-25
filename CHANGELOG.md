@@ -4,6 +4,18 @@
 
 ### Added
 
+- **pure-js 0.3.0**, in tutuca and tutuca-wasm:
+  - Structural recursion: a function may call itself on a strict part of a parameter
+    (`p.f`, `p[k]`, an item of a list of it, or what a host member declared a part gives:
+    tutuca/data's `get` and `itemsOf`), at most 100 calls deep.
+  - A method common to a union's members, with one signature.
+  - Optional tuple elements (`[A, B?]`).
+  - `[]` and `{}` take the type expected.
+  - `Math.sqrt`, `Number.NaN`, `Object.is`, `String(unknown)`, `padStart`/`padEnd`.
+  - In the MoonBit port, lone surrogates in strings.
+- **A message's trailing args may be optional.** A pure-tutuca handler's `[a, b = 1]: [string,
+  number?]` leaves `b` out of a send; a handler spec's `required` says how many args a send must
+  give (all, when not said), in both runtimes.
 - **The demo shell (`demos/shell/`).** A demo's `main.js` is its components and root:
   `demo(dir, { components, make })` gives it a dev Host, the demo bar made from its entry in
   `demos/demos.js` (its description one line, Show more opens the rest; `help` for what the

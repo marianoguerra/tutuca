@@ -1,3 +1,3 @@
 // @handler TodoList []
 // @expect unknown-method
-function (next) { next.text = this.text.padStart(10); }
+function (next) { next.text = this.text.normalize("NFC"); }

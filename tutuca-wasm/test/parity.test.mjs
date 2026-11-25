@@ -437,3 +437,14 @@ describe("tutuca-wasm reads another module's helpers and constants as tutuca doe
 			["retitle", [""]],
 		]));
 });
+
+describe("tutuca-wasm runs pure-js's recursion and optional args as tutuca does", () => {
+	test("json-walk: a helper recursing on parts of a JSON value, an optional argument left out", () =>
+		walk(["json-walk"], "JsonWalk", {}, [
+			["load", [[[[1]], [2, [3, [4]]]], "deep"]],
+			["load", [{ k: "v" }]],
+			["load", ["plain", "x", "extra"]],
+			["load", []],
+			["load", [[], 4]],
+		]));
+});

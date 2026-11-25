@@ -1,0 +1,580 @@
+{
+ "exit": 0,
+ "stage": null,
+ "codes": [],
+ "tree": {
+  "type": "PureModule",
+  "items": [
+   {
+    "type": "ExportNamedDeclaration",
+    "declaration": {
+     "type": "TypeAlias",
+     "id": {
+      "type": "Identifier",
+      "name": "Env"
+     },
+     "typeAnnotation": {
+      "type": "TypeObject",
+      "members": [
+       {
+        "type": "TypeIndex",
+        "keyName": "name",
+        "key": {
+         "type": "TypeKeyword",
+         "name": "string"
+        },
+        "value": {
+         "type": "TypeKeyword",
+         "name": "number"
+        }
+       }
+      ]
+     }
+    },
+    "specifiers": [],
+    "attributes": []
+   },
+   {
+    "type": "ExportNamedDeclaration",
+    "declaration": {
+     "type": "InterfaceDeclaration",
+     "id": {
+      "type": "Identifier",
+      "name": "Num"
+     },
+     "body": {
+      "type": "TypeObject",
+      "members": [
+       {
+        "type": "TypeProperty",
+        "name": "kind",
+        "optional": false,
+        "readonly": false,
+        "value": {
+         "type": "TypeLiteral",
+         "value": "num"
+        }
+       },
+       {
+        "type": "TypeProperty",
+        "name": "value",
+        "optional": false,
+        "readonly": false,
+        "value": {
+         "type": "TypeKeyword",
+         "name": "number"
+        }
+       },
+       {
+        "type": "TypeMethod",
+        "name": "evaluate",
+        "optional": false,
+        "typeParams": [],
+        "params": [
+         {
+          "type": "TypeParam",
+          "name": "env",
+          "optional": false,
+          "rest": false,
+          "value": {
+           "type": "TypeRef",
+           "name": "Env",
+           "args": []
+          }
+         }
+        ],
+        "result": {
+         "type": "TypeKeyword",
+         "name": "number"
+        }
+       }
+      ]
+     }
+    },
+    "specifiers": [],
+    "attributes": []
+   },
+   {
+    "type": "ExportNamedDeclaration",
+    "declaration": {
+     "type": "InterfaceDeclaration",
+     "id": {
+      "type": "Identifier",
+      "name": "Ref"
+     },
+     "body": {
+      "type": "TypeObject",
+      "members": [
+       {
+        "type": "TypeProperty",
+        "name": "kind",
+        "optional": false,
+        "readonly": false,
+        "value": {
+         "type": "TypeLiteral",
+         "value": "ref"
+        }
+       },
+       {
+        "type": "TypeProperty",
+        "name": "name",
+        "optional": false,
+        "readonly": false,
+        "value": {
+         "type": "TypeKeyword",
+         "name": "string"
+        }
+       },
+       {
+        "type": "TypeMethod",
+        "name": "evaluate",
+        "optional": false,
+        "typeParams": [],
+        "params": [
+         {
+          "type": "TypeParam",
+          "name": "env",
+          "optional": false,
+          "rest": false,
+          "value": {
+           "type": "TypeRef",
+           "name": "Env",
+           "args": []
+          }
+         }
+        ],
+        "result": {
+         "type": "TypeKeyword",
+         "name": "number"
+        }
+       }
+      ]
+     }
+    },
+    "specifiers": [],
+    "attributes": []
+   },
+   {
+    "type": "ExportNamedDeclaration",
+    "declaration": {
+     "type": "TypeAlias",
+     "id": {
+      "type": "Identifier",
+      "name": "Expr"
+     },
+     "typeAnnotation": {
+      "type": "TypeUnion",
+      "types": [
+       {
+        "type": "TypeRef",
+        "name": "Num",
+        "args": []
+       },
+       {
+        "type": "TypeRef",
+        "name": "Ref",
+        "args": []
+       }
+      ]
+     }
+    },
+    "specifiers": [],
+    "attributes": []
+   },
+   {
+    "type": "FunctionDeclaration",
+    "id": {
+     "type": "Identifier",
+     "name": "twice"
+    },
+    "expression": false,
+    "generator": false,
+    "async": false,
+    "params": [
+     {
+      "type": "Identifier",
+      "name": "e",
+      "typeAnnotation": {
+       "type": "TypeRef",
+       "name": "Readonly",
+       "args": [
+        {
+         "type": "TypeRef",
+         "name": "Expr",
+         "args": []
+        }
+       ]
+      }
+     },
+     {
+      "type": "Identifier",
+      "name": "env",
+      "typeAnnotation": {
+       "type": "TypeRef",
+       "name": "Readonly",
+       "args": [
+        {
+         "type": "TypeRef",
+         "name": "Env",
+         "args": []
+        }
+       ]
+      }
+     }
+    ],
+    "body": {
+     "type": "BlockStatement",
+     "body": [
+      {
+       "type": "ReturnStatement",
+       "argument": {
+        "type": "BinaryExpression",
+        "left": {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "e"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "evaluate"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "Identifier",
+           "name": "env"
+          }
+         ],
+         "optional": false
+        },
+        "operator": "*",
+        "right": {
+         "type": "Literal",
+         "value": 2,
+         "raw": "2"
+        }
+       }
+      }
+     ]
+    },
+    "returnType": {
+     "type": "TypeKeyword",
+     "name": "number"
+    }
+   },
+   {
+    "type": "ExportNamedDeclaration",
+    "declaration": {
+     "type": "VariableDeclaration",
+     "declarations": [
+      {
+       "type": "VariableDeclarator",
+       "id": {
+        "type": "Identifier",
+        "name": "Calc"
+       },
+       "init": {
+        "type": "ObjectExpression",
+        "properties": [
+         {
+          "type": "Property",
+          "method": true,
+          "shorthand": false,
+          "computed": false,
+          "key": {
+           "type": "Identifier",
+           "name": "total"
+          },
+          "value": {
+           "type": "FunctionExpression",
+           "id": null,
+           "expression": false,
+           "generator": false,
+           "async": false,
+           "params": [
+            {
+             "type": "Identifier",
+             "name": "es",
+             "typeAnnotation": {
+              "type": "TypeRef",
+              "name": "Readonly",
+              "args": [
+               {
+                "type": "TypeArray",
+                "element": {
+                 "type": "TypeRef",
+                 "name": "Expr",
+                 "args": []
+                }
+               }
+              ]
+             }
+            },
+            {
+             "type": "Identifier",
+             "name": "env",
+             "typeAnnotation": {
+              "type": "TypeRef",
+              "name": "Readonly",
+              "args": [
+               {
+                "type": "TypeRef",
+                "name": "Env",
+                "args": []
+               }
+              ]
+             }
+            }
+           ],
+           "body": {
+            "type": "BlockStatement",
+            "body": [
+             {
+              "type": "ReturnStatement",
+              "argument": {
+               "type": "CallExpression",
+               "callee": {
+                "type": "MemberExpression",
+                "object": {
+                 "type": "Identifier",
+                 "name": "es"
+                },
+                "property": {
+                 "type": "Identifier",
+                 "name": "reduce"
+                },
+                "computed": false,
+                "optional": false
+               },
+               "arguments": [
+                {
+                 "type": "ArrowFunctionExpression",
+                 "id": null,
+                 "expression": true,
+                 "generator": false,
+                 "async": false,
+                 "params": [
+                  {
+                   "type": "Identifier",
+                   "name": "n"
+                  },
+                  {
+                   "type": "Identifier",
+                   "name": "e"
+                  }
+                 ],
+                 "body": {
+                  "type": "BinaryExpression",
+                  "left": {
+                   "type": "Identifier",
+                   "name": "n"
+                  },
+                  "operator": "+",
+                  "right": {
+                   "type": "CallExpression",
+                   "callee": {
+                    "type": "Identifier",
+                    "name": "twice"
+                   },
+                   "arguments": [
+                    {
+                     "type": "Identifier",
+                     "name": "e"
+                    },
+                    {
+                     "type": "Identifier",
+                     "name": "env"
+                    }
+                   ],
+                   "optional": false
+                  }
+                 }
+                },
+                {
+                 "type": "Literal",
+                 "value": 0,
+                 "raw": "0"
+                }
+               ],
+               "optional": false
+              }
+             }
+            ]
+           },
+           "returnType": {
+            "type": "TypeKeyword",
+            "name": "number"
+           }
+          },
+          "kind": "init"
+         }
+        ]
+       }
+      }
+     ],
+     "kind": "const"
+    },
+    "specifiers": [],
+    "attributes": []
+   }
+  ]
+ },
+ "printed": "export type Env = { [name: string]: number };\nexport interface Num { kind: \"num\"; value: number; evaluate(env: Env): number }\nexport interface Ref { kind: \"ref\"; name: string; evaluate(env: Env): number }\nexport type Expr = Num | Ref;\nfunction twice(e: Readonly<Expr>, env: Readonly<Env>): number {\n\treturn e.evaluate(env) * 2;\n}\nexport const Calc = {\n\ttotal(es: Readonly<Expr[]>, env: Readonly<Env>): number {\n\t\treturn es.reduce((n, e) => n + twice(e, env), 0);\n\t},\n};",
+ "entries": {
+  "Calc.total": "number"
+ },
+ "callGraph": {
+  "twice": []
+ },
+ "summaries": {
+  "twice": {
+   "params": [
+    {
+     "name": "e",
+     "type": "Expr",
+     "mutable": false
+    },
+    {
+     "name": "env",
+     "type": "Env",
+     "mutable": false
+    }
+   ],
+   "result": "number",
+   "fresh": false
+  }
+ },
+ "types": [
+  [
+   336,
+   337,
+   "Expr",
+   "read"
+  ],
+  [
+   355,
+   358,
+   "Env",
+   "read"
+  ],
+  [
+   393,
+   394,
+   "Expr",
+   "read"
+  ],
+  [
+   393,
+   408,
+   "number",
+   "value"
+  ],
+  [
+   393,
+   412,
+   "number",
+   "value"
+  ],
+  [
+   404,
+   407,
+   "Env",
+   "read"
+  ],
+  [
+   411,
+   412,
+   "2",
+   "value"
+  ],
+  [
+   429,
+   433,
+   "{}",
+   "read"
+  ],
+  [
+   445,
+   447,
+   "Expr[]",
+   "read"
+  ],
+  [
+   467,
+   470,
+   "Env",
+   "read"
+  ],
+  [
+   506,
+   508,
+   "Expr[]",
+   "read"
+  ],
+  [
+   506,
+   547,
+   "number",
+   "value"
+  ],
+  [
+   517,
+   518,
+   "number",
+   "value"
+  ],
+  [
+   520,
+   521,
+   "Expr",
+   "read"
+  ],
+  [
+   526,
+   527,
+   "number",
+   "value"
+  ],
+  [
+   526,
+   543,
+   "number",
+   "value"
+  ],
+  [
+   530,
+   535,
+   "(e: Expr, env: Env) => number",
+   "value"
+  ],
+  [
+   530,
+   543,
+   "number",
+   "value"
+  ],
+  [
+   536,
+   537,
+   "Expr",
+   "read"
+  ],
+  [
+   539,
+   542,
+   "Env",
+   "read"
+  ],
+  [
+   545,
+   546,
+   "0",
+   "value"
+  ]
+ ]
+}

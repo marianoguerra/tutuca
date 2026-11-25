@@ -435,11 +435,20 @@ describe("componentModule", () => {
 			["immutable-target"],
 		);
 	});
-	test("a helper that recurses doesn't load", () => {
-		const bad = todoSource.replace("if (!item.done) n += 1;", "if (!item.done) n += open(items);");
+	test("a helper that recurses on what isn't a part of its argument doesn't load", () => {
+		const itself = todoSource.replace(
+			"if (!item.done) n += 1;",
+			"if (!item.done) n += open(items);",
+		);
+		const mutual = todoSource
+			.replace("if (!item.done) n += 1;", "if (!item.done) n += again(items);")
+			.replace(
+				"function open(",
+				"function again(items: Readonly<Item[]>): number {\n\treturn open(items);\n}\nfunction open(",
+			);
 		assert.deepEqual(
-			componentModule(bad).diagnostics.map((d) => d.code),
-			["recursive-call"],
+			[itself, mutual].map((s) => componentModule(s).diagnostics.map((d) => d.code)),
+			[["recursive-argument"], ["recursive-call"]],
 		);
 	});
 });

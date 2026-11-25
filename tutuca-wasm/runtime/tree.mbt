@@ -227,6 +227,7 @@ fn World::deliver(self : World, task : Task) -> Unit {
         Some({
           name: task.name,
           args: None,
+          required: 0,
           pure: false,
           swap: false,
           pre: false,

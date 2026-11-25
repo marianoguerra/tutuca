@@ -25,6 +25,8 @@ extern "wasm" fn env_uuid() -> String = "tutuca" "uuid"
 priv struct Handler {
   name : String
   args : Array[Type]?
+  /// How many args a send must give; the rest may be left out.
+  required : Int
   pure : Bool
   swap : Bool
   pre : Bool
@@ -372,13 +374,22 @@ fn Scope::arg_issues(
   types : Array[Type]?,
   args : Array[Val],
   owner : Val,
+  required? : Int,
 ) -> Array[String] {
   guard types is Some(types) else { return [] }
-  if args.length() != types.length() {
+  let required = required.unwrap_or(types.length())
+  if args.length() < required || args.length() > types.length() {
     return ["args"]
   }
   let issues = []
   for i, t in types {
+    // An arg after the required ones may be left out.
+    if i >= args.length() {
+      break
+    }
+    if i >= required && is_undefined(args[i]) {
+      continue
+    }
     if !t.is_valid(args[i], scope_of(owner), Some(owner)) {
       issues.push("arg:\{i}")
     }
@@ -396,7 +407,7 @@ fn Scope::call_issues(
   prev : Val,
   args : Val,
 ) -> Array[String] {
-  let issues = self.arg_issues(handler.args, items(args), prev)
+  let issues = self.arg_issues(handler.args, items(args), prev, required=handler.required)
   let at = "\{spec.at}.on.\{handler.name}"
   if handler.pre && !holds("\{at}.pre", prev, [prev, args, obj_new()]) {
     issues.push("pre")
@@ -588,7 +599,7 @@ fn Scope::apply(self : Scope, c : Val, name : String, args : Array[Val]) -> Val 
   let prev = if is_draft { v_freeze(v_copy(c)) } else { c }
   let at = "\{spec.at}.on.\{name}"
   let arg_list = list_of(args)
-  let issues = self.arg_issues(handler.args, args, prev)
+  let issues = self.arg_issues(handler.args, args, prev, required=handler.required)
   if issues.length() > 0 {
     fail(spec.name, issues)
   }
@@ -931,9 +942,15 @@ fn compile_spec(d : Map[String, Json], tag : String) -> Spec raise Fault {
           }
           _ => None
         }
+        let required = match (h.get("required"), args) {
+          (Some(Number(n, ..)), _) => n.to_int()
+          (_, Some(ts)) => ts.length()
+          _ => 0
+        }
         on[k] = {
           name: k,
           args,
+          required,
           pure: h.get("pure") is Some(True),
           swap: h.get("swap") is Some(True),
           pre: h.get("pre") is Some(True),
@@ -1414,7 +1431,12 @@ pub fn tw_message_problem(name : String, args : String, to : String) -> String {
   guard spec.on.get(name) is Some(handler) else { return "unknown" }
   let given = @json.parse(args) catch { _ => Json::array([]) }
   let list = scope_of(instance).hydrate(given) catch { _ => from_json(given) }
-  let issues = world.scope.arg_issues(handler.args, items(list), instance)
+  let issues = world.scope.arg_issues(
+    handler.args,
+    items(list),
+    instance,
+    required=handler.required,
+  )
   if issues.length() > 0 {
     return issues[0]
   }

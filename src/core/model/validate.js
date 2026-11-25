@@ -17,12 +17,14 @@ export const brokenInvariants = (instance) => {
 	const { invariants } = specOf(instance);
 	return Object.keys(invariants).filter((name) => !holds(() => invariants[name].call(instance)));
 };
-// The ways args don't match types: "args" for their count, "arg:<i>" for one's type.
-export const argIssues = (types, args, scope, owner) => {
+// The ways args don't match types: "args" for their count, "arg:<i>" for one's type. The
+// first required must be given; those after may be left out (or be undefined).
+export const argIssues = (types, args, scope, owner, required = types?.length) => {
 	if (types === undefined) return [];
-	if (args.length !== types.length) return ["args"];
+	if (args.length < required || args.length > types.length) return ["args"];
 	const issues = [];
 	types.forEach((type, i) => {
+		if (i >= required && args[i] === undefined) return;
 		if (!type.isValid(args[i], scope, owner)) issues.push(`arg:${i}`);
 	});
 	return issues;
@@ -38,7 +40,7 @@ export const postHolds = (handler, prev, next, args, info) =>
 // doesn't run a pure message that has them (contract.js).
 export const callIssues = (handler, prev, args, info) => {
 	const scope = scopeOf(prev);
-	const issues = argIssues(handler.args, args, scope, prev);
+	const issues = argIssues(handler.args, args, scope, prev, handler.required);
 	if (
 		handler.sourceKey !== undefined &&
 		info.sourceKey !== undefined &&
@@ -54,7 +56,7 @@ export const callIssues = (handler, prev, args, info) => {
 // info is { sourceKey, emitted } from the MessageContext it ran in.
 export const messageIssues = (handler, prev, next, args, info) => {
 	const scope = scopeOf(prev);
-	const issues = argIssues(handler.args, args, scope, prev);
+	const issues = argIssues(handler.args, args, scope, prev, handler.required);
 	const { sourceKey, emitted } = info;
 	if (handler.sourceKey !== undefined && !handler.sourceKey.isValid(sourceKey, scope, prev)) {
 		issues.push("sourceKey");

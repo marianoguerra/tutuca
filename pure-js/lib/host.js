@@ -9,6 +9,7 @@
 //     functions: { String: "(value: number) => string" },           // names called as is
 //     nondeterministic: ["Ctx.uuid"],     // results that depend on more than the arguments
 //     fresh: ["Object.fromEntries"],      // results the program may change
+//     parts: ["Data.get"],                // results that are a part of the first argument
 //     imports: { "app/view": "View" },    // what a module imports from a specifier: a module's members
 //   }, { "Math.max": Math.max, String })  // implementations, by qualified name
 //
@@ -41,6 +42,7 @@ export class Host {
 			functions: { ...(declaration.functions ?? {}) },
 			nondeterministic: [...(declaration.nondeterministic ?? [])],
 			fresh: [...(declaration.fresh ?? [])],
+			parts: [...(declaration.parts ?? [])],
 			imports: { ...(declaration.imports ?? {}) },
 		};
 		this.declaration = d;
@@ -64,6 +66,9 @@ export class Host {
 		}
 		this.nondeterministic = new Set(d.nondeterministic);
 		this.fresh = new Set(d.fresh);
+		// What a function may call itself on (spec/types.md, Termination): a part of the value
+		// given, as a field of it is.
+		this.parts = new Set(d.parts);
 		for (const [spec, m] of Object.entries(d.imports))
 			if (!this.modules.has(m))
 				throw new Error(
@@ -96,6 +101,7 @@ export class Host {
 				functions: { ...d.functions, ...(more.functions ?? {}) },
 				nondeterministic: [...d.nondeterministic, ...(more.nondeterministic ?? [])],
 				fresh: [...d.fresh, ...(more.fresh ?? [])],
+				parts: [...d.parts, ...(more.parts ?? [])],
 				imports: { ...d.imports, ...(more.imports ?? {}) },
 			},
 			{ ...this.implementations, ...implementations },
@@ -128,8 +134,16 @@ export class Host {
 				return T.lit(node.value);
 			case "TypeArray":
 				return T.list(to(node.element));
-			case "TypeTuple":
-				return T.tuple(node.elements.map(to));
+			case "TypeTuple": {
+				// The elements after the first optional one are optional too (the parser says so).
+				const at = node.elements.findIndex((e) => e.type === "TypeOptional");
+				return T.tuple(
+					node.elements.map((e) => to(e.type === "TypeOptional" ? e.element : e)),
+					false,
+					true,
+					at === -1 ? node.elements.length : at,
+				);
+			}
 			case "TypeUnion":
 				return T.union(node.types.map(to));
 			case "TypeReadonly":

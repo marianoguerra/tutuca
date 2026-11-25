@@ -1,0 +1,270 @@
+{
+ "exit": 0,
+ "stage": null,
+ "codes": [],
+ "returnType": "unknown",
+ "tree": {
+  "type": "PureProgram",
+  "form": "function",
+  "name": null,
+  "function": {
+   "type": "FunctionExpression",
+   "id": null,
+   "expression": false,
+   "generator": false,
+   "async": false,
+   "params": [
+    {
+     "type": "Identifier",
+     "name": "next"
+    }
+   ],
+   "body": {
+    "type": "BlockStatement",
+    "body": [
+     {
+      "type": "ExpressionStatement",
+      "expression": {
+       "type": "AssignmentExpression",
+       "operator": "=",
+       "left": {
+        "type": "MemberExpression",
+        "object": {
+         "type": "Identifier",
+         "name": "next"
+        },
+        "property": {
+         "type": "Identifier",
+         "name": "items"
+        },
+        "computed": false,
+        "optional": false
+       },
+       "right": {
+        "type": "ArrayExpression",
+        "elements": []
+       }
+      }
+     },
+     {
+      "type": "ExpressionStatement",
+      "expression": {
+       "type": "AssignmentExpression",
+       "operator": "=",
+       "left": {
+        "type": "MemberExpression",
+        "object": {
+         "type": "Identifier",
+         "name": "next"
+        },
+        "property": {
+         "type": "Identifier",
+         "name": "tags"
+        },
+        "computed": false,
+        "optional": false
+       },
+       "right": {
+        "type": "ObjectExpression",
+        "properties": []
+       }
+      }
+     },
+     {
+      "type": "VariableDeclaration",
+      "declarations": [
+       {
+        "type": "VariableDeclarator",
+        "id": {
+         "type": "Identifier",
+         "name": "picked",
+         "typeAnnotation": {
+          "type": "TypeUnion",
+          "types": [
+           {
+            "type": "TypeArray",
+            "element": {
+             "type": "TypeRef",
+             "name": "Item",
+             "args": []
+            }
+           },
+           {
+            "type": "TypeKeyword",
+            "name": "null"
+           }
+          ]
+         }
+        },
+        "init": {
+         "type": "ArrayExpression",
+         "elements": []
+        }
+       }
+      ],
+      "kind": "const"
+     },
+     {
+      "type": "VariableDeclaration",
+      "declarations": [
+       {
+        "type": "VariableDeclarator",
+        "id": {
+         "type": "Identifier",
+         "name": "text"
+        },
+        "init": {
+         "type": "LogicalExpression",
+         "left": {
+          "type": "CallExpression",
+          "callee": {
+           "type": "MemberExpression",
+           "object": {
+            "type": "Identifier",
+            "name": "JSON"
+           },
+           "property": {
+            "type": "Identifier",
+            "name": "stringify"
+           },
+           "computed": false,
+           "optional": false
+          },
+          "arguments": [
+           {
+            "type": "ObjectExpression",
+            "properties": [
+             {
+              "type": "Property",
+              "method": false,
+              "shorthand": false,
+              "computed": false,
+              "key": {
+               "type": "Identifier",
+               "name": "none"
+              },
+              "value": {
+               "type": "ArrayExpression",
+               "elements": []
+              },
+              "kind": "init"
+             },
+             {
+              "type": "Property",
+              "method": false,
+              "shorthand": false,
+              "computed": false,
+              "key": {
+               "type": "Identifier",
+               "name": "nested"
+              },
+              "value": {
+               "type": "ArrayExpression",
+               "elements": [
+                {
+                 "type": "ArrayExpression",
+                 "elements": []
+                },
+                {
+                 "type": "ObjectExpression",
+                 "properties": []
+                }
+               ]
+              },
+              "kind": "init"
+             },
+             {
+              "type": "Property",
+              "method": false,
+              "shorthand": true,
+              "computed": false,
+              "key": {
+               "type": "Identifier",
+               "name": "picked"
+              },
+              "value": {
+               "type": "Identifier",
+               "name": "picked"
+              },
+              "kind": "init"
+             }
+            ]
+           }
+          ],
+          "optional": false
+         },
+         "operator": "??",
+         "right": {
+          "type": "Literal",
+          "value": "",
+          "raw": "\"\""
+         }
+        }
+       }
+      ],
+      "kind": "const"
+     },
+     {
+      "type": "ReturnStatement",
+      "argument": {
+       "type": "ObjectExpression",
+       "properties": [
+        {
+         "type": "Property",
+         "method": false,
+         "shorthand": true,
+         "computed": false,
+         "key": {
+          "type": "Identifier",
+          "name": "text"
+         },
+         "value": {
+          "type": "Identifier",
+          "name": "text"
+         },
+         "kind": "init"
+        },
+        {
+         "type": "Property",
+         "method": false,
+         "shorthand": false,
+         "computed": false,
+         "key": {
+          "type": "Identifier",
+          "name": "list"
+         },
+         "value": {
+          "type": "ArrayExpression",
+          "elements": []
+         },
+         "kind": "init"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ },
+ "printed": "function (next) {\n\tnext.items = [];\n\tnext.tags = {};\n\tconst picked: Item[] | null = [];\n\tconst text = JSON.stringify({ none: [], nested: [[], {}], picked }) ?? \"\";\n\treturn { text, list: [] };\n}",
+ "outcome": {
+  "kind": "finished",
+  "value": {
+   "text": "{\"none\":[],\"nested\":[[],{}],\"picked\":[]}",
+   "list": []
+  }
+ },
+ "steps": 24,
+ "after": [
+  {
+   "text": " Buy milk ",
+   "count": 2,
+   "items": [],
+   "filter": "all",
+   "selected": null,
+   "tags": {},
+   "left": 1
+  }
+ ],
+ "calls": []
+}
