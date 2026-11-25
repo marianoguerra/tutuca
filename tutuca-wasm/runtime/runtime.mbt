@@ -623,6 +623,20 @@ fn Scope::apply(self : Scope, c : Val, name : String, args : Array[Val]) -> Val 
 }
 
 ///|
+/// tutuca.applyNamed: apply's result as a value, { ok: the component after
+/// it } or { err: what its error says }, never a throw. It changes nothing it
+/// is given: a draft is applied as it is now, frozen.
+fn apply_named(c : Val, name : String, args : Array[Val]) -> Val {
+  let base = if v_frozen(c) { c } else { v_freeze(v_copy(c)) }
+  let out = obj_new()
+  match world.scope.try_apply(base, name, args) {
+    Ok(next) => obj_put(out, "ok", next)
+    Err((_, message)) => obj_put(out, "err", v_str(message))
+  }
+  v_freeze(out)
+}
+
+///|
 /// apply's result instead of its throw: the component after the message, or
 /// the kind of error it fails with (ContractError, Error) and its text.
 fn Scope::try_apply(
@@ -905,7 +919,9 @@ fn part_of(name : String) -> (String, String) {
 /// Whether a call a component's code makes of its host is the runtime's to
 /// answer: tutuca.apply, a ctx's what, a component's query.
 pub fn tw_owns(name : String, this : Val) -> Bool {
-  if name == "tutuca.apply" || name.has_prefix("View.") {
+  if name == "tutuca.apply" ||
+    name == "tutuca.applyNamed" ||
+    name.has_prefix("View.") {
     return true
   }
   match kind(this) {
@@ -939,6 +955,19 @@ pub fn tw_host(name : String, this : Val, args : Val) -> Val {
       xs.get(0).unwrap_or(undefined()),
       message,
       xs[2:].to_owned(),
+    )
+  }
+  if name == "tutuca.applyNamed" {
+    return apply_named(
+      xs.get(0).unwrap_or(undefined()),
+      match xs.get(1) {
+        Some(m) if kind(m) is Str => v_str_of(m)
+        _ => ""
+      },
+      match xs.get(2) {
+        Some(l) if kind(l) is List => items(l)
+        _ => []
+      },
     )
   }
   let (_, part) = part_of(name)

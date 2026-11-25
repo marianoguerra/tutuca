@@ -112,6 +112,15 @@ interface's `Pure` method) can be applied to it (`tutuca.apply(this.child, "setO
 in pure-js's types (it has the interface's queries, not its messages): read a union's members
 through it, or type the field by the interface.
 
+`tutuca.applyNamed(child, name, args)` applies a pure message whose name the code computes (a
+message's argument, a tool's): any component, any name, the args as a list. It never throws:
+it gives `{ ok: the child after it }`, typed as the child (one overload per component, union
+and interface of the module, and `Component`), or `{ err: what the error says }` (`Dial.nope:
+unknown`, `Dial.ring: not-pure`, `Dial.turn: arg:0`, `Dial.turn: pre (9 is past 5)`, or what
+the message's own run threw). It changes nothing it's given (a draft child is applied as it
+is now, and stays so): assign what `ok` gives. Test `r.ok === undefined` first; `r.err ?? ""`
+is then the words.
+
 ## Interfaces
 
 An `interface` declaration is a tutuca interface (a `type` is data), but `<C>Notifies` and

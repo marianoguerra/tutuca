@@ -9,6 +9,11 @@
   error of a message refused for its `pre`, and `tutuca.apply`'s ContractError, say them after
   the issue (`Gate.raise: pre (9 + 5 is over 10)`) in tutuca-wasm too, which now knows each
   message's why. The model's `why` is the words, true for an entry, or null.
+- **pure-tutuca: `tutuca.applyNamed(child, name, args)`** applies a pure message by a name the
+  code computes and gives `{ ok: the child after it }` or `{ err: what its error says }`, never
+  throwing and changing nothing it's given (a draft child is applied as it is now). Typed by one
+  overload per component, union and interface of the module, and `Component`; the same in
+  tutuca-wasm.
 - **pure-tutuca: named checks and per-item constraints.** A module's `checks` namespace holds
   checks of a value (`iso(value: string): boolean { ... }`), which its components' constraints
   name (`due: { check: "iso" }`) for fields and message arguments, as tutuca's `component({

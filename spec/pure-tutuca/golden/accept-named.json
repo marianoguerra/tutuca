@@ -1,0 +1,174 @@
+{
+ "codes": [],
+ "model": {
+  "format": 2,
+  "components": [
+   {
+    "name": "Dial",
+    "fields": [
+     {
+      "name": "at",
+      "type": "number",
+      "constraints": null,
+      "default": 0,
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "max",
+      "type": "number",
+      "constraints": null,
+      "default": 5,
+      "sync": null,
+      "public": false
+     }
+    ],
+    "queries": [],
+    "messages": [
+     {
+      "name": "turn",
+      "args": "[number]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": true,
+      "post": false,
+      "why": true
+     },
+     {
+      "name": "zero",
+      "args": "[]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "jam",
+      "args": "[]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "ring",
+      "args": "[]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     }
+    ],
+    "invariants": [],
+    "views": [
+     "main"
+    ],
+    "meta": null,
+    "implements": []
+   },
+   {
+    "name": "Desk",
+    "fields": [
+     {
+      "name": "dial",
+      "type": "Dial",
+      "constraints": null,
+      "default": null,
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "dials",
+      "type": "Dial[]",
+      "constraints": null,
+      "default": null,
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "said",
+      "type": "string[]",
+      "constraints": null,
+      "default": [],
+      "sync": null,
+      "public": false
+     }
+    ],
+    "queries": [
+     {
+      "name": "saidText",
+      "type": "string"
+     }
+    ],
+    "messages": [
+     {
+      "name": "act",
+      "args": "[string, unknown[]]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "bumpThen",
+      "args": "[string]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "actAll",
+      "args": "[string, unknown[]]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     }
+    ],
+    "invariants": [],
+    "views": [
+     "main"
+    ],
+    "meta": null,
+    "implements": []
+   }
+  ],
+  "interfaces": [],
+  "metaSchemas": [],
+  "register": null,
+  "entries": {
+   "Dial.on.turn.pre": "boolean",
+   "Dial.on.turn.why": "string",
+   "Dial.on.turn.run": "void",
+   "Dial.on.zero.run": "void",
+   "Dial.on.jam.run": "void",
+   "Dial.on.ring.run": "void",
+   "Desk.init": "void",
+   "Desk.on.act.run": "void",
+   "Desk.on.bumpThen.run": "void",
+   "Desk.on.actAll.run": "void",
+   "Desk.queries.saidText": "string"
+  }
+ }
+}

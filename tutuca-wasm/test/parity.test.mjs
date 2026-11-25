@@ -513,3 +513,21 @@ describe("tutuca-wasm checks named checks and items as tutuca does", () => {
 		);
 	});
 });
+
+describe("tutuca-wasm applies a message by a computed name as tutuca does", () => {
+	test("named: ok and err of applyNamed, on a committed child, on a draft, and on each of a list", () =>
+		walk(["named"], "Desk", {}, [
+			["act", ["turn", [2]]],
+			["act", ["turn", [9]]],
+			["act", ["zero", []]],
+			["act", ["nope", []]],
+			["act", ["ring", []]],
+			["act", ["turn", ["x"]]],
+			["act", ["turn", []]],
+			["act", ["jam", []]],
+			["bumpThen", ["turn"]],
+			["bumpThen", ["nope"]],
+			["actAll", ["turn", [2]]],
+			["actAll", ["turn", [1]]],
+		]));
+});

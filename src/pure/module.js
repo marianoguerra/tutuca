@@ -43,6 +43,7 @@ import {
 	stdHost,
 	verifyModule,
 } from "pure-js";
+import { current, isDraft } from "../../deps/immer.js";
 import { component } from "../core/component.js";
 import { apply } from "../core/model/contract.js";
 import { iface } from "../core/model/interface.js";
@@ -482,6 +483,41 @@ const importedTypes = (decl) => {
 	return out;
 };
 
+// tutuca.applyNamed(child, name, args): child's pure message name, a name the code computes,
+// with args: { ok: child after it } or { err: what its error says }, never a throw. It changes
+// nothing it's given (a draft child stays as it was): what ok gives is assigned.
+const applyNamed = (c, name, args) => {
+	try {
+		const base = isDraft(c) ? current(c) : c;
+		return { ok: apply(base, name, ...(Array.isArray(args) ? args : [])) };
+	} catch (error) {
+		return { err: String(error?.message ?? error) };
+	}
+};
+// Its overloads, one for each type a child may have, each giving back that type: the module's
+// and the imported components (those with more members first, so none is taken for one it
+// merely looks like), the unions of them fields hold, the interfaces, and Component.
+const applyNamedOverloads = (decl, comps, unions) => {
+	const result = (T) => `{ ok: ${T}; err?: undefined } | { ok?: undefined; err: string }`;
+	const overload = (T) =>
+		`(component: ${T}, message: string, args: readonly unknown[]) => ${result(T)}`;
+	const byMembers = (named) =>
+		named.sort((a, b) => membersOf(b[1]).length - membersOf(a[1]).length).map(([n]) => n);
+	const own = comps.map((c) => [c.name, c.state]);
+	const imported = [...decl.imported]
+		.filter(([, imp]) => imp.component !== null && !imp.interface)
+		.map(([local, imp]) => [local, imp.node]);
+	const ifaces = [
+		...[...decl.types].filter(([name]) => isComponentInterface(decl, name)),
+		...[...decl.imported]
+			.filter(([, imp]) => imp.interface)
+			.map(([local, imp]) => [local, imp.node]),
+	];
+	return [...byMembers([...own, ...imported]), ...unions, ...byMembers(ifaces), "Component"].map(
+		overload,
+	);
+};
+
 // The pure-js host of a module's components: the standard host, the markers, the view module
 // (tutuca/view), the tutuca module, a ctx handle for each handler, and the types the component
 // modules it imports give it.
@@ -607,6 +643,7 @@ const buildHost = (decl, hostModules = []) => {
 	for (const name of appliesTo.keys()) own(name);
 	const tutuca = { errorMessage: "(error: unknown) => string" };
 	if (applies.length > 0) tutuca.apply = applies;
+	tutuca.applyNamed = applyNamedOverloads(decl, comps, [...unions.keys()]);
 	const page = pageDeclaration(hostModules);
 	let host = null;
 	host = stdHost.extend(
@@ -639,6 +676,7 @@ const buildHost = (decl, hostModules = []) => {
 			...dataImpls,
 			...pageImpls(hostModules, () => host),
 			"tutuca.apply": apply,
+			"tutuca.applyNamed": applyNamed,
 			"tutuca.errorMessage": errorMessage,
 		},
 	);
