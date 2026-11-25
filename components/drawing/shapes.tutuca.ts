@@ -3,8 +3,10 @@
 //
 // Where the original reads the pointer's point off ctx.event (svgPoint) and captures it, the
 // view sends svgPoint() on "on:pointerdown+capture", so down and move take the point as an arg.
-// shapes.js's named checks are data here: paint is a pattern and a polyline's points even x, y
-// pairs in range are an invariant, so what's generated for them isn't said. A stroke width is
+// shapes.js's named checks are data here: paint is a pattern, a polyline has at least one
+// point (minLength 2, so one with none isn't made, as in JS), and its points being even x, y
+// pairs in range is an invariant (made, then reported, where JS doesn't make it), so what's
+// generated for them isn't said. A stroke width is
 // one of 2, 1, 4 or 8 (widthType's enum). toSvg and isEmpty are queries.
 
 import { range } from "tutuca/data";
@@ -431,9 +433,13 @@ export const Polyline = {
 	constraints: {
 		fill: PAINT,
 		stroke: PAINT,
+		// At least one x, y pair, so a polyline with none isn't made (its default [] doesn't meet
+		// it), as shapes.js's "pairs" check has it.
+		points: { minLength: 2 },
 	},
 	invariants: {
-		// x, y pairs, at least one of them.
+		// x, y pairs, each coordinate in range: what minLength can't say (an odd count, a point
+		// out of range) is checked here, not as it's made, until a field takes a named check.
 		pairs() {
 			return evenPairs(this.points, 1);
 		},

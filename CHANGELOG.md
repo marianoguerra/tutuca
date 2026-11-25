@@ -281,6 +281,9 @@
 
 ### Fixed
 
+- `components/drawing/shapes.tutuca.ts`: a Polyline with no points isn't made, as in JS
+  (`points: { minLength: 2 }`, which its default `[]` doesn't meet). One with an odd count or a
+  point out of range is still made with a failing invariant, until a field takes a named check.
 - tutuca-wasm reports `foreign-write:Owner.field`, as tutuca's dev checks do: a handler that
   writes a descendant's fields instead of applying one of its pure messages. A component's
   class now carries an identity, fresh for each one made and kept by a draft's copies, so a
