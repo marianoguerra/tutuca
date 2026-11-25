@@ -1,0 +1,175 @@
+{
+ "codes": [],
+ "model": {
+  "format": 2,
+  "components": [
+   {
+    "name": "Note",
+    "fields": [
+     {
+      "name": "due",
+      "type": "string",
+      "constraints": {
+       "check": "iso"
+      },
+      "default": "2026-01-01",
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "next",
+      "type": "string | null",
+      "constraints": {
+       "check": "iso"
+      },
+      "default": null,
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "tags",
+      "type": "string[]",
+      "constraints": {
+       "maxLength": 3,
+       "items": {
+        "minLength": 2,
+        "check": "word"
+       }
+      },
+      "default": null,
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "scores",
+      "type": "number[]",
+      "constraints": {
+       "items": {
+        "int": true,
+        "check": "even"
+       }
+      },
+      "default": null,
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "marks",
+      "type": "{ [key: string]: number }",
+      "constraints": {
+       "items": {
+        "min": 0
+       }
+      },
+      "default": null,
+      "sync": null,
+      "public": false
+     }
+    ],
+    "queries": [],
+    "messages": [
+     {
+      "name": "setDue",
+      "args": "[string]",
+      "pure": true,
+      "changes": null,
+      "constraints": {
+       "due": {
+        "check": "iso"
+       }
+      },
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "setNext",
+      "args": "[string | null]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "tag",
+      "args": "[string]",
+      "pure": true,
+      "changes": null,
+      "constraints": {
+       "tag": {
+        "check": "word"
+       }
+      },
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "setTags",
+      "args": "[string[]]",
+      "pure": true,
+      "changes": null,
+      "constraints": {
+       "tags": {
+        "items": {
+         "check": "word"
+        }
+       }
+      },
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "score",
+      "args": "[number]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "mark",
+      "args": "[string, number]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     }
+    ],
+    "invariants": [],
+    "views": [
+     "main"
+    ],
+    "meta": null,
+    "implements": []
+   }
+  ],
+  "interfaces": [],
+  "metaSchemas": [],
+  "register": null,
+  "entries": {
+   "checks.iso": "boolean",
+   "checks.even": "boolean",
+   "checks.word": "boolean",
+   "Note.on.setDue.run": "void",
+   "Note.on.setNext.run": "void",
+   "Note.on.tag.run": "void",
+   "Note.on.setTags.run": "void",
+   "Note.on.score.run": "void",
+   "Note.on.mark.run": "void"
+  }
+ }
+}

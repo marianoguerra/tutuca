@@ -31,7 +31,7 @@ say what isn't code, methods and getters are its entries.
 | Member | What it is |
 |---|---|
 | `defaults` | each field's default, typed as the state's fields (all optional) |
-| `constraints` | per field: `int`, `min`, `max`, `minLength`, `maxLength`, `pattern`, `keyOf: "f"` (an index of field `f`), tutuca's type options by the same names (a field's type is its state member's type with them, its default, sync and public: data `componentModule` hands to `component()` as it is); a getter's, under its name, constrain what it gives (`share: { min: 0, max: 1 }`) |
+| `constraints` | per field: `int`, `min`, `max`, `minLength`, `maxLength`, `pattern`, `check: "name"` (or names: the module's `checks` the value must pass), `items: { ... }` (the constraints of each item of a list or a map, `tags: { maxLength: 3, items: { minLength: 1, check: "word" } }`), `keyOf: "f"` (an index of field `f`), tutuca's type options by the same names (a field's type is its state member's type with them, its default, sync and public: data `componentModule` hands to `component()` as it is); a getter's, under its name, constrain what it gives (`share: { min: 0, max: 1 }`) |
 | `sync`, `public` | per field: its sync level; the fields that are also queries |
 | | a data member may name a module constant, as it may any data of its own (`constraints: LIMITS`, `const LIMITS = { total: { max: 1000 } }`) |
 | `queries` | getters (`get q(): T`) and methods with arguments |
@@ -85,8 +85,17 @@ A module's other top-level names: `register` (`{ Component: "name it's registere
 `loadCount(): number { return 42; }`, its parameters the ask's arguments, then maybe the
 asker's context, typed `AskCtx`: `componentNames(walk?)` and `metaOf(name, uri)` of the asker's
 scope, `log(value)` (the asked transition's logs), `now()` and `uuid()`; it only answers, so it
-sends nothing) and `hostAsks` (the names of the asks the host answers). `componentModule` gives
-`askHandlers` as `scope.registerAskHandlers` takes them.
+sends nothing), `hostAsks` (the names of the asks the host answers) and `checks`, the module's
+named checks: a namespace of methods of one annotated parameter, the value checked, giving
+whether it passes (`iso(value: string): boolean { ... }`), that any of its components'
+constraints name, its fields' and its messages' arguments' (`{ check: "iso" }`, `{ items: {
+check: "word" } }`). A check's parameter is `unknown` or the type of what it checks (an
+option's value, an item's type under `items`), and a check that fails says no. A meta schema's
+constraints can't name one. `componentModule` gives `askHandlers` as
+`scope.registerAskHandlers` takes them, and `checks` to each component as `component()` takes
+them. The checks are module-wide rather than per component because they are functions of a
+value, not of a component's state, and one module's components share them (tutuca's ports
+pass one `checks` object to several components).
 
 ## Types
 

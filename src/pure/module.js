@@ -651,6 +651,8 @@ const signatures = (decl) => {
 	return (path) => {
 		const [name, group, member, fn] = path;
 		const c = comps.get(name);
+		// A named check: whether the value it's given (its one parameter, as annotated) passes.
+		if (c === undefined && name === "checks" && path.length === 2) return { result: "boolean" };
 		if (c === undefined) return null;
 		switch (group) {
 			case "queries":
@@ -953,14 +955,154 @@ const toT = (node, decl, components, seen = new Set()) => {
 			return t.any();
 	}
 };
-// A field's type, constrained: its constraints are tutuca's options, by the same names; an
-// option's are its value's (null meets them).
-const CONSTRAINTS = ["int", "min", "max", "minLength", "maxLength", "pattern"];
-const constrained = (type, c) => {
-	if (c === undefined || c === null) return type;
+// A field's type, constrained: its constraints are tutuca's options, by the same names (check
+// names the module's checks); an option's are its value's (null meets them); keyOf makes it an
+// index of that field; items constrains each item of a list or a map, as its own.
+const CONSTRAINTS = ["int", "min", "max", "minLength", "maxLength", "pattern", "check"];
+const constrained = (type0, c) => {
+	if (c === undefined || c === null) return type0;
+	const type = typeof type0 === "string" ? { type: type0 } : type0;
 	if (type.type === "option") return { ...type, of: constrained(type.of, c) };
+	if (c.keyOf !== undefined) return t.index(c.keyOf);
 	const out = { ...type };
 	for (const key of CONSTRAINTS) if (c[key] !== undefined) out[key] = c[key];
+	if (c.items !== undefined && (type.type === "array" || type.type === "map"))
+		out.of = constrained(type.of ?? "any", c.items);
+	return out;
+};
+// The module's named checks: its checks namespace's members, by name.
+const checksOf = (decl) => {
+	const node = decl.namespaces.get("checks") ?? decl.consts.get("checks");
+	const out = new Map();
+	for (const p of node?.type === "ObjectExpression" ? node.properties : [])
+		if (p.type === "Property" && !p.computed)
+			out.set(p.key.type === "Identifier" ? p.key.name : String(p.key.value), p);
+	return out;
+};
+// What's wrong with the checks constraints name: a name the module's checks don't have, a check
+// that isn't a method of one annotated parameter, one whose parameter isn't unknown or the type
+// it checks (an option's value, a list's or a map's item for items), a check in a meta schema.
+const checkProblems = (comps, decl) => {
+	const checks = checksOf(decl);
+	const problems = [];
+	const problem = (node, message, help = undefined) =>
+		problems.push({
+			code: "pure-tutuca::check",
+			message,
+			start: node.start,
+			end: node.end,
+			...(help === undefined ? {} : { help }),
+		});
+	for (const [name, p] of checks) {
+		const ps = p.value?.type === "FunctionExpression" ? p.value.params : null;
+		if (ps === null || ps.length !== 1 || !ps[0].typeAnnotation)
+			problem(
+				p.key,
+				`checks.${name} is a method of one annotated parameter, the value it checks`,
+				`${name}(value: string): boolean { ... }`,
+			);
+	}
+	// A type node as it's compared: aliases of the module followed, null dropped.
+	const plain = (node, seen = new Set()) => {
+		if (node?.type === "TypeReadonly") return plain(node.operand, seen);
+		if (node?.type === "TypeUnion") {
+			const rest = node.types.filter((u) => !(u.type === "TypeKeyword" && u.name === "null"));
+			if (rest.length < node.types.length)
+				return rest.length === 1 ? plain(rest[0], seen) : { ...node, types: rest };
+		}
+		if (node?.type === "TypeRef" && decl.types.has(node.name) && !seen.has(node.name)) {
+			if (
+				isComponentInterface(decl, node.name) ||
+				componentsOf(decl).some((c) => c.name === node.name)
+			)
+				return node;
+			return plain(decl.types.get(node.name), new Set([...seen, node.name]));
+		}
+		return node;
+	};
+	const itemOf = (node) => {
+		const n = plain(node);
+		if (n?.type === "TypeArray") return n.element;
+		return n?.type === "TypeObject" ? n.members.find((m) => m.type === "TypeIndex")?.value : null;
+	};
+	const text = (node) => printNode(plain(node), { types: true });
+	const walk = (cons, typeNode, at, where) => {
+		if (cons === null || typeof cons !== "object") return;
+		for (const name of [cons.check ?? []].flat()) {
+			const p = checks.get(name);
+			if (p === undefined) {
+				const has =
+					checks.size === 0 ? "there are none" : `there are ${[...checks.keys()].join(", ")}`;
+				problem(
+					at,
+					`${where} names the check ${name}, which the module's checks don't have (${has})`,
+					`add it: export const checks = { ${name}(value: ${typeNode ? text(typeNode) : "unknown"}): boolean { ... } }`,
+				);
+				continue;
+			}
+			const param = p.value?.params?.[0]?.typeAnnotation;
+			if (param === undefined || typeNode === null || typeNode === undefined) continue;
+			if (param.type === "TypeKeyword" && param.name === "unknown") continue;
+			if (text(param) !== text(typeNode))
+				problem(
+					at,
+					`${where} is ${text(typeNode)}, but checks.${name} checks ${text(param)}`,
+					`check a value of the type it's given: ${name}(value: ${text(typeNode)}), or unknown`,
+				);
+		}
+		if (cons.items !== undefined) walk(cons.items, itemOf(typeNode), at, `${where}'s items`);
+	};
+	for (const c of comps) {
+		const data = literal(c.literal) ?? {};
+		const at = propertyOf(c.literal, "constraints") ?? c.literal;
+		for (const m of membersOf(c.state))
+			if (m.type === "TypeProperty" && data.constraints?.[m.name] !== undefined)
+				walk(data.constraints[m.name], m.value, at, `${c.name}.${m.name}`);
+		for (const h of handlerNames(c, "on")) {
+			const cons = literal(h.node)?.constraints;
+			if (cons === undefined || cons === null) continue;
+			const p = propertyOf(h.node, "run")?.value?.params?.[1];
+			const tuple = p?.typeAnnotation?.type === "TypeTuple" ? p.typeAnnotation.elements : [];
+			for (const [i, e] of (p?.elements ?? []).entries())
+				if (e?.type === "Identifier" && cons[e.name] !== undefined)
+					walk(
+						cons[e.name],
+						tuple[i],
+						propertyOf(h.node, "constraints"),
+						`${c.name}.on.${h.name}'s ${e.name}`,
+					);
+		}
+	}
+	// A meta schema is registered apart from any module's checks.
+	const named = (cons) =>
+		cons !== null &&
+		typeof cons === "object" &&
+		(cons.check !== undefined || named(cons.items) || Object.values(cons).some(named));
+	for (const m of metaSchemasOf(decl)) {
+		const data = literal(m.literal) ?? {};
+		if (named(data.constraints))
+			problem(
+				propertyOf(m.literal, "constraints"),
+				`${m.name} is a meta schema, whose constraints can't name a check: it's registered apart from the module's checks`,
+			);
+	}
+	return problems;
+};
+// The module's checks as component() takes them: each check's function, called with the value
+// it checks; one that fails says no, as a check that doesn't hold.
+const checksFor = (compiled) => {
+	const ns = compiled.namespaces.checks ?? compiled.consts.checks ?? {};
+	const out = {};
+	for (const name of Object.keys(ns)) {
+		const check = ns[name];
+		out[name] = (value) => {
+			try {
+				return check(value) === true;
+			} catch {
+				return false;
+			}
+		};
+	}
 	return out;
 };
 // The tutuca field types of a component: its state type's members that aren't queries.
@@ -1255,6 +1397,8 @@ const componentModuleOf = (
 	const comps = componentsOf(decl);
 	const argsWrong = argsProblems(comps, decl);
 	if (argsWrong.length > 0) return failed(argsWrong);
+	const checksWrong = checkProblems(comps, decl);
+	if (checksWrong.length > 0) return failed(checksWrong);
 	const components = new Set(comps.map((c) => c.name));
 	const host = buildHost(decl, hostModules);
 	const options = {
@@ -1274,9 +1418,12 @@ const componentModuleOf = (
 	const specs = {};
 	const warnings = [];
 	const problems = [];
+	const checks = checksFor(compiled);
 	for (const c of comps) {
 		const ns = compiled.namespaces[c.name] ?? compiled.consts[c.name];
 		const opts = specOptions(c, ns, decl, components, literal(c.literal) ?? {});
+		// Every component's types may name the module's checks.
+		opts.checks = checks;
 		let spec = component(opts);
 		// What the caller's namespaces derive, over what it said, and what's wrong with it.
 		for (const [uri, { mode, derive, notes, problems: problemsOf }] of Object.entries(meta)) {
@@ -1394,6 +1541,8 @@ const componentModuleSourceOf = (
 	const comps = componentsOf(decl);
 	const argsWrong = argsProblems(comps, decl);
 	if (argsWrong.length > 0) return failed(argsWrong);
+	const checksWrong = checkProblems(comps, decl);
+	if (checksWrong.length > 0) return failed(checksWrong);
 	const components = new Set(comps.map((c) => c.name));
 	const host = buildHost(decl, hostModules);
 	const signatureOf = signatures(decl);

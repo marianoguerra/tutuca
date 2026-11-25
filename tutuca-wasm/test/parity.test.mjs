@@ -484,3 +484,32 @@ describe("tutuca-wasm says why a message is refused as tutuca does", () => {
 		assert.deepEqual(s.send("push", [20]).errors.js, ["Gate.raise: pre (4 + 20 is over 10)"]);
 	});
 });
+
+describe("tutuca-wasm checks named checks and items as tutuca does", () => {
+	test("checks: a field's, an option's, a list's and a map's items, and an argument's", async () => {
+		const steps = [
+			["setDue", ["2026-02-03"]],
+			["setDue", ["nope"]],
+			["setNext", ["2026-1-1"]],
+			["setNext", ["2026-12-31"]],
+			["setNext", [null]],
+			["tag", ["ab"]],
+			["tag", ["a b"]],
+			["tag", ["x"]],
+			["setTags", [["ab", "c d"]]],
+			["setTags", [["ab", "cd"]]],
+			["score", [4]],
+			["score", [3]],
+			["mark", ["a", 1]],
+			["mark", ["b", -1]],
+		];
+		await walk(["checks"], "Note", {}, steps);
+		await walkSaying(["checks"], "Note", {}, steps);
+		await walk(
+			["checks"],
+			"Note",
+			{ due: "bad", tags: ["ab", "c"], scores: [2, 4], next: "2026-05-05" },
+			[],
+		);
+	});
+});

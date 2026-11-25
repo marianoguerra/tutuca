@@ -9,6 +9,13 @@
   error of a message refused for its `pre`, and `tutuca.apply`'s ContractError, say them after
   the issue (`Gate.raise: pre (9 + 5 is over 10)`) in tutuca-wasm too, which now knows each
   message's why. The model's `why` is the words, true for an entry, or null.
+- **pure-tutuca: named checks and per-item constraints.** A module's `checks` namespace holds
+  checks of a value (`iso(value: string): boolean { ... }`), which its components' constraints
+  name (`due: { check: "iso" }`) for fields and message arguments, as tutuca's `component({
+  checks })` and type data's `check` do; `items` constrains each item of a list or a map
+  (`tags: { items: { minLength: 1, check: "word" } }`). The loader rejects a check name the
+  module doesn't have and a check whose parameter isn't the checked type or `unknown`
+  (`pure-tutuca::check`). tutuca-wasm runs the checks as the module's entries.
 - **pure-tutuca: value imports between component modules.** `import { badge, CARD } from
   "./chrome.tutuca"` gives a module another's exported helpers and constants (view constants
   among them), with what they use there; the loader writes them into the importer's text, so

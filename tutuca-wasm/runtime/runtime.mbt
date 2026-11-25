@@ -963,7 +963,7 @@ fn compile_spec(d : Map[String, Json], tag : String) -> Spec raise Fault {
   match d.get("fields") {
     Some(Object(m)) =>
       for k, t in m {
-        let ty = compile_type(t) catch {
+        let ty = compile_type(t, checks="\{tag}checks.") catch {
           e => raise prefixed("\{name}.\{k}", e)
         }
         fields.push((k, ty))
@@ -992,7 +992,7 @@ fn compile_spec(d : Map[String, Json], tag : String) -> Spec raise Fault {
           Some(Array(ts)) => {
             let out = []
             for t in ts {
-              out.push(compile_type(t))
+              out.push(compile_type(t, checks="\{tag}checks."))
             }
             Some(out)
           }

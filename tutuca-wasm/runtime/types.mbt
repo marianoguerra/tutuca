@@ -45,10 +45,15 @@ priv struct Type {
   min_length : Int32?
   max_length : Int32?
   pattern : String?
+  /// The named checks it runs: each one's entry, which says whether a value
+  /// passes.
+  checks : Array[String]
 }
 
 ///|
-fn compile_type(data : Json) -> Type raise Fault {
+/// checks is where the named checks a type says are, as entries: its
+/// module's tag and "checks." ("" for none).
+fn compile_type(data : Json, checks~ : String = "") -> Type raise Fault {
   let d : Map[String, Json] = match data {
     String(k) => { "type": Json::string(k) }
     Object(m) => m
@@ -60,8 +65,8 @@ fn compile_type(data : Json) -> Type raise Fault {
   }
   let sub = (key : String) => {
     match d.get(key) {
-      Some(x) => compile_type(x)
-      None => compile_type(Json::string("any"))
+      Some(x) => compile_type(x, checks~)
+      None => compile_type(Json::string("any"), checks~)
     }
   }
   let ty : Ty = match d.get("type") {
@@ -82,7 +87,7 @@ fn compile_type(data : Json) -> Type raise Fault {
         Some(Object(fields)) => {
           let shape = []
           for k, f in fields {
-            shape.push((k, compile_type(f)))
+            shape.push((k, compile_type(f, checks~)))
           }
           Record(shape)
         }
@@ -97,7 +102,7 @@ fn compile_type(data : Json) -> Type raise Fault {
         Some(Array(xs)) => {
           let types = []
           for x in xs {
-            types.push(compile_type(x))
+            types.push(compile_type(x, checks~))
           }
           OneOf(types)
         }
@@ -163,6 +168,26 @@ fn compile_type(data : Json) -> Type raise Fault {
       Some(String(p)) => Some(p)
       _ => None
     },
+    checks: {
+      let names = match d.get("check") {
+        Some(String(n)) => [n]
+        Some(Array(ns)) =>
+          ns.filter_map(n => {
+            match n {
+              String(s) => Some(s)
+              _ => None
+            }
+          })
+        _ => []
+      }
+      if names.length() > 0 && checks == "" {
+        raise Fault(
+          "a type names checks where there are none: \{names.join(", ")}",
+          no_default=false,
+        )
+      }
+      names.map(n => "\{checks}\{n}")
+    },
   }
 }
 
@@ -208,9 +233,14 @@ fn Type::meets_constraints(self : Type, v : Val) -> Bool {
     return false
   }
   match self.pattern {
-    Some(p) => kind(v) is Str && regex_test(p, v_str_of(v))
-    None => true
+    Some(p) =>
+      if !(kind(v) is Str && regex_test(p, v_str_of(v))) {
+        return false
+      }
+    None => ()
   }
+  // A named check that fails says no, as one that doesn't hold.
+  self.checks.iter().all(path => holds(path, undefined(), [v]))
 }
 
 ///|
