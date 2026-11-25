@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Driver, testEnv } from "../../src/testing/driver.js";
-import { component, t } from "../../src/tutuca.js";
+import { component, t, withEnv } from "../../src/tutuca.js";
 import { scopeWith } from "../helpers.js";
 
 const Stamp = component({
@@ -40,4 +40,28 @@ test("a test env's clock only moves when advanced", () => {
 	driver.send("stamp", []);
 	assert.equal(driver.state.at, 1250);
 	assert.equal(driver.state.id, "00000000-0000-4000-8000-000000000002");
+});
+
+test("init reads the time from the env of the host making the component, or withEnv's", () => {
+	const Made = component({
+		name: "Made",
+		fields: { at: t.number(), kids: t.array(t.component("Made")) },
+		init(next, ctx) {
+			next.at = ctx.now();
+		},
+		on: {
+			add(next, _args, ctx) {
+				next.kids.push(ctx.make("Made"));
+			},
+		},
+		view: "made",
+	});
+	const scope = scopeWith({ Made });
+	const env = testEnv({ start: 5000 });
+	const root = withEnv(env, () => scope.components.Made());
+	assert.equal(root.at, 5000);
+	const driver = new Driver({ root, env });
+	env.advance(10);
+	driver.send("add", []);
+	assert.equal(driver.state.kids[0].at, 5010);
 });

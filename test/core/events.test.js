@@ -6,6 +6,7 @@ import {
 	component,
 	DispatchPath,
 	each,
+	eventKey,
 	eventProperty,
 	Frame,
 	field,
@@ -877,4 +878,34 @@ test("event modifiers match what tutuca-wasm's do", () => {
 	fire("keyup", { key: "x" });
 	fire("keyup", { key: "x", ctrlKey: true });
 	assert.deepEqual(host.root.log, ["enter", "ctrlUp"]);
+});
+
+test("ctx.preventDefault() prevents the event's default once the run is done, as it decides", () => {
+	const Digits = component({
+		name: "Digits",
+		fields: { typed: t.string() },
+		view: h("input", { "on:keydown": send("key", eventKey()) }),
+		on: {
+			key(next, [key], ctx) {
+				if (!"0123456789".includes(key)) return;
+				ctx.preventDefault();
+				next.typed += key;
+			},
+		},
+	});
+	const { host, rootNode, C } = setup({ Digits });
+	host.start(C.Digits());
+	const input = rootNode.querySelector("input");
+	const fire = (key) => {
+		const e = new input.ownerDocument.defaultView.KeyboardEvent("keydown", {
+			key,
+			bubbles: true,
+			cancelable: true,
+		});
+		input.dispatchEvent(e);
+		return e.defaultPrevented;
+	};
+	assert.equal(fire("4"), true);
+	assert.equal(fire("a"), false);
+	assert.equal(host.root.typed, "4");
 });
