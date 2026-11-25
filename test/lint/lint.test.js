@@ -8,6 +8,7 @@ import {
 	dragKey,
 	dropHalf,
 	dropIndex,
+	droppedFiles,
 	each,
 	field,
 	Host,
@@ -23,6 +24,7 @@ import {
 	sourceKey,
 	svgPoint,
 	t,
+	targetFiles,
 	targetValue,
 	withBinds,
 } from "../../src/tutuca.js";
@@ -251,6 +253,23 @@ const cases = [
 		[
 			"error position-outside-pointer-event Position.main > div > [on:keydown] > send(pick) > svgPoint",
 			"error drop-index-selector Position.main > div > [on:drop] > send(pick) > dropIndex",
+		],
+	],
+	[
+		"files outside the events that have them",
+		{
+			name: "Files",
+			view: h("div", {
+				"on:change": send("pick", targetFiles()),
+				"on:drop": send("pick", droppedFiles()),
+				"on:paste": send("pick", droppedFiles()),
+				"on:click": send("pick", targetFiles(), droppedFiles()),
+			}),
+			on: { pick() {} },
+		},
+		[
+			"error target-files-outside-change-event Files.main > div > [on:click] > send(pick) > targetFiles",
+			"error dropped-files-outside-drop-event Files.main > div > [on:click] > send(pick) > droppedFiles",
 		],
 	],
 	[

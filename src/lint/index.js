@@ -51,6 +51,8 @@ const positionless = (lint, name) =>
 		"position-outside-pointer-event",
 		`${name} reads where the pointer is: only mouse, pointer and drag events say, not on:${lint.eventType}`,
 	];
+const FILE_INPUT_EVENTS = new Set(["change", "input"]);
+const FILE_DROP_EVENTS = new Set(["drop", "paste"]);
 // Per event arg: the prefix of its lint codes and where it can be used beyond send args.
 const EVENT_ARG_RULES = {
 	targetValue: { code: "target" },
@@ -81,6 +83,23 @@ const EVENT_ARG_RULES = {
 			]),
 	},
 	svgPoint: { code: "svg-point", check: (lint) => positionless(lint, "svgPoint") },
+	// Files: an <input type="file">'s change (or input) says them, a drop or a paste its own.
+	targetFiles: {
+		code: "target-files",
+		check: (lint) =>
+			!FILE_INPUT_EVENTS.has(lint.eventType) && [
+				"target-files-outside-change-event",
+				`targetFiles is only set in an input's change and input events, not in on:${lint.eventType}`,
+			],
+	},
+	droppedFiles: {
+		code: "dropped-files",
+		check: (lint) =>
+			!FILE_DROP_EVENTS.has(lint.eventType) && [
+				"dropped-files-outside-drop-event",
+				`droppedFiles is only set in drop and paste events, not in on:${lint.eventType}`,
+			],
+	},
 	// Only drag events happen with something dragged.
 	dragKey: {
 		code: "drag-key",

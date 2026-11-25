@@ -184,11 +184,18 @@ sees the page: `dropHalf(axis?)` is the half of the element with the binding it'
 its point in the svg's viewBox coordinates, `[x, y]` to a tenth, or null; mouse, pointer and
 drag events have a position, and lint rejects them in others. The `+capture` modifier has the
 svg the event happened in capture the pointer, so a drag's moves and release reach it
-(`"on:pointerdown+capture": send("press", svgPoint())`). `$if` and `$query` are `when` and `query` here: pure-js leaves
+(`"on:pointerdown+capture": send("press", svgPoint())`). Files are opaque handles:
+`targetFiles()` (an `<input type="file">`'s, in its `change` and `input` events) and
+`droppedFiles()` (in `drop` and `paste`) give a list of `FileRef`, the host's handle type, whose
+`name`, `size` and `type` a handler reads (`run(next, [files]: [FileRef[]], ctx)`) and which it
+can only pass on to an ask, `ctx.ask("readText", [file])`: the page's ask handler gets the
+`File` itself. A file is never kept: a state type that names `FileRef` is rejected
+(`pure-tutuca::file-in-state`), and a field that holds one anyway (an `unknown` one) is reported
+by the state checks (`holds-file`), in both runtimes. `$if` and `$query` are `when` and `query` here: pure-js leaves
 names that start with `$` to its compiler. An event's handler is `"on:type+modifier..."`, as
 tutuca's (`"on:keydown+enter+prevent"`). A send's arguments are what the event gives
 (`sourceKey()`, `targetValue()`, `dragKey()`, `eventKey()`, `eventProperty(name)`, `dropHalf()`,
-`dropIndex(selector)`, `svgPoint()`): one that
+`dropIndex(selector)`, `svgPoint()`, `targetFiles()`, `droppedFiles()`): one that
 reads the state (`field`, `seqItem`, `provided`, `query`) is not valid there, and tutuca's lint
 rejects it; send the item's `sourceKey()` and
 read it in the handler. A view is evaluated once, as the module loads, so a string made of the
@@ -203,7 +210,38 @@ list's item of a value pure-js types `unknown` (what's dragged, JSON), `undefine
 `typeof` then says what it is (`const id = get(ctx.drag.value, "id"); if (typeof id ===
 "number") ...`); `itemsOf(value)`, an `unknown` list's items (`[]` for anything else), and
 `keysOf(value)`, an `unknown` object's own keys, to walk it; `toJson(value, indent)`, `JSON.stringify(value, null, indent)` (`"null"` for undefined);
-and `parseJson(text)`, `JSON.parse` (undefined when the text isn't JSON).
+and `parseJson(text)`, `JSON.parse` (undefined when the text isn't JSON), or `parseJsonResult(text)`,
+`{ ok: value }` or `{ err: why }` (JSON.parse's message).
+
+Text: `foldText(text)` is what a search compares, lowercased, decomposed (NFD), without the
+code points Unicode calls Diacritic, trimmed (`"  Café "` is `"cafe"`); `words(text)` its words,
+split on JavaScript's `\s`; `compareText(a, b)`, -1, 0 or 1, a total order that isn't the
+locale's (by the folded texts, then the lowercased, then lowercase first, each by UTF-16 code
+units; 0 only for the same string); `matches(text, pattern)`, a regular expression (`new
+RegExp(pattern, "u")`) found in text, false for a pattern that isn't one; and
+`decodeUriComponent(text)`, null when it isn't well formed.
+
+Dates, in UTC on the proleptic Gregorian calendar: `dateParts(ms)` is `{ year, month (1–12),
+day, hours, minutes, seconds, milliseconds, weekday (0 is Sunday) }`, as `Date`'s `getUTC...`
+read it, null when ms isn't finite; `daysFromCivil(year, month, day)` the days since
+1970-01-01, a month or day past its range carrying over as `Date.UTC` does (but a year 0–99 is
+that year); `civilFromDays(days)` back, `{ year, month, day, weekday }`.
+
+`parseUrl(text)` is the absolute URL WHATWG's parser reads in text, as a record (`href`,
+`origin`, `protocol`, `username`, `password`, `host`, `hostname`, `port`, `pathname`, `search`,
+`hash`, and `query`, the `[name, value]` pairs of the search, decoded), null when it isn't one;
+`validateJsonSchema(schema, value)` what's wrong with value under a JSON Schema, as `{ path,
+message }` items from `$` (the validator `components/llm` and `components/json-schema` use).
+
+`atan2(y, x)`, `cos(x)` and `sin(x)` are the host's `Math` functions, in tutuca-wasm too, on
+the numbers as they are: their last bits are the engine's, so they're the same in both runtimes
+in one engine (the declaration lists them as `engineDependent`).
+
+A held component, read as a value (`unknown` takes any component): `nameOf(value)` is the name
+its scope makes its type by (what `ctx.make` takes), `fieldsOf(value)` its fields as a new
+record (its children as they are), `metaOf(value, uri)` what it says under the URI, over its
+scope's meta schema's defaults (as `ctx.metaOf` for a name); each null for what isn't a
+component. They work in queries as well as in handlers.
 
 A page's own host modules are declared the same way, a specifier, a
 module name and its members' signatures, and the page defines each member as `Module.member`;

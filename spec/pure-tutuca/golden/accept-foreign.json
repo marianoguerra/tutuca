@@ -1,0 +1,267 @@
+{
+ "codes": [],
+ "model": {
+  "format": 2,
+  "components": [
+   {
+    "name": "Leaf",
+    "fields": [
+     {
+      "name": "n",
+      "type": "number",
+      "constraints": null,
+      "default": 0,
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "tags",
+      "type": "string[]",
+      "constraints": null,
+      "default": [],
+      "sync": null,
+      "public": false
+     }
+    ],
+    "queries": [],
+    "messages": [
+     {
+      "name": "bump",
+      "args": "[]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     }
+    ],
+    "invariants": [],
+    "views": [
+     "main"
+    ],
+    "meta": null,
+    "implements": []
+   },
+   {
+    "name": "Mid",
+    "fields": [
+     {
+      "name": "leaf",
+      "type": "Leaf",
+      "constraints": null,
+      "default": null,
+      "sync": null,
+      "public": false
+     }
+    ],
+    "queries": [],
+    "messages": [
+     {
+      "name": "bumpLeafDirectly",
+      "args": "[]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "bumpLeaf",
+      "args": "[]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     }
+    ],
+    "invariants": [],
+    "views": [
+     "main"
+    ],
+    "meta": null,
+    "implements": []
+   },
+   {
+    "name": "Root",
+    "fields": [
+     {
+      "name": "mids",
+      "type": "Mid[]",
+      "constraints": null,
+      "default": [],
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "count",
+      "type": "number",
+      "constraints": null,
+      "default": 0,
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "past",
+      "type": "Leaf[]",
+      "constraints": null,
+      "default": [],
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "keep",
+      "type": "Leaf",
+      "constraints": null,
+      "default": null,
+      "sync": null,
+      "public": false
+     }
+    ],
+    "queries": [],
+    "messages": [
+     {
+      "name": "addMid",
+      "args": "[]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "writeLeaf",
+      "args": "[]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "applyLeaf",
+      "args": "[]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "applyMid",
+      "args": "[]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "applyMidDirect",
+      "args": "[]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "ownFields",
+      "args": "[]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "replaceChild",
+      "args": "[]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "snapshot",
+      "args": "[]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "undo",
+      "args": "[]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "writeKept",
+      "args": "[]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     }
+    ],
+    "invariants": [],
+    "views": [
+     "main"
+    ],
+    "meta": null,
+    "implements": []
+   }
+  ],
+  "interfaces": [],
+  "metaSchemas": [],
+  "register": null,
+  "entries": {
+   "Leaf.on.bump.run": "void",
+   "Mid.on.bumpLeafDirectly.run": "void",
+   "Mid.on.bumpLeaf.run": "void",
+   "Root.on.addMid.run": "void",
+   "Root.on.writeLeaf.run": "void",
+   "Root.on.applyLeaf.run": "void",
+   "Root.on.applyMid.run": "void",
+   "Root.on.applyMidDirect.run": "void",
+   "Root.on.ownFields.run": "void",
+   "Root.on.replaceChild.run": "void",
+   "Root.on.snapshot.run": "void",
+   "Root.on.undo.run": "void",
+   "Root.on.writeKept.run": "void"
+  }
+ }
+}

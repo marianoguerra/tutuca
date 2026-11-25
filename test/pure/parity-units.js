@@ -460,17 +460,19 @@ export const UNITS = [
 				ops: ["rect", "ellipse", "line", "polyline"].flatMap((sel) => pointerOps(sel)),
 			},
 		],
-		noDefaults: { Polyline: "JS can't make one with no points (see divergences)" },
+		noDefaults: { Polyline: "neither can make one with no points (see divergences)" },
 		divergences: [
 			{
-				name: "a Polyline with odd or no points",
-				why: "JS throws on make (points has no default that meets its constraints); the port makes it, with a failing invariant (gap A8: per-item and length constraints)",
+				name: "a Polyline with an odd number of points",
+				why: "JS throws on make (points has a check the port can't say yet); the port makes it, with a failing invariant (gap A8: named checks)",
 				check: ({ js, port }) => {
-					for (const fields of [{}, { points: [1, 2, 3] }]) {
-						assert.throws(() => js.make("Polyline", fields), /Polyline\.points/);
-						const driver = new Driver({ root: port.make("Polyline", fields) });
-						assert.deepEqual(issuesOf(driver.problems), ["Polyline: invariant:pairs"]);
-					}
+					// With no points both refuse, alike.
+					assert.throws(() => js.make("Polyline", {}), /Polyline\.points/);
+					assert.throws(() => port.make("Polyline", {}), /Polyline\.points/);
+					const fields = { points: [1, 2, 3] };
+					assert.throws(() => js.make("Polyline", fields), /Polyline\.points/);
+					const driver = new Driver({ root: port.make("Polyline", fields) });
+					assert.deepEqual(issuesOf(driver.problems), ["Polyline: invariant:pairs"]);
 				},
 			},
 		],

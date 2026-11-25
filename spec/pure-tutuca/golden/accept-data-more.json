@@ -1,0 +1,240 @@
+{
+ "codes": [],
+ "model": {
+  "format": 2,
+  "components": [
+   {
+    "name": "Part",
+    "fields": [
+     {
+      "name": "label",
+      "type": "string",
+      "constraints": null,
+      "default": "a part",
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "count",
+      "type": "number",
+      "constraints": null,
+      "default": 1,
+      "sync": null,
+      "public": false
+     }
+    ],
+    "queries": [],
+    "messages": [
+     {
+      "name": "bump",
+      "args": "[]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     }
+    ],
+    "invariants": [],
+    "views": [
+     "main"
+    ],
+    "meta": {
+     "urn:example:chip": {
+      "size": 3
+     },
+     "urn:example:other": {
+      "note": "free"
+     }
+    },
+    "implements": []
+   },
+   {
+    "name": "Lab",
+    "fields": [
+     {
+      "name": "part",
+      "type": "Part",
+      "constraints": null,
+      "default": null,
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "log",
+      "type": "string[]",
+      "constraints": null,
+      "default": [],
+      "sync": null,
+      "public": false
+     }
+    ],
+    "queries": [
+     {
+      "name": "partName",
+      "type": "string | null"
+     },
+     {
+      "name": "partFields",
+      "type": "string"
+     },
+     {
+      "name": "partMeta",
+      "type": "string"
+     },
+     {
+      "name": "head",
+      "type": "string"
+     }
+    ],
+    "messages": [
+     {
+      "name": "text",
+      "args": "[string]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "sort",
+      "args": "[string[]]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "json",
+      "args": "[string]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "date",
+      "args": "[number]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "civil",
+      "args": "[number, number, number]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "url",
+      "args": "[string]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "check",
+      "args": "[unknown, unknown]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "trig",
+      "args": "[number, number]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "held",
+      "args": "[]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     }
+    ],
+    "invariants": [],
+    "views": [
+     "main"
+    ],
+    "meta": null,
+    "implements": []
+   }
+  ],
+  "interfaces": [],
+  "metaSchemas": [
+   {
+    "name": "Chip",
+    "uri": "urn:example:chip",
+    "fields": [
+     {
+      "name": "size",
+      "type": "number | null",
+      "constraints": null,
+      "default": null
+     },
+     {
+      "name": "tone",
+      "type": "string",
+      "constraints": null,
+      "default": "plain"
+     }
+    ]
+   }
+  ],
+  "register": null,
+  "entries": {
+   "Part.on.bump.run": "void",
+   "Lab.queries.partName": "string | null",
+   "Lab.queries.partFields": "string",
+   "Lab.queries.partMeta": "string",
+   "Lab.queries.head": "string",
+   "Lab.on.text.run": "void",
+   "Lab.on.sort.run": "void",
+   "Lab.on.json.run": "void",
+   "Lab.on.date.run": "void",
+   "Lab.on.civil.run": "void",
+   "Lab.on.url.run": "void",
+   "Lab.on.check.run": "void",
+   "Lab.on.trig.run": "void",
+   "Lab.on.held.run": "void"
+  }
+ }
+}

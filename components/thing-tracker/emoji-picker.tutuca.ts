@@ -2,6 +2,7 @@
 // (components/thing-tracker/emoji-picker.js as a pure-tutuca module, with the palette of
 // emoji.js and the text matching of model.js as its constants and helpers).
 
+import { compareText, foldText, words } from "tutuca/data";
 import {
 	button,
 	div,
@@ -296,61 +297,13 @@ const CELL_OFF = "emoji aspect-square rounded-md text-xl hover:bg-base-200";
 const CHIP_ON = "emoji size-9 rounded-lg text-lg bg-primary/20 ring-2 ring-primary";
 const CHIP_OFF = "emoji size-9 rounded-lg text-lg hover:bg-base-200";
 
-/** Accented Latin letters and what they read as without their marks: model.js's normalize
- * strips every diacritic (NFD, \p{Diacritic}), which pure-js can't; these are the common ones. */
-const FOLDS: [string, string][] = [
-	["à", "a"],
-	["á", "a"],
-	["â", "a"],
-	["ã", "a"],
-	["ä", "a"],
-	["å", "a"],
-	["ā", "a"],
-	["ç", "c"],
-	["č", "c"],
-	["è", "e"],
-	["é", "e"],
-	["ê", "e"],
-	["ë", "e"],
-	["ē", "e"],
-	["ì", "i"],
-	["í", "i"],
-	["î", "i"],
-	["ï", "i"],
-	["ñ", "n"],
-	["ò", "o"],
-	["ó", "o"],
-	["ô", "o"],
-	["õ", "o"],
-	["ö", "o"],
-	["ù", "u"],
-	["ú", "u"],
-	["û", "u"],
-	["ü", "u"],
-	["ý", "y"],
-	["ÿ", "y"],
-	["š", "s"],
-	["ž", "z"],
-];
-/** Whitespace a term ends at, besides " " (model.js splits on /\s+/). */
-const SPACES: string[] = ["\t", "\n", "\r", "\f", "\v", " "];
-
-/** s lowercased, without the marks of its letters, trimmed. */
+/** s as model.js's normalize gives it: lowercased, without its diacritics, trimmed. */
 function normalize(s: string): string {
-	return FOLDS.reduce((acc, [from, to]) => acc.replaceAll(from, to), s.toLowerCase()).trim();
+	return foldText(s);
 }
-/** The words of a query, normalized. */
+/** The words of a query, normalized (model.js's terms). */
 function terms(q: string): string[] {
-	const spaced = SPACES.reduce((acc, sp) => acc.replaceAll(sp, " "), normalize(q));
-	return spaced.split(" ").filter((w) => w !== "");
-}
-/** a before b as localeCompare orders these names: by their letters, then lowercase first. */
-function compareText(a: string, b: string): number {
-	const la = a.toLowerCase();
-	const lb = b.toLowerCase();
-	if (la !== lb) return la < lb ? -1 : 1;
-	if (a === b) return 0;
-	return a < b ? 1 : -1;
+	return words(foldText(q));
 }
 /** How well e's name matches the first term. */
 function scoreOf(e: Readonly<Emoji>, first: string): number {

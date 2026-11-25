@@ -37,6 +37,27 @@
   among them), with what they use there; the loader writes them into the importer's text, so
   both runtimes check and compile them as its own (`src/pure/imports.js`). Components and
   namespaces are still imported for their types.
+- tutuca/data: `foldText`, `words`, `compareText` (a total order on strings, not the locale's),
+  `matches` and `decodeUriComponent` for text; `dateParts(ms)`, `daysFromCivil` and
+  `civilFromDays` for UTC calendar dates; `parseUrl` (WHATWG's fields as a record, or null),
+  `parseJsonResult` (`{ ok } | { err }`) and `validateJsonSchema(schema, value)`, the validator
+  `components/llm` uses, moved to `src/meta/validate.js` and shared; and `atan2`, `cos` and
+  `sin`, the host's `Math` in both runtimes (listed `engineDependent` in the declaration).
+  Each defined in `src/pure/data.js` and the pure-tutuca reference. The thing-tracker and todo
+  ports use them for their search and dates, and `components/canvas/shapes.tutuca.ts` now
+  ports the Arrow, its head the original's to the last digit.
+- tutuca/data `nameOf(value)`, `fieldsOf(value)` and `metaOf(value, uri)`: what a held
+  component is (the name its scope makes it by, its fields as a record, its meta over the
+  scope's schema), null for what isn't one, in queries and handlers, answered by tutuca-wasm's
+  runtime on the component.
+- **Files as opaque handles:** the send args `targetFiles()` (an `<input type="file">`'s) and
+  `droppedFiles()` (a drop's or a paste's) give `FileRef`s (`src/core/model/files.js`) whose
+  `name`, `size` and `type` a handler reads and which it can only pass on to an ask: the ask's
+  handler gets the `File`. Kept in a field, one is reported by the state checks
+  (`holds-file`); in pure-tutuca `FileRef` is a handle type, and a state type naming it is
+  rejected (`pure-tutuca::file-in-state`). Lint rejects them outside `change`/`input` and
+  `drop`/`paste` events. The same in tutuca-wasm (`event_files`, FileRef handles whose Files
+  the glue keeps).
 - pure-tutuca: a union of numbers is an enum (`width: 2 | 1 | 4 | 8`), as `t.enum([2, 1, 4, 8])`.
 - **Send args that say where the pointer is**, read by the page as the event arrives
   (`src/core/view/geometry.js`, the same in tutuca-wasm), so a handler gets plain values and
@@ -293,6 +314,20 @@
 
 ### Fixed
 
+- `components/drawing/shapes.tutuca.ts`: a Polyline with no points isn't made, as in JS
+  (`points: { minLength: 2 }`, which its default `[]` doesn't meet). One with an odd count or a
+  point out of range is still made with a failing invariant, until a field takes a named check.
+- tutuca-wasm reports `foreign-write:Owner.field`, as tutuca's dev checks do: a handler that
+  writes a descendant's fields instead of applying one of its pure messages. A component's
+  class now carries an identity, fresh for each one made and kept by a draft's copies, so a
+  child changed is told from a child replaced, and a version of a child put back (an undo) is
+  the holder's write.
+- tutuca-wasm: `start` and `fits` take components tutuca made, nested or as the fields
+  themselves, as `scope.make` does (they were turned into plain records and dropped), and
+  `load` says which render targets each component has: its `renders` load, and only the page
+  is rendered, by design.
+- tutuca-wasm: tutuca/data's `kindOf`, `get` and `keysOf` of a component give `"component"`,
+  `undefined` and `[]`, as in tutuca, not what they give for a record of its fields.
 - components/http: a header named `constructor` has no doc (`headerDoc` read
   `Object.prototype.constructor`).
 - pure-tutuca's loader:
