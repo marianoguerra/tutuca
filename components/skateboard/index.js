@@ -5,7 +5,7 @@
 // by two small elements in lume-bridge.js that take attributes, so the view still drives them.
 // Shift + pointer move slides the deck picture; dragging rotates the camera (Lume's rig).
 
-import { CLASSES_META } from "../../src/meta/index.js";
+import { AGENT_META, agentTool, CLASSES_META, DATA_META } from "../../src/meta/index.js";
 import {
 	$if,
 	component,
@@ -51,6 +51,41 @@ export const TRUCKS_MESH = "trucks_basic_0";
 // Narrower than this, the panel goes under the board and the camera steps back.
 const BREAKPOINT = 720;
 
+// The board as data: what's picked, without the scene's sizes and loading.
+const configType = t.record({
+	deck: t.enum(DECKS),
+	truck: t.enum(TRUCKS.map(([id]) => id)),
+	artX: t.number({ min: -1, max: 1 }),
+	artY: t.number({ min: -1, max: 1 }),
+});
+const AGENT = {
+	prompt:
+		"A skateboard configurator: a 3D board whose deck shows one of four pictures and whose trucks are painted one of eight colors. The picture can be slid along the deck, as fractions of the deck's width from its center (-1 to 1).",
+	tools: [
+		agentTool("pick_deck", "message", ["deck"], "Show a deck picture by its id.", {
+			target: "pickDeck",
+		}),
+		agentTool("pick_trucks", "message", ["color"], "Paint the trucks a color by its id.", {
+			target: "pickTruck",
+		}),
+		agentTool(
+			"place_art",
+			"message",
+			["x", "y"],
+			"Slide the deck picture to x, y: fractions of the deck's width from its center, -1 to 1.",
+			{ target: "placeArt" },
+		),
+	],
+};
+const DATA = {
+	load: "load",
+	data: "config",
+	samples: {
+		sunset: { deck: "perez", truck: "orange", artX: 0, artY: 0 },
+		night: { deck: "thebpanya", truck: "black", artX: 0, artY: 0.1 },
+	},
+};
+
 export const Skateboard = component({
 	name: "Skateboard",
 	meta: metaFor(
@@ -61,6 +96,8 @@ export const Skateboard = component({
 		{
 			// What coverClass, sceneClass and hiddenClass can be.
 			[CLASSES_META]: { classes: "cover gone grabbing hidden" },
+			[AGENT_META]: AGENT,
+			[DATA_META]: DATA,
 		},
 	),
 	fields: {
@@ -93,6 +130,19 @@ export const Skateboard = component({
 		},
 	},
 	queries: {
+		// What's picked and what can be, for an agent.
+		get summary() {
+			const [, color, metal] = truckOf(this.truck);
+			return [
+				`Deck: ${this.deck} (decks: ${DECKS.join(", ")}).`,
+				`Trucks: ${this.truck}, ${color}${metal ? ", metallic" : ""} (colors: ${TRUCKS.map(([id]) => id).join(", ")}).`,
+				`Picture at ${this.artX.toFixed(2)}, ${this.artY.toFixed(2)} deck widths from the center.`,
+				this.phase === "shown" ? "The scene is showing." : `The scene is ${this.phase}.`,
+			].join("\n");
+		},
+		get config() {
+			return { deck: this.deck, truck: this.truck, artX: this.artX, artY: this.artY };
+		},
 		get ready() {
 			return this.modelLoaded && this.artLoaded && this.assetsLoaded;
 		},
@@ -349,15 +399,33 @@ export const Skateboard = component({
 	),
 	on: {
 		pickDeck: {
+			pure: true,
 			args: [t.string()],
 			run(next, [id]) {
 				if (DECKS.includes(id)) next.deck = id;
 			},
 		},
 		pickTruck: {
+			pure: true,
 			args: [t.string()],
 			run(next, [id]) {
 				if (truckOf(id) !== undefined) next.truck = id;
+			},
+		},
+		placeArt: {
+			pure: true,
+			args: [t.number({ min: -1, max: 1 }), t.number({ min: -1, max: 1 })],
+			run(next, [x, y]) {
+				next.artX = clamp(x);
+				next.artY = clamp(y);
+			},
+		},
+		// A config, as config gives it.
+		load: {
+			pure: true,
+			args: [configType],
+			run(next, [config]) {
+				Object.assign(next, config);
 			},
 		},
 		// Shift + pointer move: the picture follows the pointer, a window's width a deck's width.
