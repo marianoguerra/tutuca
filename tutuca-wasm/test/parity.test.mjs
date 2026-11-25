@@ -550,3 +550,35 @@ describe("tutuca-wasm gives a handler the paths tutuca does", () => {
 		]);
 	});
 });
+
+describe("tutuca-wasm extends a component as tutuca does", () => {
+	const steps = [
+		["send", ["x"]],
+		["send", [""]],
+		[0, "click"],
+		["check", ["abcd"]],
+		["reset"],
+		["look", ["k"]],
+		["send", ["a"]],
+		["send", ["b"]],
+		["send", ["c"]],
+		["send", ["d"]],
+	];
+	test("extends: a base's messages, answers, queries, invariants and view, with its own over them", async () => {
+		await walk(["extends"], "CheckingProbe", {}, steps);
+		await walk(["extends"], "CheckingProbe", {}, steps, { asks: { lookup: ([key]) => `${key}!` } });
+		await walkSaying(
+			["extends"],
+			"CheckingProbe",
+			{},
+			steps.filter(([n]) => typeof n === "string"),
+		);
+	});
+	test("extends: a chain, with a view and constraints of its own", () =>
+		walk(
+			["extends"],
+			"LoudProbe",
+			{},
+			steps.filter(([n]) => typeof n === "string"),
+		));
+});

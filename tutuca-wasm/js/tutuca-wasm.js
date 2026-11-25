@@ -451,11 +451,25 @@ export async function createRuntime({
 				),
 			);
 			for (const name of instance.entries) entries.set(`${tag}${name}`, instance.exports[name]);
+			// What a component that extends another runs of its bases' is their entries.
+			for (const [path, from] of Object.entries(front.inherited ?? {}))
+				if (entries.has(`${tag}${from}`))
+					entries.set(`${tag}${path}`, entries.get(`${tag}${from}`));
 			instance.exports.init?.();
-			// Each component's namespace, as the module made it: its views and its data.
+			// Each component's namespace, as the module made it: its views and its data, over its
+			// bases' (the furthest first) when it extends one.
+			const spaces = new Map();
+			const spaceOf = (name) => {
+				if (!spaces.has(name)) spaces.set(name, instance.exports[`const:${name}`]?.());
+				return spaces.get(name);
+			};
 			for (const name of Object.keys(front.definitions)) {
-				const made = instance.exports[`const:${name}`];
-				if (made !== undefined) rt.tw_component(`${tag}${name}`, made());
+				for (const base of front.bases?.[name] ?? []) {
+					const made = spaceOf(base);
+					if (made !== undefined) rt.tw_component(`${tag}${name}`, made);
+				}
+				const made = spaceOf(name);
+				if (made !== undefined) rt.tw_component(`${tag}${name}`, made);
 			}
 			listen();
 			return done;

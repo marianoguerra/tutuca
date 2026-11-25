@@ -45,6 +45,7 @@ say what isn't code, methods and getters are its entries.
 | `binds` | per scope: a method giving the record `withBinds("s", child)` puts in scope |
 | `provides` | per name: a static path, as tutuca's: a field's name (`theme: "theme"`), or `{ seqItem: "tags", keyField: "current" }`, the list's item at a field's key; what descendants read with `provided("theme")` |
 | `meta`, `implements` | as tutuca's component options (`implements` names interfaces, resolved where the component is registered) |
+| `extends` | `extends: "Base"`, another component of the module, merged under this one as data: `defaults`, `constraints`, `sync`, `queries`, `on`, `answers`, `invariants`, `views`, `loops`, `binds`, `provides` and `meta` by name (a message, a query, a meta URI: its own wins whole), `public` and `implements` both's names, the rest (`view`, `init`, `renders`) the base's when it has none; its `examples` are its own. Its type declares every member of the base's with the base's type (`pure-tutuca::extends` otherwise), since the base's entries run on it; a base may extend another. The model says `extends` and lists the merge |
 
 ## Entries and their signatures
 

@@ -364,7 +364,7 @@ const metaSchemasOf = (decl) =>
 		}));
 // Every component of the module: a namespace (or a const object, when it has no entries) with
 // a state type of its name, but a meta schema.
-const componentsOf = (decl) =>
+const declaredComponentsOf = (decl) =>
 	[
 		...decl.namespaces.entries(),
 		...[...decl.consts.entries()].filter(
@@ -373,6 +373,223 @@ const componentsOf = (decl) =>
 	]
 		.filter(([name]) => decl.types.has(name))
 		.map(([name, literal]) => ({ name, literal, state: decl.types.get(name) }));
+// Every component as its definition reads: one that says extends: "Base" has Base's members
+// under its own (extendedLiteral), its literal the merge and its own the one it wrote.
+const extendedCache = new WeakMap();
+const componentsOf = (decl) => {
+	let comps = extendedCache.get(decl);
+	if (comps !== undefined) return comps;
+	const declared = declaredComponentsOf(decl);
+	const byName = new Map(declared.map((c) => [c.name, c]));
+	const merged = new Map();
+	const mergedOf = (c, seen) => {
+		if (merged.has(c.name)) return merged.get(c.name);
+		const base = byName.get(baseNameOf(c.literal) ?? "");
+		const out =
+			base === undefined || seen.has(base.name)
+				? { ...c, own: c.literal, base: null }
+				: {
+						...c,
+						own: c.literal,
+						base: base.name,
+						literal: extendedLiteral(mergedOf(base, new Set([...seen, c.name])).literal, c.literal),
+					};
+		merged.set(c.name, out);
+		return out;
+	};
+	comps = declared.map((c) => mergedOf(c, new Set([c.name])));
+	extendedCache.set(decl, comps);
+	return comps;
+};
+// extends: what a definition merges under its own, by section: the members of each of
+// EXTENDED_SECTIONS by name, the names of EXTENDED_LISTS, and the rest whole, but the members
+// a definition only says of itself (examples, and extends).
+const EXTENDED_SECTIONS = [
+	"defaults",
+	"constraints",
+	"sync",
+	"queries",
+	"on",
+	"answers",
+	"invariants",
+	"views",
+	"loops",
+	"binds",
+	"provides",
+	"meta",
+];
+const EXTENDED_LISTS = ["public", "implements"];
+const NOT_EXTENDED = ["examples", "extends"];
+const baseNameOf = (node) => {
+	const name = literal(propertyOf(node, "extends")?.value);
+	return typeof name === "string" ? name : null;
+};
+const keyOf = (p) => (p.key.type === "Identifier" ? p.key.name : String(p.key.value));
+// A component literal with base's members under own's, as data and entries both are read.
+const extendedLiteral = (base, own) => {
+	const properties = [];
+	const ownProps = new Map(
+		own.properties.filter((p) => p.type === "Property" && !p.computed).map((p) => [keyOf(p), p]),
+	);
+	for (const p of base.properties) {
+		if (p.type !== "Property" || p.computed || NOT_EXTENDED.includes(keyOf(p))) continue;
+		const key = keyOf(p);
+		const mine = ownProps.get(key);
+		if (mine === undefined) properties.push(p);
+		else if (
+			EXTENDED_SECTIONS.includes(key) &&
+			p.value?.type === "ObjectExpression" &&
+			mine.value?.type === "ObjectExpression"
+		) {
+			const names = new Set(mine.value.properties.map((q) => q.key && keyOf(q)));
+			const value = {
+				...mine.value,
+				properties: [
+					...p.value.properties.filter((q) => !names.has(q.key && keyOf(q))),
+					...mine.value.properties,
+				],
+			};
+			properties.push({ ...mine, value });
+		} else if (
+			EXTENDED_LISTS.includes(key) &&
+			p.value?.type === "ArrayExpression" &&
+			mine.value?.type === "ArrayExpression"
+		) {
+			const theirs = p.value.elements.filter(
+				(e) => !mine.value.elements.some((m) => literal(m) === literal(e)),
+			);
+			properties.push({
+				...mine,
+				value: { ...mine.value, elements: [...theirs, ...mine.value.elements] },
+			});
+		} else properties.push(mine);
+		ownProps.delete(key);
+	}
+	properties.push(...ownProps.values());
+	return { ...own, properties };
+};
+// A component's namespace as compiled, with what it extends merged under it.
+const namespaceOf = (compiled, comps, name) => {
+	const c = comps.find((x) => x.name === name);
+	const own = compiled.namespaces[name] ?? compiled.consts[name];
+	return c?.base ? extendedNamespace(namespaceOf(compiled, comps, c.base), own) : own;
+};
+// The entries an extending component runs that are its bases': its path to each (C.on.m.run)
+// -> the path of the entry that is it (B.on.m.run), for a runtime that finds entries by path.
+const inheritedEntries = (comps, entryPaths) => {
+	const byName = new Map(comps.map((c) => [c.name, c]));
+	// Where the entry rest (["on", "m", "run"]) of c is: c's own, or its base's.
+	const origin = (c, rest) => {
+		if (!c.base) return c.name;
+		const [group, member] = rest;
+		const section = propertyOf(c.own, group);
+		const own =
+			rest.length === 1
+				? section !== undefined
+				: EXTENDED_SECTIONS.includes(group)
+					? propertyOf(section?.value, member) !== undefined
+					: section !== undefined;
+		return own ? c.name : origin(byName.get(c.base), rest);
+	};
+	const out = {};
+	for (const c of comps) {
+		if (!c.base) continue;
+		const rests = new Set();
+		for (let b = byName.get(c.base); b; b = b.base ? byName.get(b.base) : undefined)
+			for (const p of entryPaths) if (p[0] === b.name) rests.add(JSON.stringify(p.slice(1)));
+		for (const text of rests) {
+			const rest = JSON.parse(text);
+			const from = origin(c, rest);
+			if (from !== c.name) out[[c.name, ...rest].join(".")] = [from, ...rest].join(".");
+		}
+	}
+	return out;
+};
+// The same merge of two namespaces as compiled: what component() is given.
+const extendedNamespace = (base, own) => {
+	// The compiled namespaces are frozen: their members are copied as members that can be.
+	const descriptors = (o) =>
+		Object.fromEntries(
+			Object.entries(Object.getOwnPropertyDescriptors(o ?? {})).map(([k, d]) => [
+				k,
+				"value" in d ? { ...d, configurable: true, writable: true } : { ...d, configurable: true },
+			]),
+		);
+	const set = (o, k, value) =>
+		Object.defineProperty(o, k, { value, enumerable: true, configurable: true, writable: true });
+	const out = {};
+	for (const [k, d] of Object.entries(descriptors(base)))
+		if (!NOT_EXTENDED.includes(k)) Object.defineProperty(out, k, d);
+	for (const [k, d] of Object.entries(descriptors(own))) Object.defineProperty(out, k, d);
+	for (const k of EXTENDED_SECTIONS)
+		if (base?.[k] !== undefined && own?.[k] !== undefined)
+			set(out, k, Object.defineProperties({}, { ...descriptors(base[k]), ...descriptors(own[k]) }));
+	for (const k of EXTENDED_LISTS)
+		if (Array.isArray(base?.[k]) && Array.isArray(own?.[k]))
+			set(out, k, [...base[k].filter((x) => !own[k].includes(x)), ...own[k]]);
+	return out;
+};
+// What's wrong with what components extend: a name that isn't a component of the module, a
+// cycle, a state type that doesn't declare every member of its base's as its base does.
+const extendsProblems = (decl) => {
+	const declared = new Map(declaredComponentsOf(decl).map((c) => [c.name, c]));
+	const problems = [];
+	const problem = (node, message, help = undefined) =>
+		problems.push({
+			code: "pure-tutuca::extends",
+			message,
+			start: node.start,
+			end: node.end,
+			...(help === undefined ? {} : { help }),
+		});
+	const typeText = (node) => printNode(node, { types: true });
+	for (const c of declared.values()) {
+		const p = propertyOf(c.literal, "extends");
+		if (p === undefined) continue;
+		const name = baseNameOf(c.literal);
+		const base = declared.get(name ?? "");
+		if (base === undefined) {
+			const others = [...declared.keys()].filter((n) => n !== c.name);
+			problem(
+				p.value,
+				`${c.name} extends ${name === null ? "something that isn't a name" : name}, which isn't a component of this module`,
+				others.length === 0
+					? "extends names another component of the same module, and this one has none"
+					: `extends names another component of the same module: ${others.join(", ")}`,
+			);
+			continue;
+		}
+		// A cycle: following extends from c comes back to c.
+		const seen = new Set([c.name]);
+		let at = base;
+		while (at !== undefined) {
+			if (seen.has(at.name)) {
+				problem(p.value, `${c.name} extends ${name}, which extends ${c.name} again`);
+				break;
+			}
+			seen.add(at.name);
+			at = declared.get(baseNameOf(at.literal) ?? "");
+		}
+		// Its state has every member of its base's, of the same type: base's entries run on it.
+		const mine = new Map(membersOf(c.state).map((m) => [m.name, m]));
+		for (const m of membersOf(base.state)) {
+			const own = mine.get(m.name);
+			if (own === undefined)
+				problem(
+					c.state,
+					`${c.name} extends ${name}, but its type has no ${m.name}`,
+					`declare what ${name}'s type does: ${m.name}${m.optional ? "?" : ""}: ${typeText(m.value)}`,
+				);
+			else if (m.value && own.value && typeText(m.value) !== typeText(own.value))
+				problem(
+					own,
+					`${c.name}.${m.name} is ${typeText(own.value)}, but ${name}'s is ${typeText(m.value)}`,
+					`${c.name} extends ${name}: its ${m.name} is ${typeText(m.value)}, as ${name}'s is`,
+				);
+		}
+	}
+	return problems;
+};
 const queryNames = (c) => {
 	const q = propertyOf(c.literal, "queries")?.value;
 	return new Set(
@@ -916,6 +1133,7 @@ const dataTypes = (decl, metaTypes = {}) => {
 		// Names: what a message changes, what a component implements.
 		if (path.length === 4 && path[1] === "on" && path[3] === "changes") return "string[]";
 		if (path.length === 2 && path[1] === "implements") return "string[]";
+		if (path.length === 2 && path[1] === "extends") return "string";
 		if (path.length !== 2 || (path[1] !== "defaults" && path[1] !== "examples")) return null;
 		const queries = queryNames(c);
 		const fields = membersOf(c.state)
@@ -1354,6 +1572,8 @@ const modelOf = (decl, comps, components, checked) => {
 				],
 				meta: data.meta ?? null,
 				implements: data.implements ?? [],
+				// The component it extends, when it does: what's above is the merge.
+				...(c.base ? { extends: c.base } : {}),
 			};
 		}),
 		interfaces: [...decl.types.entries()]
@@ -1466,6 +1686,8 @@ const componentModuleOf = (
 	const decl = declarationsOf(parsed.module);
 	decl.imported = imports.types;
 	const comps = componentsOf(decl);
+	const extendsWrong = extendsProblems(decl);
+	if (extendsWrong.length > 0) return failed(extendsWrong);
 	const argsWrong = argsProblems(comps, decl);
 	if (argsWrong.length > 0) return failed(argsWrong);
 	const checksWrong = checkProblems(comps, decl);
@@ -1491,7 +1713,7 @@ const componentModuleOf = (
 	const problems = [];
 	const checks = checksFor(compiled);
 	for (const c of comps) {
-		const ns = compiled.namespaces[c.name] ?? compiled.consts[c.name];
+		const ns = namespaceOf(compiled, comps, c.name);
 		const opts = specOptions(c, ns, decl, components, literal(c.literal) ?? {});
 		// Every component's types may name the module's checks.
 		opts.checks = checks;
@@ -1610,6 +1832,8 @@ const componentModuleSourceOf = (
 	const decl = declarationsOf(parsed.module);
 	decl.imported = imports.types;
 	const comps = componentsOf(decl);
+	const extendsWrong = extendsProblems(decl);
+	if (extendsWrong.length > 0) return failed(extendsWrong);
 	const argsWrong = argsProblems(comps, decl);
 	if (argsWrong.length > 0) return failed(argsWrong);
 	const checksWrong = checkProblems(comps, decl);
@@ -1749,6 +1973,23 @@ const componentModuleSourceOf = (
 			"tutuca.errorMessage": errorMessage,
 		},
 		hostAsks: [...(literal(decl.consts.get("hostAsks")) ?? [])],
+		// What extends gives a runtime that finds entries and views by component: each extending
+		// component's bases, the furthest first, and its path to each entry it inherits -> the
+		// entry's own path.
+		bases: Object.fromEntries(
+			comps
+				.filter((c) => c.base)
+				.map((c) => {
+					const chain = [];
+					for (let b = c.base; b; b = comps.find((x) => x.name === b)?.base ?? null)
+						chain.unshift(b);
+					return [c.name, chain];
+				}),
+		),
+		inherited: inheritedEntries(
+			comps,
+			checked.entries.map((e) => e.path),
+		),
 	};
 };
 

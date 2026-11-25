@@ -227,6 +227,10 @@ let world_specs : Array[Spec] = []
 let world_consts : Map[String, Val] = Map([])
 
 ///|
+/// The spaces of what a component extends, the nearest first. By Spec.at.
+let world_bases : Map[String, Array[Val]] = Map([])
+
+///|
 /// Views by "at/name".
 let world_views : Map[String, View] = Map([])
 
@@ -1280,6 +1284,13 @@ pub fn tw_reports() -> String {
 /// A component's space, once its module has made it: its views, and the
 /// data its loops and binds read.
 pub fn tw_component(at : String, space : Val) -> Unit {
+  // One given before is a base's, which the component extends: what its own
+  // data doesn't say, its bases' does.
+  match world_consts.get(at) {
+    Some(before) =>
+      world_bases[at] = [before, ..world_bases.get(at).unwrap_or([])]
+    None => ()
+  }
   world_consts[at] = space
   let view = get(space, "view")
   if !is_undefined(view) {

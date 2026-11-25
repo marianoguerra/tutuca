@@ -638,11 +638,25 @@ fn Scope::frame_of(
 ///|
 /// A component's data member, as its module says it: a loop's view, a name.
 fn Scope::data(_self : Scope, component : String, path : Array[String]) -> Val {
-  let mut v = world_consts.get(component).unwrap_or(undefined())
-  for k in path {
-    v = get(v, k)
+  let at = (space : Val) => {
+    let mut v = space
+    for k in path {
+      v = get(v, k)
+    }
+    v
   }
-  v
+  let own = at(world_consts.get(component).unwrap_or(undefined()))
+  if !is_undefined(own) {
+    return own
+  }
+  // What it doesn't say, the nearest of what it extends does.
+  for space in world_bases.get(component).unwrap_or([]) {
+    let v = at(space)
+    if !is_undefined(v) {
+      return v
+    }
+  }
+  own
 }
 
 ///|

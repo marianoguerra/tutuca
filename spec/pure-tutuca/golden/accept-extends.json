@@ -1,0 +1,285 @@
+{
+ "codes": [],
+ "model": {
+  "format": 2,
+  "components": [
+   {
+    "name": "Probe",
+    "fields": [
+     {
+      "name": "sent",
+      "type": "string",
+      "constraints": null,
+      "default": "nothing yet",
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "count",
+      "type": "number",
+      "constraints": {
+       "int": true,
+       "min": 0,
+       "max": 9
+      },
+      "default": null,
+      "sync": null,
+      "public": false
+     }
+    ],
+    "queries": [
+     {
+      "name": "summary",
+      "type": "string"
+     }
+    ],
+    "messages": [
+     {
+      "name": "send",
+      "args": "[string]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "reset",
+      "args": "[]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "look",
+      "args": "[string]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     }
+    ],
+    "invariants": [
+     "counted"
+    ],
+    "views": [
+     "main"
+    ],
+    "meta": null,
+    "implements": []
+   },
+   {
+    "name": "CheckingProbe",
+    "fields": [
+     {
+      "name": "sent",
+      "type": "string",
+      "constraints": null,
+      "default": "nothing yet",
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "count",
+      "type": "number",
+      "constraints": {
+       "int": true,
+       "min": 0,
+       "max": 9
+      },
+      "default": null,
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "checked",
+      "type": "string",
+      "constraints": null,
+      "default": "",
+      "sync": null,
+      "public": false
+     }
+    ],
+    "queries": [
+     {
+      "name": "summary",
+      "type": null
+     }
+    ],
+    "messages": [
+     {
+      "name": "reset",
+      "args": "[]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "look",
+      "args": "[string]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "send",
+      "args": "[string]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": true,
+      "post": false,
+      "why": "there's nothing to send"
+     },
+     {
+      "name": "check",
+      "args": "[string]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     }
+    ],
+    "invariants": [
+     "counted"
+    ],
+    "views": [
+     "main"
+    ],
+    "meta": null,
+    "implements": [],
+    "extends": "Probe"
+   },
+   {
+    "name": "LoudProbe",
+    "fields": [
+     {
+      "name": "sent",
+      "type": "string",
+      "constraints": null,
+      "default": "nothing yet",
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "count",
+      "type": "number",
+      "constraints": {
+       "int": true,
+       "min": 0,
+       "max": 3
+      },
+      "default": null,
+      "sync": null,
+      "public": false
+     },
+     {
+      "name": "checked",
+      "type": "string",
+      "constraints": null,
+      "default": "",
+      "sync": null,
+      "public": false
+     }
+    ],
+    "queries": [
+     {
+      "name": "summary",
+      "type": null
+     }
+    ],
+    "messages": [
+     {
+      "name": "reset",
+      "args": "[]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "look",
+      "args": "[string]",
+      "pure": false,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     },
+     {
+      "name": "send",
+      "args": "[string]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": true,
+      "post": false,
+      "why": "there's nothing to send"
+     },
+     {
+      "name": "check",
+      "args": "[string]",
+      "pure": true,
+      "changes": null,
+      "constraints": null,
+      "sourceKey": null,
+      "pre": false,
+      "post": false,
+      "why": null
+     }
+    ],
+    "invariants": [
+     "counted"
+    ],
+    "views": [
+     "main"
+    ],
+    "meta": null,
+    "implements": [],
+    "extends": "CheckingProbe"
+   }
+  ],
+  "interfaces": [],
+  "metaSchemas": [],
+  "register": null,
+  "entries": {
+   "Probe.queries.summary": "string",
+   "Probe.invariants.counted": "boolean",
+   "Probe.on.send.run": "void",
+   "Probe.on.reset.run": "void",
+   "Probe.on.look.run": "void",
+   "Probe.answers.lookup.ok": "void",
+   "Probe.answers.lookup.unhandled": "void",
+   "CheckingProbe.on.send.pre": "boolean",
+   "CheckingProbe.on.send.run": "void",
+   "CheckingProbe.on.check.run": "void"
+  }
+ }
+}

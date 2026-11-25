@@ -9,6 +9,12 @@
   error of a message refused for its `pre`, and `tutuca.apply`'s ContractError, say them after
   the issue (`Gate.raise: pre (9 + 5 is over 10)`) in tutuca-wasm too, which now knows each
   message's why. The model's `why` is the words, true for an entry, or null.
+- **pure-tutuca: `extends: "Base"`**, a component literal that merges another of its module
+  under its own as data: sections (`on`, `queries`, `answers`, `defaults`, `constraints`,
+  `views`, `meta`, ...) by name, its own winning, `implements` and `public` both's, `view` and
+  `init` the base's when it has none; chains work, examples stay its own. Its type declares the
+  base's members (`pure-tutuca::extends` otherwise). tutuca-wasm runs the base's entries and
+  views for it (`componentModuleSource` gives `bases` and `inherited`).
 - **pure-tutuca: `ctx.path` and `ctx.drag.path`**, the keys from the root to the handling
   component and to the component a drag started in (`["root", "kids", 0]`), which a handler
   compares: a drop into the dragged component's own subtree, a drop of one's own child. In
