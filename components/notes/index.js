@@ -2,7 +2,7 @@
 // shared (replicated and persisted), the filter is local (kept on this device only) and the
 // draft is none (lost on reload).
 
-import { AGENT_META, agentTool, DISPLAY_META } from "../../src/meta/index.js";
+import { AGENT_META, agentTool, DATA_META, DISPLAY_META } from "../../src/meta/index.js";
 import {
 	$if,
 	apply,
@@ -100,6 +100,21 @@ export const Notes = component({
 				}),
 			],
 		},
+		// The title and the notes as JSON: what an agent reads and loads whole, and a file saves.
+		[DATA_META]: {
+			load: "load",
+			data: "content",
+			samples: {
+				groceries: {
+					title: "Groceries",
+					notes: [
+						{ text: "Bread", done: false },
+						{ text: "Tomatoes", done: true },
+						{ text: "Olive oil", done: false },
+					],
+				},
+			},
+		},
 	},
 	fields: {
 		title: t.string({ default: "Shared notes" }),
@@ -111,6 +126,9 @@ export const Notes = component({
 		get summary() {
 			const open = this.notes.filter(FILTERS.open).length;
 			return `${open} open of ${this.notes.length}`;
+		},
+		get content() {
+			return { title: this.title, notes: this.notes.map(({ text, done }) => ({ text, done })) };
 		},
 		// The title and each note, by index, for an agent.
 		get outline() {
@@ -194,6 +212,21 @@ export const Notes = component({
 				if (text === "") return;
 				next.notes.push(ctx.make("Note", { text }));
 				next.draft = "";
+			},
+		},
+		// A list as content gives it, in place of this one.
+		load: {
+			pure: true,
+			args: [
+				t.record({
+					title: t.string(),
+					notes: t.array(t.record({ text: t.string(), done: t.boolean() })),
+				}),
+			],
+			run(next, [{ title, notes }]) {
+				const scope = scopeOf(this);
+				next.title = title;
+				next.notes = notes.map((note) => scope.make("Note", note));
 			},
 		},
 		add_notes: {

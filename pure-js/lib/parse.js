@@ -1384,8 +1384,19 @@ class Parser {
 		if (this.is("[")) {
 			this.next();
 			const elements = [];
+			let optional = false;
 			while (!this.is("]")) {
-				elements.push(this.type());
+				const at = this.tok.start;
+				const element = this.type();
+				if (this.is("?")) {
+					this.next();
+					elements.push(this.finish({ type: "TypeOptional", element }, at));
+					optional = true;
+				} else {
+					if (optional)
+						throw syntaxError("a required element can't follow an optional one", at, this.prevEnd);
+					elements.push(element);
+				}
 				if (!this.is("]")) this.expect(",");
 			}
 			this.next();

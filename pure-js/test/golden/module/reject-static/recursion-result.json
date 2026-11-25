@@ -1,0 +1,317 @@
+{
+ "exit": 3,
+ "stage": "check",
+ "codes": [
+  "recursive-result"
+ ],
+ "tree": {
+  "type": "PureModule",
+  "items": [
+   {
+    "type": "ExportNamedDeclaration",
+    "declaration": {
+     "type": "TypeAlias",
+     "id": {
+      "type": "Identifier",
+      "name": "Tree"
+     },
+     "typeAnnotation": {
+      "type": "TypeObject",
+      "members": [
+       {
+        "type": "TypeProperty",
+        "name": "label",
+        "optional": false,
+        "readonly": false,
+        "value": {
+         "type": "TypeKeyword",
+         "name": "string"
+        }
+       },
+       {
+        "type": "TypeProperty",
+        "name": "children",
+        "optional": false,
+        "readonly": false,
+        "value": {
+         "type": "TypeArray",
+         "element": {
+          "type": "TypeRef",
+          "name": "Tree",
+          "args": []
+         }
+        }
+       }
+      ]
+     }
+    },
+    "specifiers": [],
+    "attributes": []
+   },
+   {
+    "type": "FunctionDeclaration",
+    "id": {
+     "type": "Identifier",
+     "name": "size"
+    },
+    "expression": false,
+    "generator": false,
+    "async": false,
+    "params": [
+     {
+      "type": "Identifier",
+      "name": "t",
+      "typeAnnotation": {
+       "type": "TypeRef",
+       "name": "Readonly",
+       "args": [
+        {
+         "type": "TypeRef",
+         "name": "Tree",
+         "args": []
+        }
+       ]
+      }
+     }
+    ],
+    "body": {
+     "type": "BlockStatement",
+     "body": [
+      {
+       "type": "ReturnStatement",
+       "argument": {
+        "type": "BinaryExpression",
+        "left": {
+         "type": "MemberExpression",
+         "object": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "t"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "children"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "property": {
+          "type": "Identifier",
+          "name": "length"
+         },
+         "computed": false,
+         "optional": false
+        },
+        "operator": "+",
+        "right": {
+         "type": "MemberExpression",
+         "object": {
+          "type": "CallExpression",
+          "callee": {
+           "type": "MemberExpression",
+           "object": {
+            "type": "MemberExpression",
+            "object": {
+             "type": "Identifier",
+             "name": "t"
+            },
+            "property": {
+             "type": "Identifier",
+             "name": "children"
+            },
+            "computed": false,
+            "optional": false
+           },
+           "property": {
+            "type": "Identifier",
+            "name": "map"
+           },
+           "computed": false,
+           "optional": false
+          },
+          "arguments": [
+           {
+            "type": "ArrowFunctionExpression",
+            "id": null,
+            "expression": true,
+            "generator": false,
+            "async": false,
+            "params": [
+             {
+              "type": "Identifier",
+              "name": "c"
+             }
+            ],
+            "body": {
+             "type": "CallExpression",
+             "callee": {
+              "type": "Identifier",
+              "name": "size"
+             },
+             "arguments": [
+              {
+               "type": "Identifier",
+               "name": "c"
+              }
+             ],
+             "optional": false
+            }
+           }
+          ],
+          "optional": false
+         },
+         "property": {
+          "type": "Identifier",
+          "name": "length"
+         },
+         "computed": false,
+         "optional": false
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "type": "ExportNamedDeclaration",
+    "declaration": {
+     "type": "VariableDeclaration",
+     "declarations": [
+      {
+       "type": "VariableDeclarator",
+       "id": {
+        "type": "Identifier",
+        "name": "N"
+       },
+       "init": {
+        "type": "ObjectExpression",
+        "properties": [
+         {
+          "type": "Property",
+          "method": false,
+          "shorthand": false,
+          "computed": false,
+          "key": {
+           "type": "Identifier",
+           "name": "start"
+          },
+          "value": {
+           "type": "Literal",
+           "value": 1,
+           "raw": "1"
+          },
+          "kind": "init"
+         }
+        ]
+       }
+      }
+     ],
+     "kind": "const"
+    },
+    "specifiers": [],
+    "attributes": []
+   }
+  ]
+ },
+ "printed": "export type Tree = { label: string; children: Tree[] };\nfunction size(t: Readonly<Tree>) {\n\treturn t.children.length + t.children.map(c => size(c)).length;\n}\nexport const N = { start: 1 };",
+ "entries": {},
+ "callGraph": {
+  "size": [
+   "size"
+  ]
+ },
+ "summaries": {
+  "size": {
+   "params": [
+    {
+     "name": "t",
+     "type": "Tree",
+     "mutable": false
+    }
+   ],
+   "result": "number",
+   "fresh": false
+  }
+ },
+ "types": [
+  [
+   98,
+   99,
+   "Tree",
+   "read"
+  ],
+  [
+   127,
+   128,
+   "Tree",
+   "read"
+  ],
+  [
+   127,
+   144,
+   "number",
+   "value"
+  ],
+  [
+   127,
+   184,
+   "number",
+   "value"
+  ],
+  [
+   147,
+   148,
+   "Tree",
+   "read"
+  ],
+  [
+   147,
+   184,
+   "number",
+   "value"
+  ],
+  [
+   163,
+   164,
+   "Tree",
+   "read"
+  ],
+  [
+   169,
+   173,
+   "(t: Tree) => unknown",
+   "value"
+  ],
+  [
+   169,
+   176,
+   "unknown",
+   "value"
+  ],
+  [
+   174,
+   175,
+   "Tree",
+   "read"
+  ],
+  [
+   201,
+   202,
+   "{ start: number }",
+   "read"
+  ],
+  [
+   205,
+   217,
+   "{ start: number }",
+   "fresh"
+  ],
+  [
+   214,
+   215,
+   "1",
+   "value"
+  ]
+ ]
+}

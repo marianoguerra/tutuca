@@ -231,7 +231,7 @@ export const compileModule = (source, options = {}) => {
 		}
 		imports[spec] = cache.get(spec).exports;
 	}
-	const lowered = lower(eraseModule(module));
+	const lowered = lower(recurModule(eraseModule(module)));
 	const hostNames = new Set(host.names());
 	const { used, problems } = audit(lowered, hostNames);
 	const importedHosts = new Set();
@@ -324,6 +324,32 @@ export const compileModule = (source, options = {}) => {
 		code,
 	};
 };
+// A module's functions' calls of themselves go through $pure.recur, which counts how deep they
+// nest: f(x.left) is $pure.recur(f, x.left).
+const recurModule = (module) => ({
+	...module,
+	items: module.items.map((item) => {
+		const d = itemDeclaration(item);
+		if (d.type !== "FunctionDeclaration") return item;
+		const name = d.id.name;
+		const recur = (node) => {
+			if (node === null || typeof node !== "object") return node;
+			if (Array.isArray(node)) return node.map(recur);
+			const out = {};
+			for (const [k, v] of Object.entries(node))
+				out[k] = k === "value" && node.type === "Literal" ? v : recur(v);
+			if (
+				node.type === "CallExpression" &&
+				node.callee.type === "Identifier" &&
+				node.callee.name === name
+			)
+				return runtimeCall("recur", [node.callee, ...out.arguments], node);
+			return out;
+		};
+		const fn = { ...d, params: recur(d.params), body: recur(d.body) };
+		return item.type === "ExportNamedDeclaration" ? { ...item, declaration: fn } : fn;
+	}),
+});
 const printRecord = (names) => (names.length === 0 ? "{}" : `{ ${names.join(", ")} }`);
 const isNamespace = (e) =>
 	e?.type === "ObjectExpression" &&

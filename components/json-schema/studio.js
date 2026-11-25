@@ -1,5 +1,7 @@
 // A studio for JSON Schemas: an example payload in a JSON editor and the schema inferred from
 // it, kept in step.
+
+import { AGENT_META, agentTool, DATA_META } from "../../src/meta/index.js";
 import {
 	$if,
 	button,
@@ -14,6 +16,7 @@ import {
 } from "../../src/tutuca.js";
 import { fileDrop } from "../common/drop.js";
 import { DROP_TARGET } from "../common/files.js";
+import { metaFor } from "../common/meta.js";
 import { fromJson, jsonComponents } from "../json/index.js";
 import { schemaComponents } from "./index.js";
 import { inferSchema, schemaDocument } from "./infer.js";
@@ -92,8 +95,49 @@ const studioDrop = fileDrop({
 		self.loadJson(next, ctx.scope.components, value, name.replace(/(\.schema)?\.json$/i, ""));
 	},
 });
+// The longest a payload or schema gets in an agent's summary.
+const SUMMARY_MAX = 3000;
+const cut = (text) => (text.length > SUMMARY_MAX ? `${text.slice(0, SUMMARY_MAX)}…` : text);
+const AGENT = {
+	prompt:
+		"A studio that infers a documented JSON Schema from an example API payload: set the payload (any JSON) and a title, and the schema follows. Samples: user, order and webhook.",
+	tools: [
+		agentTool(
+			"open_sample",
+			"message",
+			["sample"],
+			"Start from a sample payload and its title: user, order or webhook.",
+			{
+				target: "loadSample",
+			},
+		),
+		agentTool("set_payload", "message", ["payload"], "Replace the payload with this JSON value.", {
+			target: "load",
+		}),
+		agentTool("set_title", "message", ["title"], "Set the schema's title.", { target: "setTitle" }),
+		agentTool("schema", "query", [], "The JSON Schema inferred from the payload, as JSON text.", {
+			target: "schemaText",
+		}),
+	],
+};
+const DATA = {
+	load: "load",
+	data: "json",
+	samples: Object.fromEntries(Object.entries(SAMPLES).map(([id, { value }]) => [id, value])),
+};
+
 export const Studio = component({
 	name: "Studio",
+	meta: metaFor(
+		"Payload → Schema",
+		"📝",
+		"An example payload and the JSON Schema it implies.",
+		null,
+		{
+			[AGENT_META]: AGENT,
+			[DATA_META]: DATA,
+		},
+	),
 	fields: {
 		sample: t.enum(SAMPLE_IDS),
 		title: t.string(),
@@ -124,6 +168,14 @@ export const Studio = component({
 	queries: {
 		get json() {
 			return this.editor.toJson();
+		},
+		// The title, the payload and the schema inferred from it, for an agent.
+		get summary() {
+			return [
+				`Title: ${this.title || "(none)"}.`,
+				`Payload:\n${cut(JSON.stringify(this.json, null, 2))}`,
+				`Schema${this.isStale ? " (not yet inferred from the payload's last change)" : ""}:\n${cut(this.schemaText)}`,
+			].join("\n");
 		},
 		get isStale() {
 			return textOf(this.json) !== this.source;
@@ -237,6 +289,15 @@ export const Studio = component({
 				next.title = title;
 				next.editor = C.JsonEditor({ mode: "edit", value: fromJson(C, value) });
 				this.infer(next);
+			},
+		},
+		// The payload as a JSON value, its title kept.
+		load: {
+			pure: true,
+			args: [t.any()],
+			run(next, [value]) {
+				const { title } = this;
+				this.loadJson(next, scopeOf(this).components, value, title);
 			},
 		},
 		setTitle: {

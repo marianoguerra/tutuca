@@ -34,6 +34,12 @@ class Writer {
 			}
 			case "TypeTuple":
 				return `${readonly ? "readonly " : ""}[${n.elements.map(t).join(", ")}]`;
+			case "TypeOptional": {
+				const inner = t(n.element);
+				return n.element.type === "TypeUnion" || n.element.type === "TypeFunction"
+					? `(${inner})?`
+					: `${inner}?`;
+			}
 			case "TypeUnion":
 				return n.types.map((x) => (x.type === "TypeFunction" ? `(${t(x)})` : t(x))).join(" | ");
 			case "TypeReadonly":

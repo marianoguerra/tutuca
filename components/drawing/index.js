@@ -4,7 +4,7 @@
 // for stroke), stroke widths, undo and redo, and export as an .svg file. Pointer events turn
 // into messages with coordinates (startAt, moveTo, end), so drawing can be scripted and tested.
 
-import { AGENT_META, agentTool, CLASSES_META } from "../../src/meta/index.js";
+import { AGENT_META, agentTool, CLASSES_META, DATA_META } from "../../src/meta/index.js";
 import {
 	$if,
 	apply,
@@ -14,6 +14,7 @@ import {
 	field,
 	render,
 	renderEach,
+	scopeOf,
 	send,
 	specOf,
 	t,
@@ -26,6 +27,7 @@ import {
 	COORD_MAX,
 	capture,
 	coord,
+	cornerFields,
 	Ellipse,
 	hasShape,
 	isPaint,
@@ -37,6 +39,7 @@ import {
 	Rect,
 	shapeAt,
 	shapeChecks,
+	shapeFields,
 	svgPoint,
 	widthType,
 } from "./shapes.js";
@@ -112,11 +115,64 @@ const AGENT = {
 	],
 };
 
+// A shape as data: its kind and fields, corners for a rect, an ellipse or a line, points for a
+// polyline (the others null).
+const shapeData = t.record({
+	kind: t.enum(["rect", "ellipse", "line", "polyline"]),
+	...shapeFields(),
+	...Object.fromEntries(Object.entries(cornerFields()).map(([k, type]) => [k, t.option(type)])),
+	points: t.option(t.array(coord(), { check: "twoPairs" })),
+});
+const drawingData = t.record({
+	width: t.int({ min: 16, max: 4000 }),
+	height: t.int({ min: 16, max: 4000 }),
+	shapes: t.array(shapeData),
+});
+const KIND_SPEC = { rect: "Rect", ellipse: "Ellipse", line: "Line", polyline: "Polyline" };
+const CORNERS = ["x0", "y0", "x1", "y1"];
+const DATA = {
+	load: "load",
+	data: "content",
+	samples: {
+		sun: {
+			width: 320,
+			height: 200,
+			shapes: [
+				{
+					kind: "rect",
+					id: "sky",
+					fill: "#99d9ea",
+					stroke: "none",
+					width: 1,
+					x0: 0,
+					y0: 0,
+					x1: 320,
+					y1: 200,
+					points: null,
+				},
+				{
+					kind: "ellipse",
+					id: "sun",
+					fill: "#ffc90e",
+					stroke: "#ff7f27",
+					width: 2,
+					x0: 220,
+					y0: 30,
+					x1: 280,
+					y1: 90,
+					points: null,
+				},
+			],
+		},
+	},
+};
+
 export const Drawing = component({
 	name: "Drawing",
 	checks: shapeChecks,
 	meta: metaFor("Drawing", "🎨", "Shapes you draw, move and layer.", null, {
 		[AGENT_META]: AGENT,
+		[DATA_META]: DATA,
 		// The cls of toolButtons and widthButtons.
 		[CLASSES_META]: { classes: [ON, OFF].join(" ") },
 	}),
@@ -178,6 +234,18 @@ export const Drawing = component({
 		},
 	},
 	queries: {
+		// The canvas and its shapes as data, back to front: what load takes.
+		get content() {
+			const shapes = this.shapes.map((shape) => {
+				const kind = specOf(shape).name.toLowerCase();
+				const { id, fill, stroke, width } = shape;
+				const corners = Object.fromEntries(
+					CORNERS.map((k) => [k, kind === "polyline" ? null : shape[k]]),
+				);
+				return { kind, id, fill, stroke, width, ...corners, points: shape.points ?? null };
+			});
+			return { width: this.width, height: this.height, shapes };
+		},
 		// The canvas and each shape, back to front, for an agent.
 		get summary() {
 			const shapes = this.shapes.map(shapeLine).join("\n");
@@ -622,6 +690,33 @@ export const Drawing = component({
 			},
 		},
 		// The agent's: shapes made and changed by id, each change undoable.
+		// A drawing as content gives it, in place of this one; undoable.
+		load: {
+			pure: true,
+			args: [drawingData],
+			pre: (_self, [data]) => hasUniqueIds(data.shapes),
+			why: () => "two shapes have the same id",
+			run(next, [{ width, height, shapes }]) {
+				const scope = scopeOf(this);
+				remember(this, next);
+				next.width = width;
+				next.height = height;
+				next.selected = "";
+				next.current = null;
+				next.shapes = shapes.map(({ kind, points, ...fields }) => {
+					const corners = CORNERS.map((k) => [k, fields[k]]);
+					const own = Object.fromEntries(
+						Object.entries(fields).filter(([k]) => !CORNERS.includes(k)),
+					);
+					return kind === "polyline"
+						? scope.make("Polyline", { ...own, points: points ?? [] })
+						: scope.make(KIND_SPEC[kind], {
+								...own,
+								...Object.fromEntries(corners.map(([k, v]) => [k, v ?? 0])),
+							});
+				});
+			},
+		},
 		add_shape: {
 			args: [
 				t.enum(["rect", "ellipse", "line"]),

@@ -183,6 +183,8 @@ export interface HostDeclaration {
 	functions?: { [name: string]: string | string[] };
 	nondeterministic?: string[];
 	fresh?: string[];
+	/** Members whose result is a part of their first argument: a function may call itself on it. */
+	parts?: string[];
 	imports?: { [specifier: string]: string };
 }
 

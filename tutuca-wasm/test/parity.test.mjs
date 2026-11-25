@@ -267,6 +267,55 @@ describe("tutuca-wasm does what tutuca does", () => {
 			["kind", [true]],
 			["label", [2000000]],
 		]));
+	test("data-more: tutuca/data's text, dates, parsing, trigonometry and what a held component is", () =>
+		walk(["data-more"], "Lab", {}, [
+			["text", ["  Ça Va  Très\tBien\n "]],
+			["text", ["Ünïcödé ő ǅ x%20y"]],
+			["text", ["%E0%A4%A"]],
+			["sort", [["b", "B", "a", "A", "é", "e", "E", " z", "ab", "Ab", "", "ő", "o"]]],
+			["json", ['{"a": [1, 2, {"b": null}]}']],
+			["json", ["{nope"]],
+			["date", [0]],
+			["date", [1764072000123]],
+			["date", [-1]],
+			["date", [-62198755200000]],
+			["date", [253402300799999.5]],
+			["civil", [2024, 2, 30]],
+			["civil", [2023, 13, 1]],
+			["civil", [50, 1, 1]],
+			["civil", [-1, 3, 0]],
+			["url", ["https://user:pw@example.com:8080/a/b%20c?x=1&y=%C3%A9&x=2#frag"]],
+			["url", ["not a url"]],
+			["url", ["HTTP://EXAMPLE.com/../q?"]],
+			[
+				"check",
+				[
+					{
+						type: "object",
+						required: ["a"],
+						properties: { a: { type: "integer", minimum: 2 } },
+						additionalProperties: false,
+					},
+					{ a: 1.5, b: 2 },
+				],
+			],
+			[
+				"check",
+				[
+					{
+						$ref: "#/$defs/n",
+						$defs: { n: { anyOf: [{ type: "string", pattern: "^x" }, { const: 3 }] } },
+					},
+					"y",
+				],
+			],
+			["check", [{ items: { enum: [1, 2] } }, [1, 3]]],
+			["trig", [80, 200]],
+			["trig", [0, -1]],
+			["trig", [0.1, 1e300]],
+			["held"],
+			["held"],
+		]));
 	test("words: a page's host module, its results checked against their declared types", () =>
 		walk(["words"], "Words", {}, [
 			["read", ["the cat and the hat"]],
@@ -430,6 +479,141 @@ describe("tutuca-wasm reads where the pointer is as tutuca does", () => {
 			[0, "click"],
 			["fill", ["sent"]],
 		]));
+});
+
+describe("tutuca-wasm reports who writes what as tutuca does", () => {
+	test("foreign: a handler writing a descendant's fields, applying, replacing, moving and undoing", async () => {
+		const s = await sides(["foreign"], "Root", {});
+		const reasons = {};
+		for (const name of [
+			"addMid",
+			"writeLeaf",
+			"applyLeaf",
+			"applyMid",
+			"applyMidDirect",
+			"ownFields",
+			"replaceChild",
+			"snapshot",
+			"snapshot",
+			"undo",
+			"writeKept",
+		]) {
+			const issues = s.send(name);
+			assert.deepEqual(issues.wasm, issues.js, `after ${name}: what went wrong`);
+			assert.deepEqual(s.wasm(), s.js(), `after ${name}`);
+			reasons[name] = [...(reasons[name] ?? []), ...issues.js];
+		}
+		assert.deepEqual(reasons, {
+			addMid: [],
+			writeLeaf: ["foreign-write:Leaf.n", "foreign-write:Leaf.tags"],
+			applyLeaf: [],
+			applyMid: [],
+			applyMidDirect: ["foreign-write:Leaf.n"],
+			ownFields: [],
+			replaceChild: [],
+			snapshot: [],
+			undo: [],
+			writeKept: ["foreign-write:Leaf.n"],
+		});
+	});
+});
+
+describe("tutuca-wasm starts from what tutuca makes from", () => {
+	test("start takes components tutuca made, at any depth, as scope.make does, and keeps renders", async () => {
+		const scope = new Scope();
+		const r = componentModule(read("foreign"), {});
+		scope.register(r.components);
+		const C = scope.components;
+		const leaf = (n) => C.Leaf({ n, tags: [`t${n}`] });
+		const fields = {
+			mids: [C.Mid({ leaf: leaf(2) }), C.Mid({ leaf: leaf(3) })],
+			keep: leaf(4),
+			count: 1,
+		};
+		const js = scope.make("Root", fields);
+		const wasm = await createRuntime({ env: testEnv() });
+		await wasm.load(read("foreign"), { register: {} });
+		wasm.start("Root", fields);
+		assert.deepEqual(wasm.state(), JSON.parse(JSON.stringify(js)));
+		wasm.start("Root", js);
+		assert.deepEqual(wasm.state(), JSON.parse(JSON.stringify(js)), "the root itself");
+		assert.deepEqual(wasm.fits("Root", js), { ok: true, error: "", issues: [] });
+		const renders = await wasm.load(
+			readFileSync(
+				new URL("../../demos/renders/examples/counter.tutuca.ts", import.meta.url),
+				"utf8",
+			),
+		);
+		assert.deepEqual(renders.renders.Counter, [
+			"tui",
+			"js",
+			"md",
+			"ps",
+			"docx",
+			"llmContext",
+			"llmTools",
+		]);
+	});
+});
+
+describe("tutuca-wasm hands files to asks as tutuca does", () => {
+	test("files: targetFiles and droppedFiles give FileRefs, read and passed on, and the ask's handler gets the File", async () => {
+		const seen = [];
+		const asks = {
+			readText: (args) => {
+				seen.push(args.map((f) => f.constructor.name));
+				return Promise.all(args.map((f) => f.text())).then((texts) => texts.join("+"));
+			},
+		};
+		const s = await sides(["files"], "Reader", {}, { asks });
+		const { js, wasm } = s.roots();
+		const same = async (at) => {
+			await s.idle();
+			await new Promise((done) => setTimeout(done, 10));
+			await s.idle();
+			assert.deepEqual(s.wasm(), s.js(), at);
+			assert.equal(s.html().wasm, s.html().js, `${at}: what the page shows`);
+		};
+		const filesFor = (root) => {
+			const { File } = root.ownerDocument.defaultView;
+			return [
+				new File(["hello"], "a.txt", { type: "text/plain" }),
+				new File(['{"x":1}'], "b.json", { type: "application/json" }),
+			];
+		};
+		for (const root of [js, wasm]) {
+			const node = root.querySelector("input");
+			Object.defineProperty(node, "files", { value: filesFor(root), configurable: true });
+			const { Event } = root.ownerDocument.defaultView;
+			node.dispatchEvent(new Event("change", { bubbles: true }));
+		}
+		await same("two files picked");
+		assert.deepEqual(s.js().names, [
+			"a.txt (5 bytes, text/plain)",
+			"b.json (7 bytes, application/json)",
+		]);
+		assert.deepEqual(s.js().texts.sort(), ["hello", '{"x":1}']);
+		for (const root of [js, wasm]) {
+			const { Event } = root.ownerDocument.defaultView;
+			const drop = new Event("drop", { bubbles: true, cancelable: true });
+			Object.defineProperty(drop, "dataTransfer", { value: { files: filesFor(root) } });
+			root.querySelector("div").dispatchEvent(drop);
+		}
+		await same("two files dropped");
+		assert.ok(s.js().texts.includes('hello+{"x":1}'));
+		assert.ok(
+			seen.every((names) => names.every((n) => n === "File")),
+			JSON.stringify(seen),
+		);
+		// Kept in a field, a file is reported, the same in both.
+		for (const root of [js, wasm]) {
+			const node = root.querySelectorAll("input")[1];
+			Object.defineProperty(node, "files", { value: filesFor(root), configurable: true });
+		}
+		const issues = s.fire(2, "input");
+		assert.deepEqual(issues.wasm, issues.js);
+		assert.deepEqual(issues.js, ["kept: holds-file"]);
+	});
 });
 
 describe("tutuca-wasm holds another module's components as tutuca does", () => {
@@ -616,4 +800,14 @@ describe("tutuca-wasm gives handlers and views what tutuca does", () => {
 		assert.deepEqual(s.wasm(), s.js());
 		assert.equal(s.js().typed, "57");
 	});
+});
+describe("tutuca-wasm runs pure-js's recursion and optional args as tutuca does", () => {
+	test("json-walk: a helper recursing on parts of a JSON value, an optional argument left out", () =>
+		walk(["json-walk"], "JsonWalk", {}, [
+			["load", [[[[1]], [2, [3, [4]]]], "deep"]],
+			["load", [{ k: "v" }]],
+			["load", ["plain", "x", "extra"]],
+			["load", []],
+			["load", [[], 4]],
+		]));
 });

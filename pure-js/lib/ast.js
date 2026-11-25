@@ -53,6 +53,7 @@ export const CHILDREN = Object.freeze({
 	TypeLiteral: [], // value: a string, number or boolean
 	TypeArray: ["element"],
 	TypeTuple: ["elements"],
+	TypeOptional: ["element"], // a tuple's optional element, [string, number?]: the trailing ones
 	TypeObject: ["members"],
 	TypeProperty: ["value"], // name, optional, readonly
 	TypeMethod: ["params", "result"], // name, typeParams

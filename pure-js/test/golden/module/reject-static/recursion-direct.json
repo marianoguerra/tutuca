@@ -2,7 +2,7 @@
  "exit": 3,
  "stage": "check",
  "codes": [
-  "recursive-call"
+  "recursive-argument"
  ],
  "tree": {
   "type": "PureModule",
@@ -146,33 +146,27 @@
  },
  "types": [
   [
-   40,
-   41,
+   44,
+   45,
    "number",
    "value"
   ],
   [
-   69,
-   70,
+   73,
+   74,
    "number",
    "value"
   ],
   [
-   69,
-   75,
+   73,
+   79,
    "boolean",
    "value"
   ],
   [
-   69,
-   93,
+   73,
+   97,
    "number",
-   "value"
-  ],
-  [
-   74,
-   75,
-   "0",
    "value"
   ],
   [
@@ -183,49 +177,55 @@
   ],
   [
    82,
+   83,
+   "0",
+   "value"
+  ],
+  [
    86,
+   90,
    "(n: number) => number",
    "value"
   ],
   [
-   82,
-   93,
-   "number",
-   "value"
-  ],
-  [
-   87,
-   88,
-   "number",
-   "value"
-  ],
-  [
-   87,
-   92,
+   86,
+   97,
    "number",
    "value"
   ],
   [
    91,
    92,
+   "number",
+   "value"
+  ],
+  [
+   91,
+   96,
+   "number",
+   "value"
+  ],
+  [
+   95,
+   96,
    "1",
    "value"
   ],
   [
-   110,
-   111,
+   114,
+   115,
    "{ start: number }",
    "read"
   ],
   [
-   114,
-   126,
+   118,
+   130,
    "{ start: number }",
    "fresh"
   ],
   [
-   123,
-   124,
+   127,
+   128,
    "1",
    "value"
   ]

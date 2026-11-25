@@ -146,8 +146,32 @@ assert.deepEqual(next.items, ["milk", "eggs", "bread"]);
 assert.equal(Object.getOwnPropertyDescriptor(namespaces.List.queries, "shown").get.call(next), 2);
 ```
 
-A helper that called itself, directly or through another, would be rejected: the calls between
-a module's functions form no cycle, so every run ends.
+A helper may call itself on a part of one of its parameters, in that parameter's place: a field
+or an element of it, a callback's element of a list in it, or what a host member the host
+declares in `parts` gives of it (spec/types.md, Termination). Any other call of itself, and any
+cycle through other functions, is rejected, so every run ends; on data that holds itself, the
+recursion limit (100 nested calls of a function by itself) ends the run as `terminated`.
+
+```js
+import assert from "node:assert/strict";
+import { compileModule, stdHost } from "pure-js";
+
+const host = stdHost.extend(
+	{
+		modules: { Json: { kindOf: "(v: unknown) => string", items: "(v: unknown) => readonly unknown[]" } },
+		parts: ["Json.items"],
+	},
+	{ "Json.kindOf": (v) => (Array.isArray(v) ? "list" : typeof v), "Json.items": (v) => (Array.isArray(v) ? v : []) },
+);
+const source = `
+function depth(v: unknown): number {
+	return Json.kindOf(v) === "list" ? 1 + Math.max(0, ...Json.items(v).map((x) => depth(x))) : 0;
+}
+export const Walk = { depth(v: unknown): number { return depth(v); } };`;
+const { ok, namespaces, diagnostics } = compileModule(source, { host });
+assert.ok(ok, diagnostics.map((d) => d.message).join("\n"));
+assert.equal(namespaces.Walk.depth([1, [2, [3]]]), 3);
+```
 
 ## The interpreter
 

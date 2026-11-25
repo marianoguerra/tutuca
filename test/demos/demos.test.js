@@ -800,7 +800,7 @@ test("canvas demo, agent bundle: without a model, nothing to wrap in an agent", 
 
 test("a demo served as an app (scripts/app.js): every demo's page without the demo bar", () => {
 	const demos = readdirSync(new URL("../../demos/", import.meta.url), { withFileTypes: true })
-		.filter((d) => d.isDirectory() && d.name !== "deps" && d.name !== "sync")
+		.filter((d) => d.isDirectory() && d.name !== "deps" && d.name !== "sync" && d.name !== "shell")
 		.map((d) => d.name);
 	assert.ok(demos.includes("canvas"));
 	for (const name of demos) {

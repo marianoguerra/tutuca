@@ -2,7 +2,7 @@
 // ?s= picks one, the first when it's left out. The links above the app switch between them.
 import { treeSpecComponents } from "../../components/tree-spec/index.js";
 import { explorerOf } from "../../components/tree-spec/model.js";
-import { boot } from "../boot.js";
+import { demo } from "../shell/index.js";
 
 const load = (name) => fetch(new URL(`./scenarios/${name}`, import.meta.url)).then((r) => r.json());
 
@@ -25,7 +25,11 @@ const addLinks = (document, index, current) => {
 // index and the scenario ?s= names.
 export const start = (document = globalThis.document, scenario = null) => {
 	const run = (json) =>
-		boot({ document, components: treeSpecComponents, make: (C) => explorerOf(C, json) });
+		demo("tree-spec", {
+			document,
+			components: treeSpecComponents,
+			make: (C) => explorerOf(C, json),
+		});
 	if (scenario !== null) return run(scenario);
 	const asked = new URLSearchParams(document.defaultView.location.search).get("s");
 	return load("index.json")

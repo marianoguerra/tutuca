@@ -35,9 +35,13 @@ const { ok, fn, diagnostics } = compile(
 - **Mutation where the signature says.** `read(T)` is read-only all the way down, `draft(T)`
   mutable; literals are fresh.
 - **Determinism.** The standard host leaves out what depends on more than its arguments
-  (`Math.random`, `Date`, locale methods, `Math.sin`); hosts mark their own nondeterministic
+  (`Math.random`, `Date`, locale methods) or that engines approximate (`Math.sin`, keeping
+  `Math.sqrt`, which IEEE 754 has correctly rounded); hosts mark their own nondeterministic
   members, and a check can refuse them.
-- **Termination.** No loops, no recursion: only the built-in methods walk lists.
+- **Termination.** No loops but for-of over a snapshot; only the built-in methods walk lists,
+  and a module's function calls itself only on a part of one of its parameters (structural
+  recursion), so a run ends on any data without cycles; the recursion limit ends it on data with
+  one.
 - Not memory bounds, and not a realm whose intrinsics other code has changed (freeze them, or
   give programs a realm of their own): see [semantics](spec/semantics.md).
 
@@ -89,9 +93,14 @@ fact is a row in `lib/tables.js`; stages don't import later stages; the parser i
 
 ## Status
 
-Version 0.2: the core profile (a program is one function), and the module profile: a program
+Version 0.3: the core profile (a program is one function), and the module profile: a program
 of types, constants, helper functions and namespaces whose methods are entries, with `let`,
 destructuring, `for-of` over a snapshot and block-bodied callbacks; the calls between a
-module's functions form no cycle, so every run still ends (`verifyModule`, `compileModule`,
+module's functions form no cycle but a function's structural calls of itself, so every run
+still ends (`verifyModule`, `compileModule`,
 `instantiate`, `runEntry`). The let, destructuring and forOf profiles admit those on their
-own. `try` is recognized and reported as omitted.
+own. A function may call itself on a part of one of its parameters (no deeper than the
+recursion limit); a method may be called on a union whose members all have it alike; an empty
+`[]` takes the type expected of it; a tuple's trailing elements may be optional; the standard
+host has `Math.sqrt`, `Number.NaN`, `Object.is`, `String` of any value, `padStart` and
+`padEnd`. `try` is recognized and reported as omitted.

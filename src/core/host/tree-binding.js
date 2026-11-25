@@ -5,6 +5,7 @@ import { current, isDraft, produce } from "../../../deps/immer.js";
 import { HOST, hidden, KeyPath, MessageContext, Scheduler, Task } from "../../tree/index.js";
 import { metaOf } from "../model/component-meta.js";
 import { ContractError } from "../model/contract.js";
+import { filesIn } from "../model/files.js";
 import { isComponent, makeContextOf, scopeOf, specOf } from "../model/spec.js";
 import { callIssues } from "../model/validate.js";
 
@@ -16,7 +17,18 @@ export const componentHandlers = {
 		const handler = mode === "answer" ? spec.answers[name]?.[outcome] : spec.on[name];
 		return handler === undefined ? undefined : swapChecked(handler);
 	},
-	askHandler: (instance, name) => scopeOf(instance)?.lookupAskHandler(name) ?? null,
+	askHandler: (instance, name) => withFiles(scopeOf(instance)?.lookupAskHandler(name) ?? null),
+};
+// An ask handler gets the File each FileRef in the ask's args stands for (files.js).
+const filesHandlers = new WeakMap();
+const withFiles = (handler) => {
+	if (typeof handler !== "function") return handler;
+	let wrapped = filesHandlers.get(handler);
+	if (wrapped === undefined) {
+		wrapped = (args, ctx) => handler(filesIn(args), ctx);
+		filesHandlers.set(handler, wrapped);
+	}
+	return wrapped;
 };
 // A handler as the tree runs it: its run changes next and returns nothing (or next); a swap
 // handler's may return the component its own becomes instead. One that returns anything else

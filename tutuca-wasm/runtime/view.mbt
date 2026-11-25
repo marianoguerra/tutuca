@@ -362,7 +362,7 @@ fn view_call(name : String, args : Array[Val]) -> Val raise Fault {
     "eventProperty" | "dropIndex" => EventArg(name, opt(0))
     // Where the pointer is, read by the page as the event arrives (src/core/view/geometry.js).
     "dropHalf" => EventArg(name, Some(opt(0).unwrap_or("y")))
-    "svgPoint" => EventArg(name, None)
+    "svgPoint" | "targetFiles" | "droppedFiles" => EventArg(name, None)
     "lookupBind" => LookupBind(text(0))
     "h" => {
       let children = if args.length() > 2 { args[2:].to_owned() } else { [] }

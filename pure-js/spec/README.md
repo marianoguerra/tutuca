@@ -1,4 +1,4 @@
-# pure-js specification, version 0.2
+# pure-js specification, version 0.3
 
 pure-js is a subset of JavaScript, and of the TypeScript that erases to it, defined by static
 rules. A program is in pure-js when it has the syntax below and its profile admits every form

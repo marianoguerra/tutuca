@@ -18,7 +18,7 @@
 //   subtasks'), not by a recursive helper: pure-js has no recursion.
 // - The dates are computed from the civil calendar, as Date.UTC does; words split on spaces,
 //   tabs and line breaks (the original on any \s).
-import { itemsOf, kindOf, range } from "tutuca/data";
+import { civilFromDays, daysFromCivil, itemsOf, kindOf, range } from "tutuca/data";
 import {
 	aside,
 	button,
@@ -73,31 +73,11 @@ function isDigits(s: string): boolean {
 function pad2(n: number): string {
 	return n < 10 ? `0${n}` : `${n}`;
 }
-// The days from 1970-01-01 to y-m-d (Hinnant's days_from_civil), as Date.UTC counts them: a day
-// or month past the end runs into the next.
-function daysFromCivil(year: number, m: number, d: number): number {
-	const y = m <= 2 ? year - 1 : year;
-	const era = Math.floor(y / 400);
-	const yoe = y - era * 400;
-	const mp = m > 2 ? m - 3 : m + 9;
-	const doy = Math.floor((153 * mp + 2) / 5) + d - 1;
-	const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
-	return era * 146097 + doe - 719468;
-}
-// The ISO date days after 1970-01-01.
+// The ISO date days after 1970-01-01 (tutuca/data's civilFromDays; daysFromCivil counts them as
+// Date.UTC does, a day or month past the end running into the next).
 function isoOfDays(days: number): string {
-	const z = days + 719468;
-	const era = Math.floor(z / 146097);
-	const doe = z - era * 146097;
-	const yoe = Math.floor(
-		(doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365,
-	);
-	const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
-	const mp = Math.floor((5 * doy + 2) / 153);
-	const d = doy - Math.floor((153 * mp + 2) / 5) + 1;
-	const m = mp < 10 ? mp + 3 : mp - 9;
-	const y = yoe + era * 400 + (m <= 2 ? 1 : 0);
-	return `${`000${y}`.slice(-4)}-${pad2(m)}-${pad2(d)}`;
+	const { year, month, day } = civilFromDays(days);
+	return `${`000${year}`.slice(-4)}-${pad2(month)}-${pad2(day)}`;
 }
 function yearOf(iso: string): number {
 	return Number(iso.slice(0, 4));

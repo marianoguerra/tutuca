@@ -151,7 +151,11 @@ an `each` body, the item's).
   `eventProperty("detail")`, and where the pointer is: `dropHalf()` ("before" or "after": the
   half of the element it's in, `dropHalf("x")` left and right), `dropIndex(".card")` (how many
   of the matching elements inside are before it: where a drop goes in a list), `svgPoint()`
-  (`[x, y]` in the svg's coordinates, or null). They can't read the state (`field`, `query`): send the item's
+  (`[x, y]` in the svg's coordinates, or null), and files: `targetFiles()` (an
+  `<input type="file">`'s, `"on:change"`) and `droppedFiles()` (`"on:drop"`), lists of
+  `FileRef` (`run(next, [files]: [FileRef[]], ctx)`): read `file.name`, `file.size` and
+  `file.type`, pass the file to an ask (`ctx.ask("readText", [file])`), never keep it in a
+  field. They can't read the state (`field`, `query`): send the item's
   `sourceKey()` and read the item in the handler (`const item = this.items[at]`). Modifiers
   follow the event: `"on:keydown+enter+prevent": send("add")`, `"on:keydown+escape":
   send("cancel")`, `"on:pointerdown+capture": send("press", svgPoint())` (the svg captures the

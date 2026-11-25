@@ -9,12 +9,45 @@
   "itemsOf": "(value: unknown) => readonly unknown[]",
   "keysOf": "(value: unknown) => string[]",
   "toJson": "(value: unknown, indent: number) => string",
-  "parseJson": "(text: string) => unknown"
+  "parseJson": "(text: string) => unknown",
+  "parseJsonResult": "(text: string) => { ok: unknown; err?: undefined } | { ok?: undefined; err: string }",
+  "foldText": "(text: string) => string",
+  "words": "(text: string) => string[]",
+  "compareText": "(a: string, b: string) => number",
+  "matches": "(text: string, pattern: string) => boolean",
+  "decodeUriComponent": "(text: string) => string | null",
+  "dateParts": "(ms: number) => { year: number; month: number; day: number; hours: number; minutes: number; seconds: number; milliseconds: number; weekday: number } | null",
+  "daysFromCivil": "(year: number, month: number, day: number) => number",
+  "civilFromDays": "(days: number) => { year: number; month: number; day: number; weekday: number }",
+  "parseUrl": "(text: string) => { href: string; origin: string; protocol: string; username: string; password: string; host: string; hostname: string; port: string; pathname: string; search: string; hash: string; query: [string, string][] } | null",
+  "validateJsonSchema": "(schema: unknown, value: unknown) => { path: string; message: string }[]",
+  "atan2": "(y: number, x: number) => number",
+  "cos": "(x: number) => number",
+  "sin": "(x: number) => number",
+  "nameOf": "(value: unknown) => string | null",
+  "fieldsOf": "(value: unknown) => { [key: string]: unknown } | null",
+  "metaOf": "(value: unknown, uri: string) => unknown"
  },
  "fresh": [
   "Data.range",
   "Data.without",
   "Data.parseJson",
-  "Data.keysOf"
+  "Data.keysOf",
+  "Data.parseJsonResult",
+  "Data.words",
+  "Data.dateParts",
+  "Data.civilFromDays",
+  "Data.parseUrl",
+  "Data.validateJsonSchema",
+  "Data.fieldsOf"
+ ],
+ "engineDependent": [
+  "Data.atan2",
+  "Data.cos",
+  "Data.sin"
+ ],
+ "parts": [
+  "Data.get",
+  "Data.itemsOf"
  ]
 }

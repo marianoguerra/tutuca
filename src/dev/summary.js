@@ -112,6 +112,8 @@ const EVENT_ARG_TITLES = {
 	dropHalf: "the half of the element the pointer is in",
 	dropIndex: "how many of the matching elements are before the pointer",
 	svgPoint: "the pointer's point in the svg",
+	targetFiles: "the files the input holds",
+	droppedFiles: "the files dropped",
 };
 const sourceWords = (node) => (node instanceof ViewNode ? astTitle(node) : brief(node));
 const astTitle = (node) => {

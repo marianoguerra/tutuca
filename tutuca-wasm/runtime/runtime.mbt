@@ -25,6 +25,8 @@ extern "wasm" fn env_uuid() -> String = "tutuca" "uuid"
 priv struct Handler {
   name : String
   args : Array[Type]?
+  /// How many args a send must give; the rest may be left out.
+  required : Int
   pure : Bool
   swap : Bool
   pre : Bool
@@ -255,35 +257,63 @@ fn scope_at(path : Json) -> Scope {
 }
 
 ///|
-fn class_numbers(v : Val) -> (Int32, Int32)? {
+/// A component's class: "scope:component:identity", three numbers. The
+/// identity is fresh for each component made and kept by the copies a draft
+/// makes of it, as tutuca's (src/tree/identity.js): what tells a child
+/// changed from a child replaced.
+fn class_parts(v : Val) -> (Int32, Int32, Int32)? {
   if !(kind(v) is Obj) {
     return None
   }
-  // "scope:component", two numbers.
   let cls = v_class(v)
-  let mut a = 0
-  let mut b = 0
-  let mut colon = false
+  let parts = [0, 0, 0]
+  let mut at = 0
   for i in 0..<cls.length() {
     let c = cls.unsafe_get(i).to_int()
     if c == 58 {
-      colon = true
-    } else if c >= 48 && c <= 57 {
-      if colon {
-        b = b * 10 + (c - 48)
-      } else {
-        a = a * 10 + (c - 48)
+      at += 1
+      if at > 2 {
+        return None
       }
+    } else if c >= 48 && c <= 57 {
+      parts[at] = parts[at] * 10 + (c - 48)
     } else {
       return None
     }
   }
-  if colon {
-    Some((a, b))
+  if at >= 1 {
+    Some((parts[0], parts[1], parts[2]))
   } else {
     None
   }
 }
+
+///|
+fn class_numbers(v : Val) -> (Int32, Int32)? {
+  match class_parts(v) {
+    Some((a, b, _)) => Some((a, b))
+    None => None
+  }
+}
+
+///|
+/// A component's identity; None for what isn't one.
+fn identity_of(v : Val) -> Int32? {
+  match class_parts(v) {
+    Some((_, _, id)) => Some(id)
+    None => None
+  }
+}
+
+///|
+/// The identities components are given as they are made.
+let next_identity : Array[Int32] = [0]
+
+///|
+/// The identities of the components pure messages were applied to while each
+/// handler running ran (tutuca.apply), the innermost last: for the
+/// foreign-write check.
+let applied : Array[Array[Int32]] = []
 
 ///|
 /// The scope a component was made in; the base for what isn't one.
@@ -360,7 +390,8 @@ fn Scope::make(self : Scope, name : String, args : Val) -> Val raise Fault {
     raise fault("Component \{name} is not registered")
   }
   let state = obj_new()
-  v_set_class(state, "\{self.n}:\{spec.n}")
+  next_identity[0] += 1
+  v_set_class(state, "\{self.n}:\{spec.n}:\{next_identity[0]}")
   for f in spec.fields {
     let made = f.1.make(get(args, f.0), self, Some(state)) catch {
       e => raise prefixed("\{spec.name}.\{f.0}", e)
@@ -419,13 +450,22 @@ fn Scope::arg_issues(
   types : Array[Type]?,
   args : Array[Val],
   owner : Val,
+  required? : Int,
 ) -> Array[String] {
   guard types is Some(types) else { return [] }
-  if args.length() != types.length() {
+  let required = required.unwrap_or(types.length())
+  if args.length() < required || args.length() > types.length() {
     return ["args"]
   }
   let issues = []
   for i, t in types {
+    // An arg after the required ones may be left out.
+    if i >= args.length() {
+      break
+    }
+    if i >= required && is_undefined(args[i]) {
+      continue
+    }
     if !t.is_valid(args[i], scope_of(owner), Some(owner)) {
       issues.push("arg:\{i}")
     }
@@ -443,7 +483,7 @@ fn Scope::call_issues(
   prev : Val,
   args : Val,
 ) -> Array[String] {
-  let issues = self.arg_issues(handler.args, items(args), prev)
+  let issues = self.arg_issues(handler.args, items(args), prev, required=handler.required)
   let at = "\{spec.at}.on.\{handler.name}"
   if handler.pre && !holds("\{at}.pre", prev, [prev, args, obj_new()]) {
     issues.push("pre")
@@ -469,6 +509,20 @@ fn Scope::message_issues(
     issues.push("post")
   }
   issues
+}
+
+///|
+/// Whether a value holds a file's handle (targetFiles(), droppedFiles()), in
+/// its lists and records; a component's fields are its own state's.
+fn holds_file(v : Val) -> Bool {
+  match kind(v) {
+    Handle => v_handle_name(v) == "FileRef"
+    List => items(v).iter().any(holds_file)
+    Obj =>
+      world.scope.spec_of(v) is None &&
+      keys(v).iter().any(k => holds_file(obj_get(v, k)))
+    _ => false
+  }
 }
 
 ///|
@@ -543,7 +597,10 @@ fn Scope::collect_invalid(
           }
           for f in spec.fields {
             let at = get(value, f.0)
-            if fields && !f.1.is_valid(at, scope_of(value), Some(value)) {
+            // A file's handle is only passed on to an ask, never kept.
+            if fields && holds_file(at) {
+              report(f.0, "holds-file")
+            } else if fields && !f.1.is_valid(at, scope_of(value), Some(value)) {
               report(f.0, "invalid")
             }
             self.collect_invalid(
@@ -567,6 +624,140 @@ fn Scope::collect_invalid(
         }
       }
     _ => ()
+  }
+}
+
+///|
+/// The writes from prev to next, the component a task handled before and
+/// after, that changed another component's own data, as "Owner.field", as
+/// tutuca's dev checks find them (src/dev/checks.js): a component under it
+/// whose fields changed though no pure message was applied to it (ids).
+/// Replacing, adding or removing a child is the parent's write; a child of
+/// the same identity that changed is its own. A version of a child that was
+/// already in prev (an undo putting a snapshot back) was put there: the
+/// parent's too.
+fn World::foreign_writes(
+  self : World,
+  prev : Val,
+  next : Val,
+  ids : Array[Int32],
+) -> Array[String] {
+  let writes : Array[(String, Val)] = []
+  guard self.scope.spec_of(next) is Some(spec) else { return [] }
+  if !v_same(prev, next) && self.scope.spec_of(prev) is Some(_) {
+    for f in spec.fields {
+      ignore(data_changed(self.scope, ids, writes, get(prev, f.0), get(next, f.0)))
+    }
+  }
+  writes.filter(w => !holds_version(prev, w.1)).map(w => w.0)
+}
+
+///|
+/// Whether the plain data from a to b changed other than through the
+/// children in it, which are walked as they are found (foreign_writes).
+fn data_changed(
+  scope : Scope,
+  ids : Array[Int32],
+  writes : Array[(String, Val)],
+  a : Val,
+  b : Val,
+) -> Bool {
+  if v_same(a, b) {
+    return false
+  }
+  match identity_of(b) {
+    Some(id) => {
+      if identity_of(a) != Some(id) {
+        return true // Another child: a write here.
+      }
+      // A child under the handled one: its fields that changed, if nothing
+      // was applied to it.
+      guard scope.spec_of(b) is Some(spec) else { return false }
+      let own = ids.contains(id)
+      for f in spec.fields {
+        if data_changed(scope, ids, writes, get(a, f.0), get(b, f.0)) && !own {
+          writes.push(("\{spec.name}.\{f.0}", b))
+        }
+      }
+      return false
+    }
+    None => ()
+  }
+  match (kind(a), kind(b)) {
+    (List, List) => {
+      let n = if v_len(a) > v_len(b) { v_len(a) } else { v_len(b) }
+      let mut changed = false
+      for i in 0..<n {
+        let x = if i < v_len(a) { v_at(a, i) } else { undefined() }
+        let y = if i < v_len(b) { v_at(b, i) } else { undefined() }
+        if data_changed(scope, ids, writes, x, y) {
+          changed = true
+        }
+      }
+      changed
+    }
+    (Obj, Obj) => {
+      let names = keys(a)
+      for k in keys(b) {
+        if !names.contains(k) {
+          names.push(k)
+        }
+      }
+      let mut changed = false
+      for k in names {
+        if data_changed(scope, ids, writes, get(a, k), get(b, k)) {
+          changed = true
+        }
+      }
+      changed
+    }
+    _ => !same_data(a, b)
+  }
+}
+
+///|
+/// Whether two values that aren't containers are the same: as === is.
+fn same_data(a : Val, b : Val) -> Bool {
+  match (kind(a), kind(b)) {
+    (Num, Num) => v_num_of(a) == v_num_of(b)
+    (Str, Str) => v_str_of(a) == v_str_of(b)
+    (Bool(x), Bool(y)) => x == y
+    (Undefined, Undefined) | (Null, Null) => true
+    _ => v_same(a, b)
+  }
+}
+
+///|
+/// Whether value, or what it holds, is that very version of a component: of
+/// its identity and the same all the way down. A draft is a copy, so a
+/// version put back is found by what it is, not by reference.
+fn holds_version(value : Val, c : Val) -> Bool {
+  if identity_of(value) is Some(id) && identity_of(c) == Some(id) && same_all(value, c) {
+    return true
+  }
+  match kind(value) {
+    List => items(value).iter().any(x => holds_version(x, c))
+    Obj => keys(value).iter().any(k => holds_version(obj_get(value, k), c))
+    _ => false
+  }
+}
+
+///|
+fn same_all(a : Val, b : Val) -> Bool {
+  if v_same(a, b) {
+    return true
+  }
+  match (kind(a), kind(b)) {
+    (List, List) =>
+      v_len(a) == v_len(b) &&
+      (0).until(v_len(a)).all(i => same_all(v_at(a, i), v_at(b, i)))
+    (Obj, Obj) => {
+      let ka = keys(a)
+      v_class(a) == v_class(b) &&
+      ka == keys(b) &&
+      ka.iter().all(k => same_all(obj_get(a, k), obj_get(b, k)))
+    }
+    _ => same_data(a, b)
   }
 }
 
@@ -665,7 +856,7 @@ fn Scope::try_apply(
   let prev = if is_draft { v_freeze(v_copy(c)) } else { c }
   let at = "\{spec.at}.on.\{name}"
   let arg_list = list_of(args)
-  let issues = self.arg_issues(handler.args, args, prev)
+  let issues = self.arg_issues(handler.args, args, prev, required=handler.required)
   if issues.length() > 0 {
     return fail(spec.name, issues, "")
   }
@@ -674,6 +865,11 @@ fn Scope::try_apply(
       Fault(message, ..) => return Err(("Error", message))
     }
     return fail(spec.name, ["pre"], why)
+  }
+  // What a pure message changes of its component is the component's own write.
+  match (applied.last(), identity_of(c)) {
+    (Some(ids), Some(id)) => ids.push(id)
+    _ => ()
   }
   // Its ctx only makes, in the scope c lives in, as an init's does.
   let ctx = v_handle("Ctx_\{spec.name}_\{name}", obj_new())
@@ -716,6 +912,54 @@ fn Scope::try_apply(
     }
   }
   Ok(next)
+}
+
+///|
+/// What a component says of itself under a URI, over the defaults of the
+/// schema a scope has for it (component-meta.js's metaOf), frozen.
+fn meta_of(spec : Spec, uri : String, scope : Scope) -> Val {
+  let out = obj_new()
+  match scope.lookup_meta_schema(uri) {
+    Some(shape) =>
+      for f in shape {
+        obj_put(out, f.0, f.1.make(undefined(), scope, None)) catch {
+          _ => ()
+        }
+      }
+    None => ()
+  }
+  if spec.meta.get(uri) is Some(Object(given)) {
+    for k, v in given {
+      obj_put(out, k, from_json(v))
+    }
+  }
+  v_freeze(out)
+}
+
+///|
+/// tutuca/data's members that read a held component (src/pure/data.js):
+/// nameOf, fieldsOf and metaOf; null for what isn't a component.
+fn data_call(what : String, xs : Array[Val]) -> Val {
+  let v = xs.get(0).unwrap_or(undefined())
+  guard world.scope.spec_of(v) is Some(spec) else { return null_() }
+  match what {
+    "nameOf" => v_str(scope_of(v).name_of(spec).unwrap_or(spec.name))
+    "fieldsOf" => {
+      let out = obj_new()
+      for f in spec.fields {
+        obj_put(out, f.0, get(v, f.0))
+      }
+      out
+    }
+    "metaOf" => {
+      let uri = match xs.get(1) {
+        Some(u) if kind(u) is Str => v_str_of(u)
+        _ => ""
+      }
+      meta_of(spec, uri, scope_of(v))
+    }
+    _ => undefined()
+  }
 }
 
 ///|
@@ -783,22 +1027,7 @@ fn World::ctx_call(self : World, what : String, args : Array[Val]) -> Val {
       // What a component says of itself under a URI, over its schema's
       // defaults when the scope has one; null for what isn't a component.
       guard scope.lookup_spec(text(0)) is Some(spec) else { return null_() }
-      let out = obj_new()
-      match scope.lookup_meta_schema(text(1)) {
-        Some(shape) =>
-          for f in shape {
-            obj_put(out, f.0, f.1.make(undefined(), scope, None)) catch {
-              _ => ()
-            }
-          }
-        None => ()
-      }
-      if spec.meta.get(text(1)) is Some(Object(given)) {
-        for k, v in given {
-          obj_put(out, k, from_json(v))
-        }
-      }
-      v_freeze(out)
+      meta_of(spec, text(1), scope)
     }
     "now" => v_num(env_now())
     "uuid" => v_str(env_uuid())
@@ -927,12 +1156,19 @@ fn part_of(name : String) -> (String, String) {
 }
 
 ///|
+/// The members of tutuca/data the runtime answers: they read a component.
+fn is_data_read(name : String) -> Bool {
+  name == "Data.nameOf" || name == "Data.fieldsOf" || name == "Data.metaOf"
+}
+
+///|
 /// Whether a call a component's code makes of its host is the runtime's to
 /// answer: tutuca.apply, a ctx's what, a component's query.
 pub fn tw_owns(name : String, this : Val) -> Bool {
   if name == "tutuca.apply" ||
     name == "tutuca.applyNamed" ||
-    name.has_prefix("View.") {
+    name.has_prefix("View.") ||
+    is_data_read(name) {
     return true
   }
   match kind(this) {
@@ -956,6 +1192,9 @@ pub fn tw_host(name : String, this : Val, args : Val) -> Val {
         undefined()
       }
     }
+  }
+  if is_data_read(name) {
+    return data_call(name.exact_view(start=5).to_owned(), xs)
   }
   if name == "tutuca.apply" {
     let message = match xs.get(1) {
@@ -1038,9 +1277,15 @@ fn compile_spec(d : Map[String, Json], tag : String) -> Spec raise Fault {
           }
           _ => None
         }
+        let required = match (h.get("required"), args) {
+          (Some(Number(n, ..)), _) => n.to_int()
+          (_, Some(ts)) => ts.length()
+          _ => 0
+        }
         on[k] = {
           name: k,
           args,
+          required,
           pure: h.get("pure") is Some(True),
           swap: h.get("swap") is Some(True),
           pre: h.get("pre") is Some(True),
@@ -1533,7 +1778,12 @@ pub fn tw_message_problem(name : String, args : String, to : String) -> String {
   guard spec.on.get(name) is Some(handler) else { return "unknown" }
   let given = @json.parse(args) catch { _ => Json::array([]) }
   let list = scope_of(instance).hydrate(given) catch { _ => from_json(given) }
-  let issues = world.scope.arg_issues(handler.args, items(list), instance)
+  let issues = world.scope.arg_issues(
+    handler.args,
+    items(list),
+    instance,
+    required=handler.required,
+  )
   if issues.length() > 0 {
     return issues[0]
   }
@@ -1656,6 +1906,12 @@ pub fn tw_capture(to : String) -> String {
     None => { "err": "there is no root" }
   }
   out.stringify()
+}
+
+///|
+/// Whether a value is a component.
+pub fn tw_is_component(v : Val) -> Bool {
+  world.scope.spec_of(v) is Some(_)
 }
 
 ///|

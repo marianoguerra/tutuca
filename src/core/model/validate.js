@@ -2,6 +2,7 @@
 // fit the message's spec, the invariants an instance breaks, and the fields of a state that
 // don't match their types. contract.js throws them for a call; dev mode (dev/checks.js) reports
 // them for what a host ran.
+import { holdsFileRef } from "./files.js";
 import { isComponent, scopeOf, specOf } from "./spec.js";
 
 // Whether fn returns truthy without throwing.
@@ -17,12 +18,14 @@ export const brokenInvariants = (instance) => {
 	const { invariants } = specOf(instance);
 	return Object.keys(invariants).filter((name) => !holds(() => invariants[name].call(instance)));
 };
-// The ways args don't match types: "args" for their count, "arg:<i>" for one's type.
-export const argIssues = (types, args, scope, owner) => {
+// The ways args don't match types: "args" for their count, "arg:<i>" for one's type. The
+// first required must be given; those after may be left out (or be undefined).
+export const argIssues = (types, args, scope, owner, required = types?.length) => {
 	if (types === undefined) return [];
-	if (args.length !== types.length) return ["args"];
+	if (args.length < required || args.length > types.length) return ["args"];
 	const issues = [];
 	types.forEach((type, i) => {
+		if (i >= required && args[i] === undefined) return;
 		if (!type.isValid(args[i], scope, owner)) issues.push(`arg:${i}`);
 	});
 	return issues;
@@ -38,7 +41,7 @@ export const postHolds = (handler, prev, next, args, info) =>
 // doesn't run a pure message that has them (contract.js).
 export const callIssues = (handler, prev, args, info) => {
 	const scope = scopeOf(prev);
-	const issues = argIssues(handler.args, args, scope, prev);
+	const issues = argIssues(handler.args, args, scope, prev, handler.required);
 	if (
 		handler.sourceKey !== undefined &&
 		info.sourceKey !== undefined &&
@@ -54,7 +57,7 @@ export const callIssues = (handler, prev, args, info) => {
 // info is { sourceKey, emitted } from the MessageContext it ran in.
 export const messageIssues = (handler, prev, next, args, info) => {
 	const scope = scopeOf(prev);
-	const issues = argIssues(handler.args, args, scope, prev);
+	const issues = argIssues(handler.args, args, scope, prev, handler.required);
 	const { sourceKey, emitted } = info;
 	if (handler.sourceKey !== undefined && !handler.sourceKey.isValid(sourceKey, scope, prev)) {
 		issues.push("sourceKey");
@@ -92,7 +95,9 @@ const collectInvalid = (value, prev, check, issues, path) => {
 		if (!Object.hasOwn(fields, field)) report(field, "undeclared");
 	}
 	for (const field in fields) {
-		if (check.fields && !fields[field].isValid(value[field], scope, value))
+		// A file's handle is only passed on to an ask (files.js), never kept.
+		if (check.fields && holdsFileRef(value[field])) report(field, "holds-file");
+		else if (check.fields && !fields[field].isValid(value[field], scope, value))
 			report(field, "invalid");
 		collectInvalid(value[field], prevAt(field), check, issues, [...path, field]);
 	}

@@ -172,7 +172,7 @@ export const TourTree = {
 	on: {
 		// Lights the rows at keys as kind, with note.
 		light: {
-			run(next, [keys, kind, note]: [string[], "" | "walk" | "target" | "hop", string]) {
+			run(next, [keys, kind, note = ""]: [string[], "" | "walk" | "target" | "hop", string?]) {
 				for (const row of next.rows) {
 					if (row.key === "" || !keys.includes(row.key)) continue;
 					row.light = kind;

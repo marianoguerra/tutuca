@@ -1,0 +1,890 @@
+{
+ "exit": 0,
+ "stage": null,
+ "codes": [],
+ "returnType": "unknown",
+ "tree": {
+  "type": "PureProgram",
+  "form": "arrow",
+  "name": null,
+  "function": {
+   "type": "ArrowFunctionExpression",
+   "id": null,
+   "expression": true,
+   "generator": false,
+   "async": false,
+   "params": [
+    {
+     "type": "Identifier",
+     "name": "v"
+    },
+    {
+     "type": "Identifier",
+     "name": "s"
+    }
+   ],
+   "body": {
+    "type": "ObjectExpression",
+    "properties": [
+     {
+      "type": "Property",
+      "method": false,
+      "shorthand": false,
+      "computed": false,
+      "key": {
+       "type": "Identifier",
+       "name": "roots"
+      },
+      "value": {
+       "type": "ArrayExpression",
+       "elements": [
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "Math"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "sqrt"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "Literal",
+           "value": 2,
+           "raw": "2"
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "Math"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "sqrt"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "Literal",
+           "value": 16,
+           "raw": "16"
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "Math"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "sqrt"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "Literal",
+           "value": 1e-300,
+           "raw": "1e-300"
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "Number"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "isNaN"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "CallExpression",
+           "callee": {
+            "type": "MemberExpression",
+            "object": {
+             "type": "Identifier",
+             "name": "Math"
+            },
+            "property": {
+             "type": "Identifier",
+             "name": "sqrt"
+            },
+            "computed": false,
+            "optional": false
+           },
+           "arguments": [
+            {
+             "type": "UnaryExpression",
+             "operator": "-",
+             "prefix": true,
+             "argument": {
+              "type": "Literal",
+              "value": 1,
+              "raw": "1"
+             }
+            }
+           ],
+           "optional": false
+          }
+         ],
+         "optional": false
+        }
+       ]
+      },
+      "kind": "init"
+     },
+     {
+      "type": "Property",
+      "method": false,
+      "shorthand": false,
+      "computed": false,
+      "key": {
+       "type": "Identifier",
+       "name": "nan"
+      },
+      "value": {
+       "type": "ArrayExpression",
+       "elements": [
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "Number"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "isNaN"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "MemberExpression",
+           "object": {
+            "type": "Identifier",
+            "name": "Number"
+           },
+           "property": {
+            "type": "Identifier",
+            "name": "NaN"
+           },
+           "computed": false,
+           "optional": false
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "BinaryExpression",
+         "left": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "Number"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "NaN"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "operator": "===",
+         "right": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "Number"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "NaN"
+          },
+          "computed": false,
+          "optional": false
+         }
+        }
+       ]
+      },
+      "kind": "init"
+     },
+     {
+      "type": "Property",
+      "method": false,
+      "shorthand": false,
+      "computed": false,
+      "key": {
+       "type": "Identifier",
+       "name": "same"
+      },
+      "value": {
+       "type": "ArrayExpression",
+       "elements": [
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "Object"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "is"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "MemberExpression",
+           "object": {
+            "type": "Identifier",
+            "name": "Number"
+           },
+           "property": {
+            "type": "Identifier",
+            "name": "NaN"
+           },
+           "computed": false,
+           "optional": false
+          },
+          {
+           "type": "MemberExpression",
+           "object": {
+            "type": "Identifier",
+            "name": "Number"
+           },
+           "property": {
+            "type": "Identifier",
+            "name": "NaN"
+           },
+           "computed": false,
+           "optional": false
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "Object"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "is"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "Literal",
+           "value": 0,
+           "raw": "0"
+          },
+          {
+           "type": "UnaryExpression",
+           "operator": "-",
+           "prefix": true,
+           "argument": {
+            "type": "Literal",
+            "value": 0,
+            "raw": "0"
+           }
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "Object"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "is"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "Identifier",
+           "name": "v"
+          },
+          {
+           "type": "Identifier",
+           "name": "v"
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "Object"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "is"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "Identifier",
+           "name": "s"
+          },
+          {
+           "type": "Literal",
+           "value": "x",
+           "raw": "\"x\""
+          }
+         ],
+         "optional": false
+        }
+       ]
+      },
+      "kind": "init"
+     },
+     {
+      "type": "Property",
+      "method": false,
+      "shorthand": false,
+      "computed": false,
+      "key": {
+       "type": "Identifier",
+       "name": "text"
+      },
+      "value": {
+       "type": "ArrayExpression",
+       "elements": [
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "Identifier",
+          "name": "String"
+         },
+         "arguments": [
+          {
+           "type": "Identifier",
+           "name": "v"
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "Identifier",
+          "name": "String"
+         },
+         "arguments": [
+          {
+           "type": "Literal",
+           "value": null,
+           "raw": "null"
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "Identifier",
+          "name": "String"
+         },
+         "arguments": [
+          {
+           "type": "Identifier",
+           "name": "undefined"
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "Identifier",
+          "name": "String"
+         },
+         "arguments": [
+          {
+           "type": "ObjectExpression",
+           "properties": [
+            {
+             "type": "Property",
+             "method": false,
+             "shorthand": false,
+             "computed": false,
+             "key": {
+              "type": "Identifier",
+              "name": "a"
+             },
+             "value": {
+              "type": "Literal",
+              "value": 1,
+              "raw": "1"
+             },
+             "kind": "init"
+            }
+           ]
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "Identifier",
+          "name": "String"
+         },
+         "arguments": [
+          {
+           "type": "ArrayExpression",
+           "elements": [
+            {
+             "type": "ArrayExpression",
+             "elements": []
+            },
+            {
+             "type": "ArrayExpression",
+             "elements": [
+              {
+               "type": "Literal",
+               "value": 1,
+               "raw": "1"
+              },
+              {
+               "type": "ArrayExpression",
+               "elements": [
+                {
+                 "type": "Literal",
+                 "value": 2,
+                 "raw": "2"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "Identifier",
+          "name": "String"
+         },
+         "arguments": [
+          {
+           "type": "UnaryExpression",
+           "operator": "-",
+           "prefix": true,
+           "argument": {
+            "type": "Literal",
+            "value": 0,
+            "raw": "0"
+           }
+          }
+         ],
+         "optional": false
+        }
+       ]
+      },
+      "kind": "init"
+     },
+     {
+      "type": "Property",
+      "method": false,
+      "shorthand": false,
+      "computed": false,
+      "key": {
+       "type": "Identifier",
+       "name": "parts"
+      },
+      "value": {
+       "type": "ArrayExpression",
+       "elements": [
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "s"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "split"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "Literal",
+           "value": ",",
+           "raw": "\",\""
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "s"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "split"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "Literal",
+           "value": "",
+           "raw": "\"\""
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "s"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "split"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "Literal",
+           "value": "b,",
+           "raw": "\"b,\""
+          }
+         ],
+         "optional": false
+        }
+       ]
+      },
+      "kind": "init"
+     },
+     {
+      "type": "Property",
+      "method": false,
+      "shorthand": false,
+      "computed": false,
+      "key": {
+       "type": "Identifier",
+       "name": "padded"
+      },
+      "value": {
+       "type": "ArrayExpression",
+       "elements": [
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "s"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "padStart"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "Literal",
+           "value": 10,
+           "raw": "10"
+          },
+          {
+           "type": "Literal",
+           "value": "*",
+           "raw": "\"*\""
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "s"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "padEnd"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "Literal",
+           "value": 9,
+           "raw": "9"
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Literal",
+           "value": "7",
+           "raw": "\"7\""
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "padStart"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "Literal",
+           "value": 3,
+           "raw": "3"
+          },
+          {
+           "type": "Literal",
+           "value": "0",
+           "raw": "\"0\""
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Identifier",
+           "name": "s"
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "padStart"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "Literal",
+           "value": 2,
+           "raw": "2"
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Literal",
+           "value": "ab",
+           "raw": "\"ab\""
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "padEnd"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "Literal",
+           "value": 7,
+           "raw": "7"
+          },
+          {
+           "type": "Literal",
+           "value": "xyz",
+           "raw": "\"xyz\""
+          }
+         ],
+         "optional": false
+        },
+        {
+         "type": "CallExpression",
+         "callee": {
+          "type": "MemberExpression",
+          "object": {
+           "type": "Literal",
+           "value": "x",
+           "raw": "\"x\""
+          },
+          "property": {
+           "type": "Identifier",
+           "name": "padStart"
+          },
+          "computed": false,
+          "optional": false
+         },
+         "arguments": [
+          {
+           "type": "Literal",
+           "value": 4,
+           "raw": "4"
+          },
+          {
+           "type": "Literal",
+           "value": "",
+           "raw": "\"\""
+          }
+         ],
+         "optional": false
+        }
+       ]
+      },
+      "kind": "init"
+     }
+    ]
+   }
+  }
+ },
+ "printed": "(v, s) => ({ roots: [Math.sqrt(2), Math.sqrt(16), Math.sqrt(1e-300), Number.isNaN(Math.sqrt(-1))], nan: [Number.isNaN(Number.NaN), Number.NaN === Number.NaN], same: [Object.is(Number.NaN, Number.NaN), Object.is(0, -0), Object.is(v, v), Object.is(s, \"x\")], text: [String(v), String(null), String(undefined), String({ a: 1 }), String([[], [1, [2]]]), String(-0)], parts: [s.split(\",\"), s.split(\"\"), s.split(\"b,\")], padded: [s.padStart(10, \"*\"), s.padEnd(9), \"7\".padStart(3, \"0\"), s.padStart(2), \"ab\".padEnd(7, \"xyz\"), \"x\".padStart(4, \"\")] })",
+ "outcome": {
+  "kind": "finished",
+  "value": {
+   "roots": [
+    1.4142135623730951,
+    4,
+    1e-150,
+    true
+   ],
+   "nan": [
+    true,
+    false
+   ],
+   "same": [
+    true,
+    false,
+    true,
+    false
+   ],
+   "text": [
+    "1,2,,[object Object]",
+    "null",
+    "undefined",
+    "[object Object]",
+    ",1,2",
+    "0"
+   ],
+   "parts": [
+    [
+     "a",
+     "b",
+     "",
+     "c"
+    ],
+    [
+     "a",
+     ",",
+     "b",
+     ",",
+     ",",
+     "c"
+    ],
+    [
+     "a,",
+     ",c"
+    ]
+   ],
+   "padded": [
+    "****a,b,,c",
+    "a,b,,c   ",
+    "007",
+    "a,b,,c",
+    "abxyzxy",
+    "x"
+   ]
+  }
+ },
+ "steps": 106,
+ "after": [
+  [
+   1,
+   [
+    2,
+    null
+   ],
+   {
+    "a": 1
+   }
+  ],
+  "a,b,,c"
+ ],
+ "calls": []
+}

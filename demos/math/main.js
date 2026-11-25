@@ -3,10 +3,10 @@ import {
 	quadraticLabel,
 	workbenchComponents,
 } from "../../components/math/workbench.js";
-import { boot } from "../boot.js";
+import { demo } from "../shell/index.js";
 
 export const start = (document = globalThis.document) =>
-	boot({
+	demo("math", {
 		document,
 		components: workbenchComponents,
 		make: (C) =>

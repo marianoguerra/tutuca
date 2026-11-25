@@ -2,6 +2,7 @@
 // (components/thing-tracker/panels/tag-editor.js as a pure-tutuca module). The panel's chrome
 // and closing messages (panel.js) and the search of model.js are this module's own: component
 // modules share only types.
+import { foldText, words } from "tutuca/data";
 import {
 	button,
 	div,
@@ -27,53 +28,13 @@ import type { EmojiPicker } from "../emoji-picker.tutuca.ts";
 
 const MUTED = "text-base-content/60";
 
-/** Accented Latin letters and what they read as without their marks: model.js's normalize
- * strips every diacritic (NFD, \p{Diacritic}), which pure-js can't; these are the common ones. */
-const FOLDS: [string, string][] = [
-	["à", "a"],
-	["á", "a"],
-	["â", "a"],
-	["ã", "a"],
-	["ä", "a"],
-	["å", "a"],
-	["ā", "a"],
-	["ç", "c"],
-	["č", "c"],
-	["è", "e"],
-	["é", "e"],
-	["ê", "e"],
-	["ë", "e"],
-	["ē", "e"],
-	["ì", "i"],
-	["í", "i"],
-	["î", "i"],
-	["ï", "i"],
-	["ñ", "n"],
-	["ò", "o"],
-	["ó", "o"],
-	["ô", "o"],
-	["õ", "o"],
-	["ö", "o"],
-	["ù", "u"],
-	["ú", "u"],
-	["û", "u"],
-	["ü", "u"],
-	["ý", "y"],
-	["ÿ", "y"],
-	["š", "s"],
-	["ž", "z"],
-];
-/** Whitespace a term ends at, besides " " (model.js splits on /\s+/). */
-const SPACES: string[] = ["\t", "\n", "\r", "\f", "\v", "\u00a0"];
-
-/** s lowercased, without the marks of its letters, trimmed. */
+/** s as model.js's normalize gives it: lowercased, without its diacritics, trimmed. */
 function normalize(s: string): string {
-	return FOLDS.reduce((acc, [from, to]) => acc.replaceAll(from, to), s.toLowerCase()).trim();
+	return foldText(s);
 }
-/** The words of a query, normalized. */
+/** The words of a query, normalized (model.js's terms). */
 function terms(q: string): string[] {
-	const spaced = SPACES.reduce((acc, sp) => acc.replaceAll(sp, " "), normalize(q));
-	return spaced.split(" ").filter((w) => w !== "");
+	return words(foldText(q));
 }
 
 export type Member = { id: string; emoji: string; title: string; checked: boolean };

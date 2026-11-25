@@ -160,7 +160,8 @@ describe("every component makes, renders and answers events the same in both run
 					const before = [js.reports.length, wasm.reports().length];
 					for (const root of [js.rootNode, node]) {
 						const el = root.querySelectorAll("[data-eid]")[at];
-						if (value !== undefined && "value" in el) el.value = value;
+						// A file input's value is only ever set to "" (it throws otherwise).
+						if (value !== undefined && "value" in el && el.type !== "file") el.value = value;
 						if (checked !== undefined && "checked" in el) el.checked = checked;
 						const { Event, KeyboardEvent } = el.ownerDocument.defaultView;
 						const Kind = "key" in init ? KeyboardEvent : Event;

@@ -11,7 +11,10 @@
 // the methods of strings and numbers, the standard host, tutuca/data and the page's own modules.
 // The state, the components' code and the runtime are WebAssembly.
 
+import { droppedFiles, fileOf, targetFiles } from "../../src/core/model/files.js";
+import { isComponent } from "../../src/core/model/spec.js";
 import { capturePointer, dropHalf, dropIndex, svgPoint } from "../../src/core/view/geometry.js";
+import { dataImpls } from "../../src/pure/data.js";
 import { componentModuleSource } from "../../src/pure/module.js";
 import { load as loadPureJs, withDirectives } from "../dist/pure-js/pure-js.js";
 import { compileBytes, Fail, Instance } from "../dist/pure-js/pure-js-run.js";
@@ -177,6 +180,24 @@ const HELD = ["ctrlKey", "altKey", "shiftKey", "metaKey"];
 const DROP_EVENTS = new Set(["dragenter", "dragover", "dragleave", "drop"]);
 const DRAG_EVENTS = ["dragstart", "dragend", ...DROP_EVENTS];
 
+const TRIG = { "Data.atan2": Math.atan2, "Data.cos": Math.cos, "Data.sin": Math.sin };
+// What tutuca/data's readers of unknown values give for a component (src/pure/data.js): it is
+// one, and none of its members can be read. As JSON a component would be a plain record.
+const OF_COMPONENT = { "Data.kindOf": "component", "Data.get": undefined, "Data.keysOf": [] };
+
+// fields with each component tutuca made in them (and fields itself, when it is one) as what
+// makes it again here: { $make: the name its scope makes it by, fields }.
+const asMade = (v) => {
+	if (isComponent(v))
+		return { $make: dataImpls["Data.nameOf"](v), fields: asMade(dataImpls["Data.fieldsOf"](v)) };
+	if (Array.isArray(v)) return v.map(asMade);
+	if (v === null || typeof v !== "object") return v;
+	const proto = Object.getPrototypeOf(v);
+	if (proto !== Object.prototype && proto !== null) return v;
+	return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, asMade(x)]));
+};
+const asFields = (v) => (isComponent(v) ? asMade(v).fields : asMade(v));
+
 const browserEnv = { now: () => Date.now(), uuid: () => globalThis.crypto.randomUUID() };
 
 /**
@@ -201,6 +222,18 @@ export async function createRuntime({
 	const entries = new Map(); // An entry's path -> the function of the module that has it.
 	let modules = 0;
 	let eventNodes = new Map(); // During an event, its elements with bindings by eid.
+	// The files targetFiles() and droppedFiles() gave, by the id their FileRef handle carries.
+	const files = new Map();
+	// An ask's args as the page's handler gets them: plain data, each FileRef its File.
+	const askArgs = (v) => {
+		const kind = values.v_kind(v);
+		if (kind === 8 && values.v_handle_name(v) === "FileRef")
+			return files.get(values.v_num_of(values.obj_get(values.v_handle_fields(v), "fileId")));
+		if (kind !== 6) return seeded.fromValue(v);
+		const out = [];
+		for (let i = 0; i < values.v_len(v); i++) out.push(askArgs(values.v_at(v, i)));
+		return out;
+	};
 	let entryError = "";
 	let rt = null;
 	let event = null; // The event being handled, for what its handler's arguments read of it.
@@ -247,7 +280,7 @@ export async function createRuntime({
 					for (let i = 0; i < values.v_len(args); i++) {
 						names.push(rt.tw_name_of(values.v_at(args, i)));
 					}
-					result = handler(seeded.fromValue(args), { names });
+					result = handler(askArgs(args), { names });
 				} catch (e) {
 					askValue = seeded.toValue(String(e?.message ?? e));
 					return 2;
@@ -282,6 +315,21 @@ export async function createRuntime({
 				if (name === "dropHalf") return seeded.toValue(dropHalf(event, node, arg || "y"));
 				if (name === "dropIndex") return seeded.toValue(dropIndex(event, node, arg));
 				return seeded.toValue(svgPoint(event));
+			},
+			// The event's files as FileRef handles (src/core/model/files.js), as tutuca's view.js
+			// reads them: their name, size and type, and the id the page keeps the File by.
+			event_files(name, eid) {
+				const refs =
+					name === "targetFiles"
+						? targetFiles(event, eventNodes.get(eid) ?? null)
+						: droppedFiles(event);
+				return seeded.toValue(
+					refs.map((ref) => {
+						const fileId = files.size + 1;
+						files.set(fileId, fileOf(ref));
+						return { $handle: "FileRef", name: ref.name, size: ref.size, type: ref.type, fileId };
+					}),
+				);
 			},
 			text_of: (v) => String(seeded.fromValue(v)),
 			now: () => env.now(),
@@ -429,8 +477,25 @@ export async function createRuntime({
 			const host = Object.fromEntries(
 				Object.entries(front.impls).map(([name, f]) => [name, (_self, ...args) => f(...args)]),
 			);
-			const rawHost = (name, self, args) =>
-				rt.tw_owns(name, self) ? rt.tw_host(name, self, args) : undefined;
+			const rawHost = (name, self, args) => {
+				if (rt.tw_owns(name, self)) return rt.tw_host(name, self, args);
+				if (
+					Object.hasOwn(OF_COMPONENT, name) &&
+					values.v_len(args) > 0 &&
+					rt.tw_is_component(values.v_at(args, 0))
+				)
+					return seeded.toValue(OF_COMPONENT[name]);
+				// tutuca/data's trigonometry: the same Math on the numbers as they are (as JSON, -0
+				// would be 0 and NaN null), so its last bits are tutuca's in the same engine.
+				const math = TRIG[name];
+				if (math === undefined) return undefined;
+				const xs = [];
+				for (let i = 0; i < math.length; i++) {
+					const v = i < values.v_len(args) ? values.v_at(args, i) : null;
+					xs.push(v !== null && values.v_kind(v) === 4 ? values.v_num_of(v) : Number.NaN);
+				}
+				return values.v_num(math(...xs));
+			};
 			const instance = new Instance(await compileBytes(analysis.compiled.bytes), { host, rawHost });
 			// What the module's entries are found by: every module loaded has its own.
 			const tag = `m${modules++}/`;
@@ -458,35 +523,49 @@ export async function createRuntime({
 			instance.exports.init?.();
 			// Each component's namespace, as the module made it: its views and its data, over its
 			// bases' (the furthest first) when it extends one.
+			// What it renders for targets other than the page loads, and the load says which targets
+			// each component has (renders: { Component: ["tui", ...] }), but isn't rendered:
+			// tutuca-wasm renders the page alone.
 			const spaces = new Map();
 			const spaceOf = (name) => {
 				if (!spaces.has(name)) spaces.set(name, instance.exports[`const:${name}`]?.());
 				return spaces.get(name);
 			};
+			const renders = {};
 			for (const name of Object.keys(front.definitions)) {
 				for (const base of front.bases?.[name] ?? []) {
 					const made = spaceOf(base);
 					if (made !== undefined) rt.tw_component(`${tag}${name}`, made);
 				}
-				const made = spaceOf(name);
-				if (made !== undefined) rt.tw_component(`${tag}${name}`, made);
+				const ns = spaceOf(name);
+				if (ns === undefined) continue;
+				rt.tw_component(`${tag}${name}`, ns);
+				const byTarget = values.obj_get(ns, "renders");
+				if (values.v_kind(byTarget) !== 7) continue;
+				renders[name] = [];
+				for (let i = 0; i < values.v_len(byTarget); i++)
+					renders[name].push(values.v_key(byTarget, i));
 			}
 			listen();
-			return done;
+			return { ...done, renders };
 		},
 		/**
 		 * Makes the root: a component of a type, from fields, in a scope (a path of names from the
-		 * base; the base for none). In fields, { $make: Type, fields, scope } is a component to make.
+		 * base; the base for none). In fields, { $make: Type, fields, scope } is a component to make,
+		 * and so is a component tutuca made (scope.make), as tutuca's scope.make takes one: made
+		 * again from its fields, by the name its scope makes it by.
 		 */
 		start(type, fields = {}, { scope = [] } = {}) {
-			must(rt.tw_start(type, JSON.stringify(fields), JSON.stringify(scope)));
+			must(rt.tw_start(type, JSON.stringify(asFields(fields)), JSON.stringify(scope)));
 		},
 		/**
 		 * Whether a type makes from fields as they are, in a scope, changing nothing:
 		 * { ok, error, issues: [{ field, problem }] }. A missing field with a default is fine.
 		 */
 		fits(type, fields = {}, { scope = [] } = {}) {
-			const out = JSON.parse(rt.tw_fits(type, JSON.stringify(fields), JSON.stringify(scope)));
+			const out = JSON.parse(
+				rt.tw_fits(type, JSON.stringify(asFields(fields)), JSON.stringify(scope)),
+			);
 			return { ok: out.error === "" && out.issues.length === 0, ...out };
 		},
 		/**

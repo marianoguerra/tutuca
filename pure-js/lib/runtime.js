@@ -96,9 +96,28 @@ export const freeze = (value) => {
 // What for-of walks: the list (or the string's code points) as it was when the loop began.
 export const snapshot = (value) => [...value];
 
+// How deep a function's calls of itself may nest (spec/semantics.md): structural recursion
+// ends on data without cycles, and this ends it on data with one, the same in every backend.
+export const RECURSION_LIMIT = 100;
+export const recursionError = () =>
+	new RangeError(`a function's calls of itself nested more than ${RECURSION_LIMIT} deep`);
+// f -> how many of its calls of itself are under way.
+const recursion = new WeakMap();
+// A call of a module's function by itself, in compiled code: f(...args), counted.
+export const recur = (f, ...args) => {
+	const under = recursion.get(f) ?? 0;
+	if (under >= RECURSION_LIMIT) throw recursionError();
+	recursion.set(f, under + 1);
+	try {
+		return f(...args);
+	} finally {
+		recursion.set(f, under);
+	}
+};
+
 // What compiled code reaches as $pure.
 export const runtime = Object.freeze(
-	Object.assign(Object.create(null), { get, set, freeze, snapshot }),
+	Object.assign(Object.create(null), { get, set, freeze, snapshot, recur }),
 );
 
 // How a run ended, from what it returned or threw.

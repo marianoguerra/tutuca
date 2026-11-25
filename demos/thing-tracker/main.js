@@ -1,9 +1,9 @@
 import { threeWeeks } from "../../components/thing-tracker/fixtures.js";
 import { trackerApp, trackerComponents } from "../../components/thing-tracker/index.js";
-import { boot } from "../boot.js";
+import { demo } from "../shell/index.js";
 
 export const start = (document = globalThis.document, now = Date.now()) =>
-	boot({
+	demo("thing-tracker", {
 		document,
 		components: trackerComponents,
 		make: (C) =>

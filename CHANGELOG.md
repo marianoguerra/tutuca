@@ -17,8 +17,8 @@
   (exported from `tutuca`) makes what fn makes with it, `Date.now()` with none. In pure-tutuca
   (nondeterministic, init's handle only, not a pure message's) and tutuca-wasm (its env's).
 - pure-tutuca: `MakeCtx`, the union of a module's handler ctxs (every message's, pure or not,
-  every answer's, init's), for helpers given one (`ctx: Readonly<MakeCtx>`); calling `ctx.make`
-  on it waits for pure-js to call methods on unions. Helpers that change a draft they're given
+  every answer's, init's), for helpers given one (`ctx: Readonly<MakeCtx>`), which call `ctx.make`
+  on it (pure-js 0.3 calls a method common to a union's members). Helpers that change a draft they're given
   (`stock(next, n)`) are tested in both runtimes, and `tutuca/view` has svg's `foreignObject`
   and `marker`.
 - **pure-tutuca: `extends: "Base"`**, a component literal that merges another of its module
@@ -43,11 +43,60 @@
   (`tags: { items: { minLength: 1, check: "word" } }`). The loader rejects a check name the
   module doesn't have and a check whose parameter isn't the checked type or `unknown`
   (`pure-tutuca::check`). tutuca-wasm runs the checks as the module's entries.
+- **pure-js 0.3.0**, in tutuca and tutuca-wasm:
+  - Structural recursion: a function may call itself on a strict part of a parameter
+    (`p.f`, `p[k]`, an item of a list of it, or what a host member declared a part gives:
+    tutuca/data's `get` and `itemsOf`), at most 100 calls deep.
+  - A method common to a union's members, with one signature.
+  - Optional tuple elements (`[A, B?]`).
+  - `[]` and `{}` take the type expected.
+  - `Math.sqrt`, `Number.NaN`, `Object.is`, `String(unknown)`, `padStart`/`padEnd`.
+  - In the MoonBit port, lone surrogates in strings.
+- **A message's trailing args may be optional.** A pure-tutuca handler's `[a, b = 1]: [string,
+  number?]` leaves `b` out of a send; a handler spec's `required` says how many args a send must
+  give (all, when not said), in both runtimes.
+- **The demo shell (`demos/shell/`).** A demo's `main.js` is its components and root:
+  `demo(dir, { components, make })` gives it a dev Host, the demo bar made from its entry in
+  `demos/demos.js` (its description one line, Show more opens the rest; `help` for what the
+  page says beyond the index's blurb, `fullscreen`, `sync: false`), the sync modes, time
+  travel, the component tree and the agents on it in the 🌳 drawer (every demo, renders
+  too, on each story's host), and, once it starts and there's an inference server, a 🤖 Agent
+  link that puts an app saying agent meta in an agent of its own beside it (`?agent`, as the
+  canvas had). `demos/boot.js` and `demos/agent-api.js` are gone: `demos/shell/agents.js`,
+  `bar.js`, `host.js` and `tree.js` hold what the canvas, workshop, paths tour and renders
+  repeated. The canvas's bundles no longer wrap themselves (`withAgent` is gone); `attachTrail`
+  returns `stop()`. The skateboard configurator demo (Lume's 3D example) is one of them.
+- Every app demo's root says what it is and how an agent drives it: display and agent meta
+  (tools on its own messages, a summary query) on the thing tracker, the JSON Schema studio,
+  the algebra workbench (`setQuadratic`, `setMatrix`), the AST notations editor, the tree spec
+  explorer and the skateboard; data meta (`load` + a data query, samples) on notes, the
+  drawing, the studio and the skateboard.
 - **pure-tutuca: value imports between component modules.** `import { badge, CARD } from
   "./chrome.tutuca"` gives a module another's exported helpers and constants (view constants
   among them), with what they use there; the loader writes them into the importer's text, so
   both runtimes check and compile them as its own (`src/pure/imports.js`). Components and
   namespaces are still imported for their types.
+- tutuca/data: `foldText`, `words`, `compareText` (a total order on strings, not the locale's),
+  `matches` and `decodeUriComponent` for text; `dateParts(ms)`, `daysFromCivil` and
+  `civilFromDays` for UTC calendar dates; `parseUrl` (WHATWG's fields as a record, or null),
+  `parseJsonResult` (`{ ok } | { err }`) and `validateJsonSchema(schema, value)`, the validator
+  `components/llm` uses, moved to `src/meta/validate.js` and shared; and `atan2`, `cos` and
+  `sin`, the host's `Math` in both runtimes (listed `engineDependent` in the declaration).
+  Each defined in `src/pure/data.js` and the pure-tutuca reference. The thing-tracker and todo
+  ports use them for their search and dates, and `components/canvas/shapes.tutuca.ts` now
+  ports the Arrow, its head the original's to the last digit.
+- tutuca/data `nameOf(value)`, `fieldsOf(value)` and `metaOf(value, uri)`: what a held
+  component is (the name its scope makes it by, its fields as a record, its meta over the
+  scope's schema), null for what isn't one, in queries and handlers, answered by tutuca-wasm's
+  runtime on the component.
+- **Files as opaque handles:** the send args `targetFiles()` (an `<input type="file">`'s) and
+  `droppedFiles()` (a drop's or a paste's) give `FileRef`s (`src/core/model/files.js`) whose
+  `name`, `size` and `type` a handler reads and which it can only pass on to an ask: the ask's
+  handler gets the `File`. Kept in a field, one is reported by the state checks
+  (`holds-file`); in pure-tutuca `FileRef` is a handle type, and a state type naming it is
+  rejected (`pure-tutuca::file-in-state`). Lint rejects them outside `change`/`input` and
+  `drop`/`paste` events. The same in tutuca-wasm (`event_files`, FileRef handles whose Files
+  the glue keeps).
 - pure-tutuca: a union of numbers is an enum (`width: 2 | 1 | 4 | 8`), as `t.enum([2, 1, 4, 8])`.
 - **Send args that say where the pointer is**, read by the page as the event arrives
   (`src/core/view/geometry.js`, the same in tutuca-wasm), so a handler gets plain values and
@@ -304,6 +353,20 @@
 
 ### Fixed
 
+- `components/drawing/shapes.tutuca.ts`: a Polyline with no points isn't made, as in JS
+  (`points: { minLength: 2 }`, which its default `[]` doesn't meet). One with an odd count or a
+  point out of range is still made with a failing invariant, until a field takes a named check.
+- tutuca-wasm reports `foreign-write:Owner.field`, as tutuca's dev checks do: a handler that
+  writes a descendant's fields instead of applying one of its pure messages. A component's
+  class now carries an identity, fresh for each one made and kept by a draft's copies, so a
+  child changed is told from a child replaced, and a version of a child put back (an undo) is
+  the holder's write.
+- tutuca-wasm: `start` and `fits` take components tutuca made, nested or as the fields
+  themselves, as `scope.make` does (they were turned into plain records and dropped), and
+  `load` says which render targets each component has: its `renders` load, and only the page
+  is rendered, by design.
+- tutuca-wasm: tutuca/data's `kindOf`, `get` and `keysOf` of a component give `"component"`,
+  `undefined` and `[]`, as in tutuca, not what they give for a record of its fields.
 - components/http: a header named `constructor` has no doc (`headerDoc` read
   `Object.prototype.constructor`).
 - pure-tutuca's loader:

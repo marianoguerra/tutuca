@@ -33,8 +33,51 @@ walk in `tutuca-wasm/test/parity.test.mjs`; the ports aren't changed to use them
 - **A14:** `ctx.preventDefault()` after the run, init's `ctx.now()` (the host's env),
   `foreignObject`/`marker`, draft-taking helpers (already allowed by pure-js, now tested in both
   runtimes). `MakeCtx` is the union of a module's handler ctxs: a helper takes `ctx:
-  Readonly<MakeCtx>`, but `ctx.make` on it still needs pure-js to call a method on a union
-  (A13).
+  Readonly<MakeCtx>`, and calls `ctx.make` on it (pure-js 0.3 calls a method common to a
+  union's members, A13).
+
+## Update: A9, A5's reads, A10, W2 and W4
+
+In tutuca JS and tutuca-wasm alike (tests: `test/pure/data.test.js`, the parity walks
+"data-more", "files", "foreign" and "starts from", the corpus modules `data-more`, `files`,
+`foreign` and the reject `file-in-state`):
+
+- **A9, tutuca/data** (`src/pure/data.js` defines each):
+  - text: `foldText`, `words`, `compareText`, `matches`, `decodeUriComponent`;
+  - dates: `dateParts(ms)`, `daysFromCivil`, `civilFromDays`;
+  - parsing: `parseUrl`, `parseJsonResult`;
+  - `validateJsonSchema`, which is llm's validator, moved to `src/meta/validate.js`;
+  - `atan2`, `cos`, `sin`: the host's `Math`, in tutuca-wasm too, on the raw numbers.
+  - The emoji picker, tag editor, event editor and todo ports use them instead of their
+    hand-written folds and civil-date code.
+  - `split`, `padStart` and the std host additions are pure-js's, not here.
+- **Arrow ported** (`components/canvas/shapes.tutuca.ts`). Its head is the original's on 50,000
+  random shapes, 2,000 of them also in tutuca-wasm, and its events and HTML match.
+- **A5's reads:** `nameOf`, `fieldsOf` and `metaOf(value, uri)`, in queries and handlers.
+  tutuca-wasm's runtime answers them on the component.
+  - Found along the way: `kindOf`, `get` and `keysOf` of a component disagreed in tutuca-wasm
+    (it read the component as a record). Fixed.
+- **A10:** `targetFiles()` and `droppedFiles()` give `FileRef` handles (`name`, `size`,
+  `type`), which a handler can only pass on to an ask. The page's ask handler gets the `File`.
+  - A state type naming `FileRef` is rejected.
+  - pure-js doesn't stop a handle being stored in an `unknown` field, so the state checks
+    report it (`holds-file`).
+- **W2 fixed:** tutuca-wasm reports `foreign-write`. Its components now carry an identity, as
+  tutuca's do. The math Workbench port still goes through `ctx.make` (it doesn't have to now).
+- **W4:**
+  - `start` and `fits` take components tutuca made, nested or whole: they were serialized to
+    plain records, which both runtimes drop.
+  - Plain records for component fields are dropped by tutuca's `scope.make` too, so the two
+    already agreed there.
+  - `renders` load. `load` lists each component's targets, and only the page renders, by
+    design.
+- **Polyline:** one with no points isn't made (`minLength: 2`), as in JS. One with an odd count
+  or a point out of range is still made with a failing invariant: an even length and item
+  ranges need named checks or per-item constraints (A8).
+- **todo's `set_priority` with a bad priority:** since 96cfc47 it agrees in all three (the JS
+  original, the port, tutuca-wasm): it fails as `arg:1` and runs nothing.
+  - A failing `pre`'s error text still differs. tutuca-wasm leaves out the why and the
+    `ContractError:` prefix, and the JS original's why depends on the args (A7).
 
 ## Update: A1 and A3 implemented
 

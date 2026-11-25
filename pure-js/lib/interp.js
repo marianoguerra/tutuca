@@ -4,9 +4,19 @@
 // that goes past them as undefined. Built-in methods are JavaScript's own, given callbacks that
 // run in the interpreter, so a run means what the compiled function means.
 
-import { itemDeclaration } from "./ast.js";
+import { itemDeclaration, walk } from "./ast.js";
 import { parseModule } from "./parse.js";
-import { finished, freeze, get, outcomeOf, PureLimit, PureUndefined, set } from "./runtime.js";
+import {
+	finished,
+	freeze,
+	get,
+	outcomeOf,
+	PureLimit,
+	PureUndefined,
+	RECURSION_LIMIT,
+	recursionError,
+	set,
+} from "./runtime.js";
 import { RESERVED_NAMES } from "./tables.js";
 
 const RESERVED = new Set(RESERVED_NAMES);
@@ -30,13 +40,28 @@ class Return {
 }
 const BREAK = Object.freeze({ signal: "break" });
 const CONTINUE = Object.freeze({ signal: "continue" });
-// A module's function, as a name refers to it: called, never a value.
+// A module's function, as a name refers to it: called, never a value. selfCalls: its calls of
+// itself, which count toward the recursion limit; recursion: how many are under way.
 class Helper {
 	constructor(node, frame) {
 		this.node = node;
 		this.frame = frame;
+		this.selfCalls = selfCallsOf(node);
+		this.recursion = 0;
 	}
 }
+export const selfCallsOf = (fn) => {
+	const out = new Set();
+	walk(fn, (n) => {
+		if (
+			n.type === "CallExpression" &&
+			n.callee.type === "Identifier" &&
+			n.callee.name === fn.id.name
+		)
+			out.add(n);
+	});
+	return out;
+};
 
 const isNamespace = (e) =>
 	e?.type === "ObjectExpression" &&
@@ -111,15 +136,19 @@ class Interpreter {
 		const done = this.statements(fn.body.body, frame);
 		return done instanceof Return ? done.value : undefined;
 	}
-	// A module's function called by name: one step, and as deep as callbacks may nest.
-	callHelper(h, args) {
+	// A module's function called by name: one step, and as deep as callbacks may nest; a call of
+	// itself, no deeper than the recursion limit.
+	callHelper(h, args, self = false) {
+		if (self && h.recursion >= RECURSION_LIMIT) throw recursionError();
 		this.step();
 		if (++this.depth > this.maxDepth)
 			throw new PureLimit(`calls nested more than ${this.maxDepth} deep`);
+		if (self) h.recursion++;
 		try {
 			return this.callFunction(h.node, undefined, args, h.frame);
 		} finally {
 			this.depth--;
+			if (self) h.recursion--;
 		}
 	}
 	// A module's constant: a frozen value, or a namespace, whose methods and getters run here.
@@ -370,7 +399,7 @@ class Interpreter {
 		}
 		const f = this.expr(callee, frame);
 		const args = this.args(e.arguments, frame);
-		if (f instanceof Helper) return this.callHelper(f, args);
+		if (f instanceof Helper) return this.callHelper(f, args, f.selfCalls.has(e));
 		if (typeof f !== "function") throw new TypeError("not a function");
 		return f(...args);
 	}

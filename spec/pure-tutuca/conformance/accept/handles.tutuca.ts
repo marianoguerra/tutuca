@@ -1,6 +1,6 @@
-// What a handler's ctx offers helpers and events: helpers that change the draft they're given;
-// ctx.preventDefault() once a run decides; init's ctx.now(), the env's time; and svg's
-// foreignObject and marker.
+// What a handler's ctx offers helpers and events: MakeCtx, any handler's ctx, for a helper that
+// makes; helpers that change the draft they're given; ctx.preventDefault() once a run decides;
+// init's ctx.now(), the env's time; and svg's foreignObject and marker.
 import {
 	defs,
 	div,
@@ -21,6 +21,11 @@ import {
 export type Leaf = { n: number };
 export const Leaf = { view: span({}, field("n")) };
 
+// A helper any handler's ctx is given to (a message's, pure or not, an answer's, init's).
+function leafOf(ctx: Readonly<MakeCtx>, n: number): Leaf {
+	return ctx.make("Leaf", { n });
+}
+
 // A helper given a draft (a container written plainly may be changed): it changes it.
 function stock(shelf: Shelf, n: number): void {
 	shelf.count += 1;
@@ -32,12 +37,13 @@ export type Shelf = { leaves: Leaf[]; count: number; log: string[]; made: number
 export const Shelf = {
 	init(next, ctx) {
 		next.made = ctx.now();
+		next.leaves.push(leafOf(ctx, 0));
 	},
 	on: {
 		add: {
 			pure: true,
 			run(next, [n]: [number], ctx) {
-				next.leaves.push(ctx.make("Leaf", { n }));
+				next.leaves.push(leafOf(ctx, n));
 				stock(next, n);
 			},
 		},
@@ -47,6 +53,7 @@ export const Shelf = {
 				if ("0123456789".includes(key)) {
 					ctx.preventDefault();
 					next.typed += key;
+					next.leaves.push(leafOf(ctx, "0123456789".indexOf(key)));
 				}
 			},
 		},

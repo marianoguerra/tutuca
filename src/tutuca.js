@@ -27,6 +27,7 @@ export {
 	interfaceGaps,
 	query,
 } from "./core/model/contract.js";
+export { FileRef, fileOf, isFileRef } from "./core/model/files.js";
 export {
 	Interface,
 	iface,
@@ -102,6 +103,7 @@ export {
 	dragKey,
 	dropHalf,
 	dropIndex,
+	droppedFiles,
 	ElementNode,
 	EventArgNode,
 	each,
@@ -122,6 +124,7 @@ export {
 	seqItem,
 	sourceKey,
 	svgPoint,
+	targetFiles,
 	targetValue,
 	ViewNode,
 	withBinds,

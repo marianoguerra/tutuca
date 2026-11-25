@@ -7,24 +7,15 @@
 //
 // Unlike the tour, what an agent sends runs on the live app (attachTrail), not on a copy: define
 // registers components, which a copy would forget. Clicks run as in any app.
-import { compile } from "margaui";
-import { agentAskHandlers } from "../../components/agent/llm.js";
 import { checkAsks, checkingTrailComponents } from "../../components/trail/check.js";
 import { attachTrail } from "../../components/trail/live.js";
 import { tracesComponents } from "../../components/trail/traces.js";
-import { ClassCompiler, classNamesOf } from "../../src/css/classes.js";
 import { componentAsks } from "../../src/pure/index.js";
-import { DevChecks } from "../../src/tutuca.dev.js";
-import { Host, isProblem } from "../../src/tutuca.js";
-import { apiOf, modelOf, preferModel, rememberModel } from "../agent-api.js";
+import { agentHandlersOf, rememberModel } from "../shell/agents.js";
+import { mountBar } from "../shell/bar.js";
+import { compileClasses, devHost, el } from "../shell/host.js";
 import { shelf, shelfComponents } from "./shelf.js";
 
-const el = (document, name, className = "", text = "") => {
-	const node = document.createElement(name);
-	if (className !== "") node.className = className;
-	if (text !== "") node.textContent = text;
-	return node;
-};
 const UI = {
 	tour: "flex flex-col gap-3 px-6 py-4",
 	idea: "text-lg opacity-75",
@@ -63,37 +54,24 @@ const buildPage = (document) => {
 // Starts the workshop on document. askHandlers are ask handlers over the tree's (a test's
 // models and agent names, without a server).
 export const start = (document = globalThis.document, options = {}) => {
+	mountBar(document, "workshop");
 	const page = buildPage(document);
-	const host = new Host({ document, rootNode: page.app, checks: DevChecks });
+	const host = devHost(document, page.app);
 	host.scope.register(shelfComponents);
 	// The app's classes and the tree's, compiled into the page's style; a component defined
 	// later adds its own.
-	const styleNode = document.getElementById("margaui");
-	const classes =
-		styleNode === null
-			? null
-			: new ClassCompiler(
-					compile,
-					classNamesOf(
-						[
-							...Object.values(shelfComponents),
-							...Object.values(checkingTrailComponents),
-							...Object.values(tracesComponents),
-						],
-						Object.values(UI),
-					),
-				);
-	if (classes !== null) {
-		classes.update().catch((error) => console.error("margaui compile failed", error));
-		classes.watch(styleNode);
-	}
+	const classes = compileClasses(
+		document,
+		[
+			...Object.values(shelfComponents),
+			...Object.values(checkingTrailComponents),
+			...Object.values(tracesComponents),
+		],
+		Object.values(UI),
+	);
 	host.scope.registerAskHandlers(componentAsks({ host, onDefine: (specs) => classes?.add(specs) }));
-	host.listen((record) => {
-		if (isProblem(record)) console.error(record.outcome ?? record.type, record);
-	});
 	host.start(shelf(host.scope.components));
 
-	const agentHandlers = agentAskHandlers({ api: apiOf(document) });
 	const { tree, traces } = attachTrail({
 		document,
 		host,
@@ -103,11 +81,7 @@ export const start = (document = globalThis.document, options = {}) => {
 			page.tracesTitle.textContent = count === 0 ? "Traces" : `Traces · ${count}`;
 		},
 		components: checkingTrailComponents,
-		askHandlers: {
-			...agentHandlers,
-			models: preferModel(agentHandlers.models, modelOf(document)),
-			...options.askHandlers,
-		},
+		askHandlers: agentHandlersOf(document, options.askHandlers),
 		extraAsks: checkAsks,
 	});
 	rememberModel(document, tree, (model) => tree.send("useModel", [model]));

@@ -2,6 +2,7 @@
 
 import { DispatchPath, Frame, selectorOfPath } from "../../tree/index.js";
 import { addChild, toVChildren, VFragment, VNode } from "../../vdom/index.js";
+import * as files from "../model/files.js";
 import { isComponent, specOf } from "../model/spec.js";
 import { planElement } from "./element-plan.js";
 import * as geometry from "./geometry.js";
@@ -390,6 +391,10 @@ const EVENT_ARGS = {
 	dropHalf: (ctx, axis) => geometry.dropHalf(ctx.event, ctx.node, axis ?? "y"),
 	dropIndex: (ctx, selector) => geometry.dropIndex(ctx.event, ctx.node, selector),
 	svgPoint: (ctx) => geometry.svgPoint(ctx.event),
+	// Files as opaque handles (files.js), a handler passes on to an ask: an <input type="file">'s,
+	// and the ones dropped (or pasted) with the event.
+	targetFiles: (ctx) => files.targetFiles(ctx.event, ctx.node),
+	droppedFiles: (ctx) => files.droppedFiles(ctx.event),
 };
 // A send arg that reads the event, not the state: one of EVENT_ARGS, by name (and its arg, the
 // property eventProperty reads).
@@ -412,6 +417,8 @@ export const eventProperty = (name) => new EventArgNode("eventProperty", name);
 export const dropHalf = (axis = "y") => new EventArgNode("dropHalf", axis);
 export const dropIndex = (selector) => new EventArgNode("dropIndex", selector);
 export const svgPoint = () => new EventArgNode("svgPoint");
+export const targetFiles = () => new EventArgNode("targetFiles");
+export const droppedFiles = () => new EventArgNode("droppedFiles");
 export class LookupBindNode extends ViewNode {
 	static kind = "lookupBind";
 	constructor(name) {

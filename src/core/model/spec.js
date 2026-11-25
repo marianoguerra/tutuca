@@ -67,6 +67,8 @@ export class HandlerSpec {
 		const spec = typeof entry === "function" || typeof entry === "string" ? { run: entry } : entry;
 		this.name = name;
 		this.args = argTypes(`${name}.args`, spec.args, type);
+		// How many args a send must give: the rest may be left out. All of them when not said.
+		this.required = requiredOf(`${name}.required`, spec.required, this.args, type);
 		// The args' names, in order, where they're known (a pure-tutuca handler's, as its run
 		// destructures them): what tools and docs call them. undefined when not said.
 		this.params = paramNames(`${name}.params`, spec.params, type);
@@ -90,6 +92,12 @@ const argTypes = (label, args, type) => {
 	if (args === undefined) return undefined;
 	if (!Array.isArray(args)) return type.fail(`${label} must be an array of types`);
 	return args.map((a, i) => type(a, `${label}[${i}]`));
+};
+const requiredOf = (label, required, args, type) => {
+	if (required === undefined) return args?.length;
+	if (!Number.isInteger(required) || required < 0 || required > (args?.length ?? 0))
+		return type.fail(`${label} must be a whole number up to how many args there are`);
+	return required;
 };
 // A list of arg names, undefined for none said.
 const paramNames = (label, params, type) => {

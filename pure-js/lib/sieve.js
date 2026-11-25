@@ -393,6 +393,9 @@ class Sieve {
 			case "TypeTuple":
 				for (const e of t.elements) this.type(e);
 				return;
+			case "TypeOptional":
+				this.type(t.element);
+				return;
 			case "TypeUnion":
 				for (const u of t.types) this.type(u);
 				return;

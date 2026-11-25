@@ -128,7 +128,8 @@ primary    := "number" | "string" | "boolean" | "null" | "undefined" | "unknown"
             | string | number | "true" | "false"            literal types
             | Name                                          a type the host declares
             | "(" type ")"
-            | "[" type ("," type)* "]"                      a tuple
+            | "[" element ("," element)* "]"                a tuple
+element    := type "?"?                                     the ones after an optional one are too
             | "{" (name "?"? ":" type ";")* "}"             a record
             | "{" "[" name ":" "string" "]" ":" type "}"    a dictionary
 ```

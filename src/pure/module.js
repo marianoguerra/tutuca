@@ -198,6 +198,8 @@ const viewModule = () => {
 		dropHalf: ['(axis?: "y" | "x") => unknown', V.dropHalf],
 		dropIndex: ["(selector: string) => unknown", V.dropIndex],
 		svgPoint: ["() => unknown", V.svgPoint],
+		targetFiles: ["() => unknown", V.targetFiles],
+		droppedFiles: ["() => unknown", V.droppedFiles],
 		when: ["(test: unknown, then: unknown, otherwise?: unknown) => unknown", V.$if],
 		query: ["(name: string, ...args: unknown[]) => unknown", V.$query],
 		each: ["(...args: unknown[]) => unknown", V.each],
@@ -643,6 +645,22 @@ const notArray = (type, decl, seen = new Set()) => {
 			return false;
 	}
 };
+// Whether a type names the host's FileRef, itself or through the module's aliases.
+const namesFileRef = (node, decl, seen = new Set()) => {
+	if (node === null || typeof node !== "object") return false;
+	if (Array.isArray(node)) return node.some((n) => namesFileRef(n, decl, seen));
+	if (node.type === "TypeRef") {
+		if (node.name === "FileRef" && !decl.types.has("FileRef")) return true;
+		const target = decl.types.get(node.name);
+		if (target !== undefined && !seen.has(node.name)) {
+			seen.add(node.name);
+			if (namesFileRef(target, decl, seen)) return true;
+		}
+	}
+	return Object.entries(node).some(
+		([k, v]) => k !== "type" && v !== null && typeof v === "object" && namesFileRef(v, decl, seen),
+	);
+};
 const argsProblems = (comps, decl) => {
 	const problems = [];
 	const check = (fn, where) => {
@@ -658,6 +676,17 @@ const argsProblems = (comps, decl) => {
 		});
 	};
 	for (const c of comps) {
+		// A file (targetFiles(), droppedFiles()) is only passed on to an ask: no field holds one.
+		for (const m of membersOf(c.state)) {
+			if (m.type !== "TypeProperty" || !namesFileRef(m.value, decl)) continue;
+			problems.push({
+				code: "pure-tutuca::file-in-state",
+				message: `${c.name}.${m.name} holds a FileRef: a file is only passed on to an ask, never kept`,
+				start: m.start,
+				end: m.end,
+				help: 'ask the page for what you need of it, ctx.ask("readText", [file]), and keep the answer',
+			});
+		}
 		for (const h of handlerNames(c, "on")) {
 			check(propertyOf(h.node, "run")?.value, `${c.name}.on.${h.name}`);
 		}
@@ -764,6 +793,9 @@ const buildHost = (decl, hostModules = []) => {
 	);
 	// An ask handler's last parameter, the asker's context: what it reads of the asker's scope.
 	const handles = {
+		// A file, as targetFiles() and droppedFiles() give it (src/core/model/files.js): read, passed
+		// on to an ask, never kept.
+		FileRef: "{ readonly name: string; readonly size: number; readonly type: string }",
 		AskCtx:
 			"{ componentNames(walk?: boolean): string[]; metaOf(name: string, uri: string): unknown; log(value: unknown): void; now(): number; uuid(): string }",
 	};
@@ -781,7 +813,7 @@ const buildHost = (decl, hostModules = []) => {
 					continue;
 				}
 				handles[name] =
-					`{ readonly sourceKey: ${sk}; readonly path: readonly (string | number)[]; readonly drag: { type: string | null; value: unknown; key: number | string | null; path: readonly (string | number)[] } | null; notify(name: ${quoted(notifiesOf(c.name))}, args?: unknown[]): void; ask(name: ${quoted(asksOf(c.name))}, args?: unknown[], options?: { detached?: boolean }): number; reply(name: string, args?: unknown[]): void; cancel(id: number): void; readonly request: number | null; stopNext(): void; preventDefault(): void; uuid(): string; now(): number; log(value: unknown): void; tryMake(name: string, fields?: unknown): { ok: unknown; err?: undefined } | { ok?: undefined; err: { error: string; issues: unknown[] } }; componentNames(walk?: boolean): string[]; metaOf(name: string, uri: string): unknown; sendAt(name: string, args: unknown[], path: string | number | { item: string; key: number | string } | { seqItem: string; keyField: string } | (string | number | { item: string; key: number | string } | { seqItem: string; keyField: string })[], watch?: { settled?: string; progress?: string; timeout?: number; detached?: boolean }): number | undefined; ${makes.join("; ")} }`;
+					`{ readonly sourceKey: ${sk}; readonly path: readonly (string | number)[]; readonly drag: { type: string | null; value: unknown; key: number | string | null; path: readonly (string | number)[] } | null; notify(name: ${quoted(notifiesOf(c.name))}, args?: unknown[]): void; ask(name: ${quoted(asksOf(c.name))}, args?: unknown[], options?: { detached?: boolean }): number; ask(name: ${quoted(asksOf(c.name))}, args: FileRef[], options?: { detached?: boolean }): number; reply(name: string, args?: unknown[]): void; cancel(id: number): void; readonly request: number | null; stopNext(): void; preventDefault(): void; uuid(): string; now(): number; log(value: unknown): void; tryMake(name: string, fields?: unknown): { ok: unknown; err?: undefined } | { ok?: undefined; err: { error: string; issues: unknown[] } }; componentNames(walk?: boolean): string[]; metaOf(name: string, uri: string): unknown; sendAt(name: string, args: unknown[], path: string | number | { item: string; key: number | string } | { seqItem: string; keyField: string } | (string | number | { item: string; key: number | string } | { seqItem: string; keyField: string })[], watch?: { settled?: string; progress?: string; timeout?: number; detached?: boolean }): number | undefined; ${makes.join("; ")} }`;
 				nondeterministic.push(`${name}.uuid`, `${name}.now`);
 			}
 		}
@@ -810,7 +842,11 @@ const buildHost = (decl, hostModules = []) => {
 					const params =
 						tuple === ""
 							? []
-							: tuple.split(/,(?![^[{(]*[\]})])/).map((x, i) => `a${i}: ${x.trim()}`);
+							: tuple.split(/,(?![^[{(]*[\]})])/).map((x, i) => {
+									// An optional element, [string, number?]: a parameter that may be left off.
+									const e = x.trim();
+									return e.endsWith("?") ? `a${i}?: ${e.slice(0, -1)}` : `a${i}: ${e}`;
+								});
 					return [h.name, params];
 				}),
 		);
@@ -1410,8 +1446,17 @@ const argsTypes = (text, decl, components) => {
 	if (!text.startsWith("[")) return undefined;
 	const node = parseModule(`type A = ${text};`).module?.items[0]?.typeAnnotation;
 	return node?.type === "TypeTuple"
-		? node.elements.map((e) => toT(e, decl, components))
+		? node.elements.map((e) => toT(e.type === "TypeOptional" ? e.element : e, decl, components))
 		: undefined;
+};
+// How many of a tuple's elements a call must give: those before its first optional one (args
+// after them may be left out). undefined when none is optional.
+const requiredArgs = (text) => {
+	if (!text.startsWith("[")) return undefined;
+	const node = parseModule(`type A = ${text};`).module?.items[0]?.typeAnnotation;
+	if (node?.type !== "TypeTuple") return undefined;
+	const at = node.elements.findIndex((e) => e.type === "TypeOptional");
+	return at === -1 ? undefined : at;
 };
 
 // A query property that reads as a field: a getter, or a method that takes no args (core's
@@ -1494,8 +1539,10 @@ const specOptions = (c, ns, decl, components, data) => {
 			args !== undefined && names.length === args.length && names.every((n) => n !== null)
 				? names
 				: undefined;
+		const required = requiredArgs(argsText(h.node));
 		on[h.name] = {
 			...(args === undefined ? {} : { args }),
+			...(required === undefined ? {} : { required }),
 			...(params === undefined ? {} : { params }),
 			pure: info.pure === true,
 			swap: info.swap === true,
@@ -1925,8 +1972,10 @@ const componentModuleSourceOf = (
 				if (cons?.keyOf === undefined) return constrained(type, cons);
 				return type.type === "option" ? t.option(t.index(cons.keyOf)) : t.index(cons.keyOf);
 			});
+			const required = requiredArgs(argsText(h.node));
 			on[h.name] = {
 				...(args === undefined ? {} : { args, names }),
+				...(required === undefined ? {} : { required }),
 				pure: meta.pure === true,
 				swap: meta.swap === true,
 				pre: propertyOf(h.node, "pre") !== undefined,
