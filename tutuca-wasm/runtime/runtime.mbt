@@ -387,21 +387,37 @@ fn Scope::arg_issues(
 }
 
 ///|
-/// What a handled message broke: its arguments' types, its pre, its post.
-fn Scope::message_issues(
+/// Why a message to prev can't be run, before it runs: its arguments' types
+/// and its pre.
+fn Scope::call_issues(
   self : Scope,
+  spec : Spec,
+  handler : Handler,
+  prev : Val,
+  args : Val,
+) -> Array[String] {
+  let issues = self.arg_issues(handler.args, items(args), prev)
+  let at = "\{spec.at}.on.\{handler.name}"
+  if handler.pre && !holds("\{at}.pre", prev, [prev, args, obj_new()]) {
+    issues.push("pre")
+  }
+  issues
+}
+
+///|
+/// What a handled message broke once it ran (its args and pre were checked
+/// before it did): its post.
+fn Scope::message_issues(
+  _self : Scope,
   spec : Spec,
   handler : Handler,
   prev : Val,
   next : Val,
   args : Val,
 ) -> Array[String] {
-  let issues = self.arg_issues(handler.args, items(args), prev)
+  let issues = []
   let info = obj_new()
   let at = "\{spec.at}.on.\{handler.name}"
-  if handler.pre && !holds("\{at}.pre", prev, [prev, args, info]) {
-    issues.push("pre")
-  }
   if handler.post && !holds("\{at}.post", prev, [prev, next, args, info]) {
     issues.push("post")
   }

@@ -116,8 +116,11 @@ undeclared.
 **Contracts and checks** are dev mode, which the model always runs:
 - After each committed task, the fields of what changed are checked against their types
   (`state-invalid`).
-- The handler that ran is checked against its contract (`message-invalid`). These checks
-  report violations and do not abort.
+- A message whose args don't fit their types, that arrives from a key its `sourceKey` doesn't
+  admit, or whose `pre` doesn't hold isn't run, in dev mode or not: its task fails with a
+  `ContractError` naming those issues, which are its record's, and nothing changes.
+- The handler that ran is checked against the rest of its contract (`post`, `emits`:
+  `message-invalid`). These checks report violations and do not abort.
 - Invariants are checked at start and when the queue is empty (`settle`): a task may break
   them for a task it queued to repair, so they are invariants of quiescent states.
 - `pre` is the enabling condition, as in `pbt.js`.

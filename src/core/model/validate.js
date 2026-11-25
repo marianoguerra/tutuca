@@ -33,6 +33,22 @@ export const preHolds = (handler, prev, args, info) =>
 	handler.pre === undefined || holds(() => handler.pre.call(prev, prev, args, info));
 export const postHolds = (handler, prev, next, args, info) =>
 	handler.post === undefined || holds(() => handler.post.call(prev, prev, next, args, info));
+// The ways a message to prev can't be run, before it runs: "args", "arg:<i>", "sourceKey" (with
+// info from a handler's ctx) and "pre". A handler with any isn't run (tree-binding.js), as apply
+// doesn't run a pure message that has them (contract.js).
+export const callIssues = (handler, prev, args, info) => {
+	const scope = scopeOf(prev);
+	const issues = argIssues(handler.args, args, scope, prev);
+	if (
+		handler.sourceKey !== undefined &&
+		info.sourceKey !== undefined &&
+		!handler.sourceKey.isValid(info.sourceKey, scope, prev)
+	) {
+		issues.push("sourceKey");
+	}
+	if (!preHolds(handler, prev, args, info)) issues.push("pre");
+	return issues;
+};
 // The ways a handled message broke its spec: "args", "arg:<i>", "sourceKey", "pre", "post"
 // and "emits:<kind>:<name>". prev and next are the component before and after the handler,
 // info is { sourceKey, emitted } from the MessageContext it ran in.

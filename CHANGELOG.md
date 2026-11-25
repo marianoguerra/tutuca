@@ -87,6 +87,11 @@
 
 ### Changed
 
+- **A message that breaks its contract before it runs isn't run.** When its args don't fit
+  their types, it arrives from a key its `sourceKey` doesn't admit, or its `pre` doesn't hold,
+  its task fails with a `ContractError` naming the issues (on its record, in dev mode or not)
+  and nothing changes; before, dev mode reported them and the handler ran anyway. `apply`
+  already refused such a call. The same in tutuca-wasm.
 - **A pure message's ctx makes components** (`ctx.make(name, fields)`, in the scope its
   component lives in) and does nothing else, as `init`'s does: one `MakeContext` for both
   (was `InitContext`, renamed). `apply`, a sent pure message and tutuca-wasm give it; lint's
@@ -255,6 +260,8 @@
 
 ### Fixed
 
+- components/http: a header named `constructor` has no doc (`headerDoc` read
+  `Object.prototype.constructor`).
 - pure-tutuca's loader:
   - **An imported component is a component type.** A module that imports another's component
     state type (`import type { JsonNull } from "./json.tutuca"`) holds that component, made as

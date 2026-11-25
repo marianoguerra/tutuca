@@ -253,6 +253,7 @@ fn World::deliver(self : World, task : Task) -> Unit {
   let draft_root = v_copy(before)
   let draft = get_in(draft_root, keys)
   let mut ran : Result[Val, String] = Ok(draft)
+  let mut refusals : Array[String] = []
   match handler {
     Some(h) => {
       let params = [draft, task.args]
@@ -279,14 +280,22 @@ fn World::deliver(self : World, task : Task) -> Unit {
         // A pure message's ctx only makes, as an init's does.
         params.push(v_handle(ctx_name, obj_new()))
       }
-      self.ctxs.push(ctx)
-      ran = try {
-        let result = call_entry(entry, instance, params)
-        Ok(self.scope.result_of(h, result, draft))
-      } catch {
-        Fault(message, ..) => Err(message)
+      // A message whose args don't fit or whose pre doesn't hold isn't run: its
+      // task fails, saying why, as in tutuca.
+      let refused = self.scope.call_issues(spec, h, instance, task.args)
+      if refused.length() > 0 {
+        refusals = refused
+        ran = Err("\{spec.name}.\{h.name}: \{refused.join(", ")}")
+      } else {
+        self.ctxs.push(ctx)
+        ran = try {
+          let result = call_entry(entry, instance, params)
+          Ok(self.scope.result_of(h, result, draft))
+        } catch {
+          Fault(message, ..) => Err(message)
+        }
+        ignore(self.ctxs.pop())
       }
-      ignore(self.ctxs.pop())
     }
     None => ()
   }
@@ -295,7 +304,7 @@ fn World::deliver(self : World, task : Task) -> Unit {
       record["error"] = Json::string(message)
     }
     record["outcome"] = "failed"
-    record["issues"] = Json::array([])
+    record["issues"] = Json::array(refusals.map(message_issue))
     self.reports.push(Json::object(record))
     return
   }

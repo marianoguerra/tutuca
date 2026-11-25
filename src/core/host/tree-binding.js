@@ -4,7 +4,9 @@
 import { current, isDraft, produce } from "../../../deps/immer.js";
 import { HOST, hidden, KeyPath, MessageContext, Scheduler, Task } from "../../tree/index.js";
 import { metaOf } from "../model/component-meta.js";
+import { ContractError } from "../model/contract.js";
 import { isComponent, makeContextOf, scopeOf, specOf } from "../model/spec.js";
+import { callIssues } from "../model/validate.js";
 
 // The handlers of a component: its spec's on (sends and notifications) and answers, and its
 // scope's ask handlers.
@@ -39,13 +41,26 @@ const swapChecked = (handler) => {
 		}
 		return r;
 	};
+	// A message whose args don't fit, that arrives from the wrong key, or whose pre doesn't hold
+	// isn't run: its task fails with a ContractError saying so, and changes nothing.
+	const guard = (self, args, ctx) => {
+		const prev = isDraft(self) ? current(self) : self;
+		const issues = callIssues(handler, prev, args, ctx ?? {});
+		if (issues.length === 0) return;
+		const why = issues.includes("pre") ? (handler.why?.call(prev, prev, args) ?? "") : "";
+		const error = new ContractError(specOf(prev)?.name ?? "?", name, issues, why);
+		error.refused = true; // The host reports its issues as the message's (host.js).
+		throw error;
+	};
 	checked = Object.create(handler, {
 		run: {
 			value: handler.pure
-				? function (next, args) {
+				? function (next, args, ctx) {
+						guard(this, args, ctx);
 						return result(run.call(this, next, args, makeContextOf(this)), next);
 					}
 				: function (next, args, ctx) {
+						guard(this, args, ctx);
 						return result(run.call(this, next, args, ctx), next);
 					},
 		},

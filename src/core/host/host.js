@@ -96,6 +96,12 @@ export class Host {
 	// A task whose handler ran (ctx) is checked in dev mode, and what's wrong is in its issues.
 	transitioned(record, ctx) {
 		if (record.seq !== null) this._lastSeq = record.seq;
+		// A message refused before it ran (tree-binding.js) has its reasons as its issues.
+		const { error } = record;
+		if (error?.refused === true) {
+			for (const reason of error.issues)
+				record.issues.push({ check: "message", message: error.operation, reason });
+		}
 		if (this.checks !== null && ctx !== undefined && record.committed) {
 			const { task, before, after, instance } = record;
 			record.issues.push(

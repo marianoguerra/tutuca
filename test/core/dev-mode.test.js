@@ -150,7 +150,8 @@ test("dev mode reports messages that break their spec", () => {
 	assert.deepEqual(
 		reports.map(({ message, issues }) => [message, issues]),
 		[
-			["pick", ["arg:0", "post"]],
+			// Refused for its arg, it didn't run, so its post wasn't checked.
+			["pick", ["arg:0"]],
 			["pick", ["post"]],
 			["noisy", ["emits:notify:other", "emits:ask:load"]],
 		],
@@ -159,6 +160,27 @@ test("dev mode reports messages that break their spec", () => {
 	host.render();
 	click("p");
 	assert.deepEqual(reports.at(-1).issues, ["pre"]);
+});
+
+// A message whose args don't fit or whose pre doesn't hold isn't run, in dev mode or not: its
+// task fails, nothing changes, and the reasons are on its record.
+test("a message with a bad arg or a failing pre doesn't run", () => {
+	for (const dev of [true, false]) {
+		const reports = [];
+		const onReport = (record) => messageReports(record, reports);
+		const { host, rootNode, C } = setupHost({ Picker, Item }, { dev, sync: true, onReport });
+		host.start(C.Picker({ items: [C.Item()], picked: 5 }));
+		rootNode.querySelector("i").click();
+		assert.equal(host.root.picked, 5);
+		host.root = C.Picker({ picked: 5 });
+		host.render();
+		rootNode.querySelector("p").click();
+		assert.equal(host.root.picked, 5);
+		assert.deepEqual(
+			reports.map(({ issues }) => issues),
+			[["arg:0"], ["pre"]],
+		);
+	}
 });
 
 // An ask handler only answers: it reads the asker's context (its scope, to list the

@@ -130,7 +130,9 @@ export const HEADER_DOCS = {
 	vary: "The request headers the response depends on, for caches to key it by.",
 	"www-authenticate": "How to authenticate, with a 401.",
 };
-export const headerDoc = (name) => HEADER_DOCS[name.toLowerCase()] ?? "";
+// Own members only: a header named "constructor" has no doc, not Object.prototype's.
+export const headerDoc = (name) =>
+	Object.hasOwn(HEADER_DOCS, name.toLowerCase()) ? HEADER_DOCS[name.toLowerCase()] : "";
 
 // What caches may do with a response, said in a few sentences.
 export const cachingOf = ({ status, headers }) => {
