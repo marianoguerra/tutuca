@@ -30,7 +30,7 @@ const logProblems = (record) => {
 // gives more, placeOf(key) being the component at a place, { path, to, instance }, or null.
 // delay is how long a render waits before the tree is read again (0: at once), and active()
 // whether it is read at all (a closed drawer's isn't, until refresh).
-// Returns { tree, traces, refresh, placeOf }, tree and traces their hosts.
+// Returns { tree, traces, refresh, placeOf, specs, stop }, tree and traces their hosts.
 export const attachTrail = ({
 	document,
 	host,
@@ -118,7 +118,7 @@ export const attachTrail = ({
 	let tracesHost = null;
 	const shown = { log: null, nodes: null };
 	const syncTraces = () => {
-		if (tracesHost === null) return;
+		if (tracesHost === null || tree.root === null) return;
 		const { log, nodes } = tree.root;
 		if (log === shown.log && nodes === shown.nodes) return;
 		Object.assign(shown, { log, nodes });
@@ -152,7 +152,7 @@ export const attachTrail = ({
 		if (delay === 0) return refresh();
 		state.timer ??= setTimeout(refresh, delay);
 	};
-	host.listen((record) => {
+	const unlisten = host.listen((record) => {
 		if (record.kind !== "hostEvent") return;
 		if (record.type === "rendered" || record.type === "started") schedule();
 	});
@@ -169,5 +169,12 @@ export const attachTrail = ({
 		},
 		// What the page compiles the classes of: the trail's components and the traces'.
 		specs: [...Object.values(components), ...Object.values(tracesComponents)],
+		// Stops reading host and the tree's and traces' hosts, for one that reads another.
+		stop: () => {
+			unlisten();
+			clearTimeout(state.timer);
+			tree.stop();
+			tracesHost?.stop();
+		},
 	};
 };

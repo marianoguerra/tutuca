@@ -139,7 +139,7 @@ test("a JSON file dropped on an item's content loads into it, or says why not", 
 
 test("an item whose content says no data has no download button", () => {
 	const C = scopeWith(canvasComponents).components;
-	const d = new Driver({ root: canvas(C, [[40, 60, "notes", "Notes"]]), document });
+	const d = new Driver({ root: canvas(C, [[40, 60, "todos", "Todos"]]), document });
 	assert.notEqual(d.rootNode.querySelector('[aria-label="Clone"]'), null);
 	assert.equal(d.rootNode.querySelector('[aria-label="Download as JSON"]'), null);
 });

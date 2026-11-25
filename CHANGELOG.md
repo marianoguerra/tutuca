@@ -4,6 +4,22 @@
 
 ### Added
 
+- **The demo shell (`demos/shell/`).** A demo's `main.js` is its components and root:
+  `demo(dir, { components, make })` gives it a dev Host, the demo bar made from its entry in
+  `demos/demos.js` (its description one line, Show more opens the rest; `help` for what the
+  page says beyond the index's blurb, `fullscreen`, `sync: false`), the sync modes, time
+  travel, the component tree and the agents on it in the 🌳 drawer (every demo, renders
+  too, on each story's host), and, once it starts and there's an inference server, a 🤖 Agent
+  link that puts an app saying agent meta in an agent of its own beside it (`?agent`, as the
+  canvas had). `demos/boot.js` and `demos/agent-api.js` are gone: `demos/shell/agents.js`,
+  `bar.js`, `host.js` and `tree.js` hold what the canvas, workshop, paths tour and renders
+  repeated. The canvas's bundles no longer wrap themselves (`withAgent` is gone); `attachTrail`
+  returns `stop()`. The skateboard configurator demo (Lume's 3D example) is one of them.
+- Every app demo's root says what it is and how an agent drives it: display and agent meta
+  (tools on its own messages, a summary query) on the thing tracker, the JSON Schema studio,
+  the algebra workbench (`setQuadratic`, `setMatrix`), the AST notations editor, the tree spec
+  explorer and the skateboard; data meta (`load` + a data query, samples) on notes, the
+  drawing, the studio and the skateboard.
 - **pure-tutuca: value imports between component modules.** `import { badge, CARD } from
   "./chrome.tutuca"` gives a module another's exported helpers and constants (view constants
   among them), with what they use there; the loader writes them into the importer's text, so

@@ -4,9 +4,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { assistantMessage } from "../../components/agent/llm.js";
-import { preferModel } from "../../demos/agent-api.js";
 import { bundleOf } from "../../demos/canvas/bundles.js";
 import { start as startCanvas } from "../../demos/canvas/main.js";
+import { preferModel } from "../../demos/shell/agents.js";
 import { lintScope } from "../../src/lint/index.js";
 import { specOf } from "../../src/tutuca.js";
 import { issueLines, mountDemo } from "../helpers.js";
@@ -178,7 +178,7 @@ test("an item's agent keeps a model picked for it by hand, whatever the canvas's
 test("?agent puts any bundle's canvas in an agent; without it, the canvas is the root", () => {
 	const at = (search) => ({ location: { search } });
 	assert.equal(bundleOf(at("?bundle=music&agent")).agent, true);
-	assert.equal(bundleOf(at("?bundle=music")).agent, undefined);
+	assert.equal(bundleOf(at("?bundle=music")).agent, false);
 	assert.equal(bundleOf(at("?agent")).id, "default");
 	assert.equal(bundleOf(at("?bundle=agent")).agent, true, "the agent bundle comes in one");
 	const plain = mount({}, "music");

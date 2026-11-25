@@ -3,7 +3,7 @@
 // backups. The app owns all data; panels and children notify it with what to change.
 // Time is state (now, tz) the host keeps current, so every view is a function of it.
 
-import { CLASSES_META } from "../../src/meta/index.js";
+import { AGENT_META, agentTool, CLASSES_META } from "../../src/meta/index.js";
 import {
 	$if,
 	apply,
@@ -20,6 +20,7 @@ import {
 	targetValue,
 } from "../../src/tutuca.js";
 import { setField } from "../common/card.js";
+import { metaFor } from "../common/meta.js";
 import { plural } from "../common/util.js";
 import {
 	eventRecord,
@@ -239,9 +240,45 @@ const APP_CLASSES = [
 	CONFIRM_IMPORT,
 ].join(" ");
 
+// How an agent logs things: by the ids the summary lists, with the measurements each takes.
+const AGENT = {
+	prompt:
+		"A tracker of things a person logs as they happen (habits, moods, drinks): each thing has an id, an emoji and a title, and some take measurements (an amount, a rating) when logged. Entries are when a thing was logged. Log a thing that takes no measurements with log_thing, one that takes them with log_measured (each measurement by the id the summary lists).",
+	tools: [
+		agentTool("log_thing", "message", ["thing"], "Log a thing now, by its id.", {
+			target: "logThing",
+		}),
+		agentTool(
+			"log_measured",
+			"message",
+			["thing", "measurements"],
+			"Log a thing now with its measurements: [{ measurementId, value }].",
+			{ target: "commitLog" },
+		),
+		agentTool("delete_entry", "message", ["entry"], "Delete a logged entry, by its id.", {
+			target: "deleteEntry",
+		}),
+		agentTool("open_tab", "message", ["tab"], "Show the track, insights or manage tab.", {
+			target: "setTab",
+		}),
+		agentTool("search", "message", ["text"], "Filter the things by text ('' for all).", {
+			target: "setQuery",
+		}),
+	],
+};
+
 export const TrackerApp = component({
 	name: "TrackerApp",
-	meta: { [CLASSES_META]: { classes: APP_CLASSES } },
+	meta: metaFor(
+		"Thing tracker",
+		"📈",
+		"Things you log with a tap, and how often they happen.",
+		null,
+		{
+			[CLASSES_META]: { classes: APP_CLASSES },
+			[AGENT_META]: AGENT,
+		},
+	),
 	fields: {
 		now: t.int({ min: 0 }),
 		tz: t.int({ min: -840, max: 840 }),
@@ -309,6 +346,22 @@ export const TrackerApp = component({
 		},
 	},
 	queries: {
+		// The things by id, what each measures and how often it was logged, and the last entries.
+		get summary() {
+			const things = this.things.map((x) => {
+				const measures = x.measurements.map((m) => m.measurementId).join(", ");
+				return `${x.id} ${x.emoji} ${x.title}: ${x.total} logged, last ${x.lastText}${measures === "" ? "" : `; measures ${measures}`}`;
+			});
+			const recent = [...this.events]
+				.sort((a, b) => b.actualAt - a.actualAt)
+				.slice(0, 8)
+				.map((e) => `${e.id} ${e.thingId} at ${formatTime(e.actualAt, this.tz)}`);
+			return [
+				`Tab: ${this.tab}.`,
+				`Things:\n${things.join("\n") || "none"}`,
+				`Last entries:\n${recent.join("\n") || "none"}`,
+			].join("\n");
+		},
 		get isTrack() {
 			return this.tab === "track";
 		},

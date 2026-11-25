@@ -1,7 +1,9 @@
 // A workbench over the math components: they sit under tabs, and the problems solved along the
 // way are kept in a history to go back to.
+import { AGENT_META, agentTool } from "../../src/meta/index.js";
 import { $if, component, each, field, render, send, sourceKey, t, tag } from "../../src/tutuca.js";
 import { setField } from "../common/card.js";
+import { metaFor } from "../common/meta.js";
 import { fmt, mathComponents } from "./index.js";
 
 const { aside, button, div, h2, li, p, span, ul } = tag;
@@ -36,8 +38,63 @@ const tabButton = (id, label) =>
 	);
 
 // The math components under tabs, with the problems saved along the way.
+// The real roots of ax² + bx + c = 0, as text.
+const rootsText = (a, b, c) => {
+	const disc = b * b - 4 * a * c;
+	if (disc < 0) return "no real roots";
+	if (disc === 0) return `one root, x = ${fmt(-b / (2 * a))}`;
+	const r = Math.sqrt(disc);
+	return `x = ${fmt((-b - r) / (2 * a))} or x = ${fmt((-b + r) / (2 * a))}`;
+};
+// A 2×2 matrix's determinant and inverse, as text.
+const inverseText = (a, b, c, d) => {
+	const det = a * d - b * c;
+	if (det === 0) return "determinant 0: no inverse";
+	const e = (n) => fmt(n / det);
+	return `determinant ${det}, inverse [[${e(d)}, ${e(-b)}], [${e(-c)}, ${e(a)}]]`;
+};
+const AGENT = {
+	prompt:
+		"An algebra workbench: a quadratic ax² + bx + c = 0 (a, b and c whole numbers from -20 to 20, a not 0) solved with its plot, a 2×2 matrix [[a, b], [c, d]] (whole numbers from -9 to 9) inverted, and a list of saved problems by index. Saving keeps the problem on the current tab.",
+	tools: [
+		agentTool("set_quadratic", "message", ["a", "b", "c"], "Solve ax² + bx + c = 0, on its tab.", {
+			target: "setQuadratic",
+		}),
+		agentTool(
+			"set_matrix",
+			"message",
+			["a", "b", "c", "d"],
+			"Invert [[a, b], [c, d]], on its tab.",
+			{
+				target: "setMatrix",
+			},
+		),
+		agentTool("open_tab", "message", ["tab"], "Show the quadratic, matrix or formulas tab.", {
+			target: "setTab",
+		}),
+		agentTool("save_problem", "message", [], "Save the problem on the current tab.", {
+			target: "saveProblem",
+		}),
+		agentTool("open_problem", "message", ["index"], "Open a saved problem.", {
+			target: "openProblem",
+		}),
+		agentTool("remove_problem", "message", ["index"], "Remove a saved problem.", {
+			target: "removeProblem",
+		}),
+	],
+};
+
 export const Workbench = component({
 	name: "Workbench",
+	meta: metaFor(
+		"Algebra workbench",
+		"➗",
+		"Quadratics solved, 2×2 matrices inverted, problems kept.",
+		null,
+		{
+			[AGENT_META]: AGENT,
+		},
+	),
 	fields: {
 		tab: t.enum(TABS.map(([id]) => id)),
 		quadratic: t.component("Quadratic"),
@@ -52,6 +109,18 @@ export const Workbench = component({
 		),
 	},
 	queries: {
+		// Each problem with its answer, and the saved ones by index, for an agent.
+		get summary() {
+			const q = this.quadratic;
+			const m = this.matrix;
+			const saved = this.history.map((h, i) => `${i}. ${h.kind} ${h.label}`).join("\n");
+			return [
+				`Tab: ${this.tab}.`,
+				`Quadratic ${quadraticLabel(q.a, q.b, q.c)}: ${rootsText(q.a, q.b, q.c)}.`,
+				`Matrix ${matrixLabel(m.a, m.b, m.c, m.d)}: ${inverseText(m.a, m.b, m.c, m.d)}.`,
+				`Saved problems:\n${saved || "none"}`,
+			].join("\n");
+		},
 		get is_quadratic() {
 			return this.tab === "quadratic";
 		},
@@ -147,6 +216,31 @@ export const Workbench = component({
 		),
 	),
 	on: {
+		setQuadratic: {
+			args: [
+				t.int({ min: -20, max: 20 }),
+				t.int({ min: -20, max: 20 }),
+				t.int({ min: -20, max: 20 }),
+			],
+			pre: (_self, [a]) => a !== 0,
+			why: () => "a can't be 0: that's no quadratic",
+			run(next, [a, b, c]) {
+				Object.assign(next.quadratic, { a, b, c });
+				next.tab = "quadratic";
+			},
+		},
+		setMatrix: {
+			args: [
+				t.int({ min: -9, max: 9 }),
+				t.int({ min: -9, max: 9 }),
+				t.int({ min: -9, max: 9 }),
+				t.int({ min: -9, max: 9 }),
+			],
+			run(next, [a, b, c, d]) {
+				Object.assign(next.matrix, { a, b, c, d });
+				next.tab = "matrix";
+			},
+		},
 		setTab: setField("tab", t.enum(TABS.map(([id]) => id))),
 		saveProblem: {
 			args: [],

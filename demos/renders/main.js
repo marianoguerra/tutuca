@@ -9,11 +9,11 @@
 // as the tools it's given, which a form calls as a model would. The story is in the hash,
 // #Counter/From zero. The cart, the kanban board and the JSON tree nest: each component's
 // renders put its children's where they go, and a child's tools are its parent's.
-import { compile } from "margaui";
 import jsonBook from "../../components/json/stories.js";
 import kanbanBook from "../../components/kanban/stories.js";
 import "../../components/markdown/element.js";
-import { ClassCompiler, classNamesOf } from "../../src/css/classes.js";
+import { tracesComponents } from "../../components/trail/traces.js";
+import { trailComponents } from "../../components/trail/trail.js";
 import { DOCX_MIME, printDocx, renderDocxTree } from "../../src/docx/index.js";
 import { renderJs } from "../../src/jsast/index.js";
 import { callLlmTool, renderLlmContext, renderLlmTools } from "../../src/llm/index.js";
@@ -22,8 +22,10 @@ import { printPdf } from "../../src/pdf/index.js";
 import { printPs, renderPsTree } from "../../src/ps/index.js";
 import { defineTutucaCanvas } from "../../src/tui/canvas-element.js";
 import { defineTutucaTerminal } from "../../src/tui/element.js";
-import { DevChecks } from "../../src/tutuca.dev.js";
-import { Host, isProblem, specOf } from "../../src/tutuca.js";
+import { specOf } from "../../src/tutuca.js";
+import { mountBar } from "../shell/bar.js";
+import { compileClasses, devHost, store, stored } from "../shell/host.js";
+import { mountTree } from "../shell/tree.js";
 import { previewDocx } from "./docx-preview.js";
 import cart from "./examples/composed.js";
 import counter from "./examples/counter.js";
@@ -267,18 +269,13 @@ const SHOWN = {
 const COLLAPSED_KEY = "tutuca-renders-collapsed";
 const loadCollapsed = (window) => {
 	try {
-		return new Set(JSON.parse(window?.localStorage.getItem(COLLAPSED_KEY) ?? "[]"));
+		return new Set(JSON.parse(stored(window, COLLAPSED_KEY) ?? "[]"));
 	} catch {
 		return new Set();
 	}
 };
-const saveCollapsed = (window, collapsed) => {
-	try {
-		window?.localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...collapsed]));
-	} catch {
-		// Kept for this visit only.
-	}
-};
+const saveCollapsed = (window, collapsed) =>
+	store(window, COLLAPSED_KEY, JSON.stringify([...collapsed]));
 
 // A panel whose title collapses and expands it; with Ctrl (⌘ on a Mac), every panel.
 const collapsible = (document, container, collapsed, name, title, ...children) => {
@@ -359,12 +356,14 @@ export const start = (document = globalThis.document) => {
 		}
 		select.append(group);
 	}
-	const classes = new ClassCompiler(
-		compile,
-		classNamesOf(books.flatMap((b) => Object.values(b.components))),
-	);
-	const style = document.getElementById("margaui");
-	if (style !== null) classes.watch(style);
+	mountBar(document, "renders");
+	// The tree of the story shown and agents on it, in the drawer: on each story's host in turn.
+	const tree = mountTree(document, null, { key: "tutuca-demos:renders-tree" });
+	compileClasses(document, [
+		...books.flatMap((b) => Object.values(b.components)),
+		...Object.values(trailComponents),
+		...Object.values(tracesComponents),
+	]);
 
 	const collapsed = loadCollapsed(window);
 	let host = null;
@@ -375,15 +374,15 @@ export const start = (document = globalThis.document) => {
 		// A fresh element for each host, so the last one's DOM and listeners go with it.
 		const rootNode = el(document, "div");
 		app.replaceChildren(rootNode);
-		host = new Host({ document, rootNode, checks: DevChecks });
+		host = devHost(document, rootNode);
 		host.scope.register(story.book.components);
 		host.scope.registerAskHandlers(story.book.askHandlers);
 		const root = story.make(host.scope.components);
 		const update = mountOthers(document, others, specOf(root), host, collapsed);
 		host.listen((record) => {
-			if (isProblem(record)) console.error(record.outcome ?? record.type, record);
 			if (record.type === "rendered") update(host.root);
 		});
+		tree.attach(host);
 		host.start(root);
 		update(host.root);
 	};

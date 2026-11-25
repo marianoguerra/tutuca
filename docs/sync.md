@@ -195,7 +195,7 @@ Keeps the shared fields in an Automerge document, so peers merge concurrent edit
   hold a value of another type.
 - `@automerge/automerge` is an optional peer dependency. Nothing else in tutuca imports it.
 
-### The demos' query switch (`demos/boot.js`, `demos/sync/engines.js`)
+### The demos' query switch (`demos/shell/index.js`, `demos/sync/engines.js`)
 
 Every demo takes a `sync` query parameter and attaches engines without the app knowing:
 

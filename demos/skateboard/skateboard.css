@@ -9,18 +9,19 @@
 	--ui-panel-border-color: rgba(0, 0, 0, 0.5);
 }
 
-body,
+/* The demo shell's fullscreen layout gives #app what the demo bar leaves (demo.css). */
 html,
-#app,
-.configurator {
+body {
 	height: 100%;
 	margin: 0;
-	background: black;
 	overflow: hidden;
 }
 
 .configurator {
 	position: relative;
+	height: 100%;
+	overflow: hidden;
+	background: black;
 }
 
 .cover {

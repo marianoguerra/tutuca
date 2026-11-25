@@ -4,7 +4,7 @@
 // each notation (Lisp, Python, JavaScript and Forth), named like viewLisp or editForth, and
 // Editor pushes the one its two toggles pick above the whole tree.
 
-import { CLASSES_META } from "../../src/meta/index.js";
+import { AGENT_META, agentTool, CLASSES_META } from "../../src/meta/index.js";
 import {
 	$if,
 	apply,
@@ -28,6 +28,7 @@ import {
 } from "../../src/tutuca.js";
 import { setField } from "../common/card.js";
 import { isLowerHalf } from "../common/drop.js";
+import { metaFor } from "../common/meta.js";
 import { segmented } from "../common/ui.js";
 import { asNumber, isModKey } from "../common/util.js";
 
@@ -860,16 +861,55 @@ export const Program = component({
 	},
 });
 
+// A syntax tree as text, each node its kind and its fields: Arith(op: "+", left: Num(value: 1),
+// ...), for an agent to read whatever the notation.
+const treeText = (value) => {
+	if (Array.isArray(value)) return `[${value.map(treeText).join(", ")}]`;
+	if (!isComponent(value)) return JSON.stringify(value);
+	const spec = specOf(value);
+	const fields = Object.keys(spec.fields).map((k) => `${k}: ${treeText(value[k])}`);
+	return fields.length === 0 ? spec.name : `${spec.name}(${fields.join(", ")})`;
+};
+const AGENT = {
+	prompt:
+		"A small language's syntax tree, each node a component, shown in one of four notations (lisp, python, js, forth), in view or edit mode. The summary gives the program as a tree of node kinds and fields, and what running it gives. Ask the agent of a node in the tree to change it.",
+	tools: [
+		agentTool(
+			"set_notation",
+			"message",
+			["notation"],
+			"Show the program as lisp, python, js or forth.",
+			{
+				target: "setNotation",
+			},
+		),
+		agentTool("set_mode", "message", ["mode"], "View the program, or edit it.", {
+			target: "setMode",
+		}),
+	],
+};
+
 // The root: picks a mode and a notation and pushes both, as one view name, over the program.
 // Both are local, so each session views or edits the shared program in its own way.
 export const Editor = component({
 	name: "Editor",
+	meta: metaFor("AST notations", "🌳", "A program's syntax tree in the notation you pick.", null, {
+		[AGENT_META]: AGENT,
+	}),
 	fields: {
 		mode: t.enum(["view", "edit"], { sync: "local" }),
 		notation: t.enum(Object.keys(NOTATIONS), { sync: "local" }),
 		program: t.component("Program"),
 	},
 	queries: {
+		// The notation and mode, the program as a tree and its output, for an agent.
+		get summary() {
+			return [
+				`Notation: ${this.notation}, mode: ${this.mode}.`,
+				`Program: ${treeText(this.program)}`,
+				`Output: ${this.output}`,
+			].join("\n");
+		},
 		get viewName() {
 			return `${this.mode}${NOTATIONS[this.notation]}`;
 		},

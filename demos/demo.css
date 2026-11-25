@@ -20,13 +20,53 @@ body {
 	white-space: nowrap;
 	font-size: 1.1rem;
 }
-/* The description gets a row of its own, under the links, title and sync modes. */
-.demo-bar p {
+/* The description gets a row of its own, under the links, title and sync modes: one line, cut
+   short, which Show more opens to all of it. */
+.demo-bar > p,
+.demo-about {
 	order: 1;
 	flex-basis: 100%;
 	margin: 0;
-	opacity: 0.7;
 	font-size: 0.9rem;
+}
+.demo-bar > p,
+.demo-blurb {
+	opacity: 0.7;
+}
+.demo-about {
+	display: flex;
+	align-items: baseline;
+	gap: 0.5rem;
+	min-width: 0;
+}
+.demo-blurb {
+	flex: 1;
+	min-width: 0;
+	margin: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.demo-about-open .demo-blurb {
+	white-space: normal;
+}
+.demo-more {
+	flex: none;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-decoration: underline;
+	opacity: 0.7;
+	cursor: pointer;
+}
+.demo-more[hidden] {
+	display: none;
+}
+.demo-more:hover,
+.demo-more:focus-visible {
+	opacity: 1;
 }
 .demo-bar a {
 	white-space: nowrap;

@@ -6,8 +6,6 @@
 // step that delivers it, going back included; with instant on, a click starts at its last step,
 // the app changed, and the pager goes back from there.
 // Under it all, a panel that opens: the traces (traces.js), what each event led to as spans.
-import { compile } from "margaui";
-import { agentAskHandlers } from "../../components/agent/llm.js";
 import { sentEntriesOf } from "../../components/trail/entries.js";
 import { pickName } from "../../components/trail/names.js";
 import { PROFILES } from "../../components/trail/profiles.js";
@@ -16,12 +14,12 @@ import { traces, tracesComponents } from "../../components/trail/traces.js";
 import { nodesOf, trail, trailComponents } from "../../components/trail/trail.js";
 import { rowsOf } from "../../components/trail/tree.js";
 import { pathOf } from "../../src/core/host/events.js";
-import { ClassCompiler, classNamesOf } from "../../src/css/classes.js";
 import { agentMetaSchemas, contractErrorText } from "../../src/meta/index.js";
 import { plainOf } from "../../src/tree/record.js";
-import { DevChecks } from "../../src/tutuca.dev.js";
-import { canQuery, HandlerSpec, Host, isProblem, specOf } from "../../src/tutuca.js";
-import { apiOf, modelOf, preferModel, rememberModel } from "../agent-api.js";
+import { canQuery, HandlerSpec, specOf } from "../../src/tutuca.js";
+import { agentHandlersOf, rememberModel } from "../shell/agents.js";
+import { mountBar } from "../shell/bar.js";
+import { compileClasses, devHost, el, store, stored } from "../shell/host.js";
 import { exampleOf, examples } from "./examples.js";
 import {
 	boxLayer,
@@ -39,25 +37,12 @@ import { deliver, entriesOf, holdEvents, nodeAt, stepsOf } from "./trace.js";
 const SETTINGS_KEY = "tutuca-demos:paths";
 const loadSettings = (window) => {
 	try {
-		return JSON.parse(window?.localStorage.getItem(SETTINGS_KEY) ?? "{}") ?? {};
+		return JSON.parse(stored(window, SETTINGS_KEY) ?? "{}") ?? {};
 	} catch {
 		return {};
 	}
 };
-const saveSettings = (window, settings) => {
-	try {
-		window?.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-	} catch {
-		// A page without storage forgets them.
-	}
-};
-
-const el = (document, name, className = "", text = "") => {
-	const node = document.createElement(name);
-	if (className !== "") node.className = className;
-	if (text !== "") node.textContent = text;
-	return node;
-};
+const saveSettings = (window, settings) => store(window, SETTINGS_KEY, JSON.stringify(settings));
 // What the page around the app is drawn with, margaui's classes. The tour-* names style
 // nothing but a token's entrance (paths.css): they say what a node is.
 const UI = {
@@ -181,31 +166,23 @@ const checkbox = (document, text, checked, onChange) => {
 };
 
 // A dev Host on #app with the example's components and root, its classes, and those of the
-// tour's own components (the agent's), compiled into the page's margaui style. Not boot's: the
+// tour's own components (the agent's), compiled into the page's margaui style. Not the demo shell's: the
 // tour moves the app between the states before and after an event itself, which a time travel
 // bar would record as changes from elsewhere.
 const startExample = (document, example) => {
-	const host = new Host({ document, rootNode: document.getElementById("app"), checks: DevChecks });
+	const host = devHost(document, document.getElementById("app"));
 	host.scope.register(example.components);
-	host.listen((record) => {
-		if (isProblem(record)) console.error(record.outcome ?? record.type, record);
-	});
 	host.start(example.make(host.scope.components));
-	const styleNode = document.getElementById("margaui");
-	if (styleNode !== null) {
-		const all = [
+	// With the classes of what isn't a component: the page around the app and its layers.
+	compileClasses(
+		document,
+		[
 			...Object.values(example.components),
 			...Object.values(trailComponents),
 			...Object.values(tracesComponents),
-		];
-		// With the classes of what isn't a component: the page around the app and its layers.
-		const classes = new ClassCompiler(
-			compile,
-			classNamesOf(all, [...Object.values(UI), ...layerClasses]),
-		);
-		classes.update().catch((error) => console.error("margaui compile failed", error));
-		classes.watch(styleNode);
-	}
+		],
+		[...Object.values(UI), ...layerClasses],
+	);
 	return host;
 };
 
@@ -223,24 +200,20 @@ export const start = (document = globalThis.document, options = {}) => {
 	const settings = { instant: false, markers: false, traces: false, ...loadSettings(window) };
 	if (options.instant !== undefined) settings.instant = options.instant;
 
+	mountBar(document, "paths");
 	const page = buildPage(document, example);
 	const host = startExample(document, example);
-	const treeHost = new Host({ document, rootNode: page.treeNode });
+	const treeHost = devHost(document, page.treeNode, { checks: null });
 	treeHost.scope.registerMetaSchemas(agentMetaSchemas);
 	const C = treeHost.scope.register(trailComponents);
-	const agentHandlers = agentAskHandlers({ api: apiOf(document) });
 	treeHost.scope.registerAskHandlers({
-		...agentHandlers,
-		models: preferModel(agentHandlers.models, modelOf(document)),
+		...agentHandlersOf(document),
 		// A name for a new agent, among those the others have.
 		agentName: ([taken]) => pickName(taken),
 		agentProfiles: () => PROFILES,
 		sendToApp: (args) => sendToApp(...args),
 		queryApp: (args) => queryApp(...args),
 		...options.askHandlers,
-	});
-	treeHost.listen((record) => {
-		if (isProblem(record)) console.error(record.outcome ?? record.type, record);
 	});
 	treeHost.start(trail(C));
 	// The trail (trail.js) holds the tree: what the rows show goes to the tree, the rest to it.
@@ -249,11 +222,8 @@ export const start = (document = globalThis.document, options = {}) => {
 
 	// The traces view shows the trail's log by what caused what: it's told whenever the trail's
 	// log or nodes are other ones.
-	const tracesHost = new Host({ document, rootNode: page.tracesNode });
+	const tracesHost = devHost(document, page.tracesNode, { checks: null });
 	const TC = tracesHost.scope.register(tracesComponents);
-	tracesHost.listen((record) => {
-		if (isProblem(record)) console.error(record.outcome ?? record.type, record);
-	});
 	tracesHost.start(traces(TC));
 	const shown = { log: null, nodes: null };
 	const syncTraces = () => {

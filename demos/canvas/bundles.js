@@ -1,5 +1,5 @@
-// The bundles the canvas demo can load, by ?bundle= (and ?agent, any of them in an agent: see
-// withAgent): each is the components it registers, the meta schemas it checks them against,
+// The bundles the canvas demo can load, by ?bundle= (and ?agent, any of them in an agent of
+// its own beside it, which the demo shell puts it in): each is the components it registers, the meta schemas it checks them against,
 // the ask handlers that tell its holes what they can become and make it, and the canvas it
 // starts with, a use case worked through with its components (scenes.js). default is the
 // notebook's components, planning a garden; llm the parts of an LLM request and response, a
@@ -13,7 +13,6 @@ import {
 	canvasComponents,
 	canvasKitComponents,
 	canvasMetaSchemas,
-	withAssistant,
 } from "../../components/canvas/index.js";
 import { kindHandlers } from "../../components/canvas/layout.js";
 import { HTTP_KINDS, httpComponents } from "../../components/http/index.js";
@@ -80,21 +79,13 @@ BUNDLES.agent = {
 	make: (C) => releaseScene(C),
 };
 
-// bundle with its canvas in an agent of its own, beside it, which adds components, gives them
-// agents, prompts those and ejects them (withAssistant): what ?agent asks for. The documents
-// saved without it keep their shape.
-export const withAgent = (bundle) => ({
-	...bundle,
-	agent: true,
-	metaSchemas: { ...bundle.metaSchemas, ...agentMetaSchemas },
-	make: (C) => withAssistant(C, bundle.make(C)),
-});
-// The bundle id names (default when it isn't known), in an agent with agent or when it comes
-// in one; id says which it is.
+// The bundle id names (default when it isn't known); id says which it is, and agent whether
+// its canvas goes in an agent of its own beside it (the demo shell puts it there), which adds
+// components, gives them agents, prompts those and ejects them: with agent, or when it comes
+// in one. The documents saved without it keep their shape.
 export const bundleFrom = (id, agent = false) => {
 	const known = Object.hasOwn(BUNDLES, id ?? "") ? id : "default";
-	const base = { ...BUNDLES[known], id: known };
-	return agent || base.agent ? withAgent(base) : base;
+	return { ...BUNDLES[known], id: known, agent: agent || BUNDLES[known].agent === true };
 };
 // The bundle the page's ?bundle= names, or the default one, in an agent with ?agent.
 export const bundleOf = (window) => {

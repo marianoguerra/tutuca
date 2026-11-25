@@ -1,6 +1,11 @@
-// What the demos with agents share about where their models are: the inference API's URL and
-// the model the page's URL names.
-import { specOf } from "../src/tutuca.js";
+// What the demos with agents share: where the inference API is, the model the page's URL names,
+// the ask handlers agents use, and the components that put an app in an agent of its own.
+
+import { agentComponents } from "../../components/agent/index.js";
+import { agentAskHandlers } from "../../components/agent/llm.js";
+import { Hole } from "../../components/canvas/layout.js";
+import { transcriptComponents } from "../../components/llm/transcript.js";
+import { specOf } from "../../src/tutuca.js";
 
 const DEFAULT_API = "http://127.0.0.1:8003/api/";
 // Where agents ask models: ?api=, else what the page says (scripts/app.js serves the API beside
@@ -48,3 +53,14 @@ export const rememberModel = (document, host, onPick = null) => {
 		} catch {}
 	});
 };
+
+// The asks agents make (models, inferenceAvailable, infer) against the page's API, the model
+// ?model= names offered first, and overrides over them (a test's scripted models).
+export const agentHandlersOf = (document, overrides = {}) => {
+	const handlers = agentAskHandlers({ api: apiOf(document) });
+	return { ...handlers, models: preferModel(handlers.models, modelOf(document)), ...overrides };
+};
+
+// What an app in an agent of its own needs registered: the Agent, its transcript's cards and the
+// hole it starts with when it's given nothing.
+export const agentKitComponents = { Hole, ...agentComponents, ...transcriptComponents };

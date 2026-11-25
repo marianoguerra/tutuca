@@ -20,7 +20,7 @@ const withDrawer = () => {
 		agentName: ([taken]) => pickName(taken, random),
 	});
 	const document = app.window.document;
-	const tree = app.host.trail.tree;
+	const tree = app.host.shell.trail.tree;
 	const drain = () => {
 		while (tree.tasks.length > 0) tree.handleTasks();
 	};
@@ -77,7 +77,7 @@ test("canvas drawer: an agent on the canvas inspects it, adds a component and ch
 	assert.equal(app.state().order.length, before + 1);
 	const added = app.state().items[app.state().order.at(-1)];
 	assert.equal(specOf(added.content).name, "ComponentEditor");
-	app.host.trail.refresh();
+	app.host.shell.trail.refresh();
 	assert.ok(app.rows().some((row) => /ComponentEditor/.test(row.textContent)));
 
 	// A query, read from the canvas as it is: the first its spec lists that takes nothing.

@@ -4,7 +4,7 @@
 // through a scenario's state graph: at each state it lists what can happen next, and taking one
 // moves to the state it leads to. model.js turns the exported JSON into these.
 
-import { CLASSES_META } from "../../src/meta/index.js";
+import { AGENT_META, agentTool, CLASSES_META } from "../../src/meta/index.js";
 import {
 	$if,
 	apply,
@@ -24,6 +24,7 @@ import {
 	tag,
 } from "../../src/tutuca.js";
 import { setField } from "../common/card.js";
+import { metaFor } from "../common/meta.js";
 import { applyEach } from "../common/util.js";
 import { NODE_H, NODE_W } from "./model.js";
 
@@ -688,8 +689,35 @@ const RULE_HINT = {
 	run: "the head of the queue runs",
 };
 
+const AGENT = {
+	prompt:
+		"An explorer of the states a PLT Redex model of a component tree can reach: at each state, the choices are what can happen next (an event, a delivery, a response), each leading to another state. Pick choices by their index to walk through it; back undoes one, restart goes to the first state.",
+	tools: [
+		agentTool(
+			"choose",
+			"message",
+			["choice"],
+			"Take a choice, by its index in the summary's list.",
+			{
+				target: "go",
+			},
+		),
+		agentTool("back", "message", [], "Go back one step."),
+		agentTool("restart", "message", [], "Go back to the first state."),
+	],
+};
+
 export const Explorer = component({
 	name: "Explorer",
+	meta: metaFor(
+		"Tree spec explorer",
+		"🧭",
+		"Steps through the states of a component tree's model.",
+		null,
+		{
+			[AGENT_META]: AGENT,
+		},
+	),
 	fields: {
 		name: t.string(),
 		tier: t.string(),
@@ -704,6 +732,19 @@ export const Explorer = component({
 		trail: t.array(t.int({ min: 0 })), // the states before this one, to go back
 	},
 	queries: {
+		// The scenario, where the walk is and what can happen next, by index, for an agent.
+		get summary() {
+			const world = this.states[this.current];
+			const msgs = (list) => list.map((m) => `${m.mode} ${m.name}(${m.args})`).join(", ") || "none";
+			const choices = this.choices.map((c, i) => `${i}. ${c.label} (${c.rule})`).join("\n");
+			return [
+				`${this.tier} · ${this.title}: ${this.blurb}`,
+				`Step ${this.steps}, state ${this.current} of ${this.states.length}.`,
+				`Queued: ${msgs(world.queue)}. In flight: ${msgs(world.inflight)}.`,
+				`Observed so far: ${world.obs.length}.`,
+				this.done ? "Nothing more can happen." : `Choices:\n${choices}`,
+			].join("\n");
+		},
 		get choices() {
 			return this.edges.filter((e) => e.from === this.current);
 		},
