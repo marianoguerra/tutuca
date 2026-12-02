@@ -1,0 +1,94 @@
+{
+	"name": "tutuca",
+	"version": "0.1.0",
+	"description": "A framework for live component systems",
+	"type": "module",
+	"license": "MIT",
+	"author": "Mariano Guerra",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/marianoguerra/tutuca.git"
+	},
+	"homepage": "https://marianoguerra.github.io/tutuca/",
+	"keywords": [
+		"components",
+		"immutable",
+		"messages",
+		"ui",
+		"virtual-dom",
+		"tui",
+		"sync"
+	],
+	"sideEffects": false,
+	"files": [
+		"src",
+		"deps",
+		"entries",
+		"dist/tutuca.*",
+		"dist/chunks",
+		"docs",
+		"README.md",
+		"CHANGELOG.md",
+		"LICENSE"
+	],
+	"exports": {
+		".": "./dist/tutuca.full.js",
+		"./core": "./dist/tutuca.core.js",
+		"./tui": "./dist/tutuca.tui.js",
+		"./dev": "./dist/tutuca.dev.js",
+		"./lint": "./dist/tutuca.lint.js",
+		"./test": "./dist/tutuca.test.js",
+		"./playground": "./dist/tutuca.playground.js",
+		"./effect": "./dist/tutuca.effect.js",
+		"./src/*": "./src/*",
+		"./dist/*": "./dist/*",
+		"./package.json": "./package.json"
+	},
+	"scripts": {
+		"pretest": "node scripts/dist.js",
+		"test": "node --test \"tests/*.test.js\" \"tests/*.test.ts\" \"examples/*/*.test.js\"",
+		"check:ts": "tsc",
+		"lint": "biome check .",
+		"fmt": "biome check --write .",
+		"serve": "http-server -c-1 -s -a 127.0.0.1 .",
+		"vendor": "node scripts/vendor.js",
+		"dist": "node scripts/dist.js",
+		"site": "node scripts/site.js",
+		"loc": "node scripts/loc.js",
+		"bench": "node scripts/bench-cache.js",
+		"graph": "node scripts/graph.js",
+		"prepublishOnly": "npm run lint && npm run check:ts && npm test"
+	},
+	"devDependencies": {
+		"@automerge/automerge": "^3.5.0",
+		"@automerge/automerge-repo": "^2.6.0-alpha.3",
+		"@automerge/automerge-repo-network-broadcastchannel": "^2.6.0-alpha.3",
+		"@automerge/automerge-repo-network-websocket": "^2.6.0-alpha.3",
+		"@automerge/automerge-repo-storage-indexeddb": "^2.6.0-alpha.3",
+		"@biomejs/biome": "^2.6.9",
+		"@codemirror/commands": "^6.11.2",
+		"@codemirror/lang-javascript": "^6.2.5",
+		"@codemirror/language": "^6.13.1",
+		"@codemirror/state": "^6.7.6",
+		"@codemirror/theme-one-dark": "^6.1.3",
+		"@codemirror/view": "^6.44.2",
+		"@types/node": "^26.6.10",
+		"codemirror": "^6.0.2",
+		"effect": "^4.1.7",
+		"esbuild": "^0.28.2",
+		"fast-check": "^4.11.0",
+		"http-server": "^14.1.1",
+		"immer": "11.2.10",
+		"jsdom": "^31.0.1",
+		"margaui": "^0.5750.1",
+		"typescript": "^7.0.2"
+	},
+	"peerDependencies": {
+		"effect": "^4.0.0"
+	},
+	"peerDependenciesMeta": {
+		"effect": {
+			"optional": true
+		}
+	}
+}

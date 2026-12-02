@@ -1,0 +1,131 @@
+// A board: cards dragged from one list to another. A drop arrives as any event does, as a
+// message, with what was dragged and where it landed among its args. The list that was
+// dropped on says so upwards, and the board, which holds both lists, moves the card by
+// telling each list what to do.
+import {
+	abstractPath,
+	component,
+	Drag,
+	dropIndex,
+	index,
+	messages,
+	path,
+	Schema,
+} from "../../dist/tutuca.full.js";
+import { book, byRole, holds, sends, shows, story, within } from "../../dist/tutuca.test.js";
+
+// What was dragged, and before which card it was dropped.
+const Drop = { drag: Schema.Any, at: Schema.Int };
+const ListMsg = messages({
+	dropped: Drop,
+	take: { at: Schema.Int },
+	put: { card: Schema.String, at: Schema.Int },
+});
+// What a list says upwards, and the board takes.
+const Said = messages({ moveCard: Drop });
+
+export const listSpec = component({
+	name: "List",
+	model: Schema.Struct({ title: Schema.String, cards: Schema.Array(Schema.String) }),
+	messages: ListMsg,
+	notifies: Said,
+}).make({
+	on: {
+		dropped: (_draft, { drag, at }, context) => {
+			if (drag !== null) context.notify(Said.moveCard({ drag, at }));
+		},
+		take: (draft, { at }) => {
+			draft.cards.splice(at, 1);
+		},
+		put: (draft, { card, at }) => {
+			draft.cards.splice(at, 0, card);
+		},
+	},
+	view: (h, m) =>
+		h.section(
+			{
+				class: "list",
+				role: "region",
+				"aria-label": m.title,
+				// Both are read as the drop happens: of the event, and of where it landed.
+				"on:drop": ListMsg.dropped.with({ drag: h.event.drag, at: dropIndex("li") }),
+			},
+			h.h3(m.title),
+			h.ul(m.cards.each((card) => h.li({ draggable: "true", "data-dragtype": "card" }, card))),
+		),
+});
+
+export const boardSpec = component({
+	name: "Board",
+	model: Schema.Struct({ lists: Schema.Array(Schema.Component(listSpec)) }),
+	messages: Said,
+}).make({
+	on: {
+		// The drag's path says which card of which list was dragged; the notification, which
+		// list it was dropped on.
+		moveCard: (draft, { drag, at }, context) => {
+			context.stopNotification();
+			const [from, card] = drag.path.steps;
+			const to = context.sourceStep.index;
+			// Taken out of its own list first, a card before the place it lands moves that place.
+			const lands = from.index === to && card.index < at ? at - 1 : at;
+			const moved = draft.lists[from.index].cards[card.index];
+			context.sendAt(abstractPath(index("lists", from.index)), ListMsg.take({ at: card.index }));
+			context.sendAt(abstractPath(index("lists", to)), ListMsg.put({ card: moved, at: lands }));
+		},
+	},
+	view: (h, m) => h.div({ class: "board" }, m.lists.renderEach()),
+});
+
+const makeRoot = () =>
+	boardSpec.make({
+		lists: [
+			listSpec.make({ title: "To do", cards: ["Read the core", "Write a component"] }),
+			listSpec.make({ title: "Done", cards: ["Open the playground"] }),
+		],
+	});
+
+// A drop as a list hears it: where it landed is read from a page, so a story says it.
+const cardDrag = (list, card) =>
+	new Drag(path(index("lists", list), index("cards", card)), "card", null);
+const dropOn = (list, drag, at) => sends("dropped", { drag, at }, path(index("lists", list)));
+const cardsOf = (root, list) => root.lists[list].cards.join(", ");
+
+export const boardBook = book("Board", {
+	stories: [
+		story("a card is dragged to another list", {
+			make: makeRoot,
+			acts: [
+				dropOn(1, cardDrag(0, 0), 0),
+				holds("it left its list", (root) => cardsOf(root, 0) === "Write a component"),
+				shows(within(byRole("region", "Done"), byRole("listitem")), { count: 2 }),
+				holds("it is first there", (root) => root.lists[1].cards[0] === "Read the core"),
+			],
+		}),
+		story("and within its own", {
+			make: makeRoot,
+			acts: [
+				dropOn(0, cardDrag(0, 0), 2),
+				holds(
+					"the first is last",
+					(root) => cardsOf(root, 0) === "Write a component, Read the core",
+				),
+			],
+		}),
+	],
+});
+
+export default {
+	root: makeRoot(),
+	specs: [listSpec, boardSpec],
+	book: boardBook,
+	styles: `
+		.board { display: flex; gap: 0.8rem; align-items: flex-start; }
+		.list { flex: 1; padding: 0.5rem; border: 1px dashed color-mix(in srgb, currentColor 35%, transparent); border-radius: 6px; }
+		.list[data-draggingover] { border-style: solid; }
+		h3 { margin: 0 0 0.4rem; font: inherit; font-weight: 600; }
+		ul { list-style: none; margin: 0; padding: 0; min-height: 2rem; }
+		li { padding: 0.35rem 0.5rem; margin: 0.3rem 0; cursor: grab; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 4px; }
+		li[data-dragging] { opacity: 0.4; }
+	`,
+};

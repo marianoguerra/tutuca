@@ -1,0 +1,21 @@
+{
+	// Checks the types: each module's declarations (src/<module>.d.ts, beside its .js) and the
+	// tests written in TypeScript. It emits nothing, and never reads a .js: where a module is
+	// imported, its .d.ts is what tsc sees.
+	"compilerOptions": {
+		"target": "ES2023",
+		"lib": ["ES2023", "DOM", "DOM.Iterable"],
+		"module": "NodeNext",
+		"moduleResolution": "NodeNext",
+		"types": ["node"],
+		"strict": true,
+		"noImplicitOverride": true,
+		"noFallthroughCasesInSwitch": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"verbatimModuleSyntax": true,
+		"erasableSyntaxOnly": true,
+		"noEmit": true
+	},
+	"include": ["src/**/*.d.ts", "tests/*.ts"]
+}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Tutuca: a kanban board</title>
+		<script type="importmap">
+			{ "imports": { "margaui": "../../dist/margaui.js" } }
+		</script>
+		<link rel="stylesheet" href="../../dist/margaui-light.css" />
+		<!-- What util/margaui fills: the css of the class names the views use. -->
+		<style id="margaui"></style>
+		<style>
+			html,
+			body,
+			#app {
+				height: 100%;
+				margin: 0;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="app"></div>
+		<script type="module" src="./main.js"></script>
+	</body>
+</html>

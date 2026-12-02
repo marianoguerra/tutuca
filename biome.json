@@ -1,0 +1,74 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true
+	},
+	"files": {
+		"ignoreUnknown": false,
+		"includes": ["**", "!deps", "!node_modules"]
+	},
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab",
+		"lineWidth": 100
+	},
+	"linter": {
+		"enabled": true,
+		"domains": {
+			"project": "all"
+		},
+		"rules": {
+			"preset": "recommended",
+			"complexity": {
+				"noThisInStatic": "off"
+			},
+			"correctness": {
+				"noUndeclaredVariables": "error",
+				"noUndeclaredDependencies": "error",
+				"noNodejsModules": "error",
+				"useImportExtensions": "error"
+			},
+			"suspicious": {
+				"noConstantBinaryExpressions": "error",
+				"useAwait": "error",
+				"noLoopFunc": "error"
+			},
+			"nursery": {
+				"noFloatingPromises": "error",
+				"noImpliedEval": "error"
+			}
+		}
+	},
+	"overrides": [
+		{
+			"includes": ["**/*.test.js", "**/*.test.ts", "scripts/**/*.js", "examples/sync/terminal.js"],
+			"linter": {
+				"rules": {
+					"correctness": {
+						"noNodejsModules": "off"
+					}
+				}
+			}
+		}
+	],
+	"javascript": {
+		"formatter": {
+			"quoteStyle": "double"
+		}
+	},
+	"assist": {
+		"enabled": true,
+		"actions": {
+			"source": {
+				"organizeImports": "on"
+			}
+		}
+	},
+	"markdown": {
+		"formatter": {
+			"enabled": false
+		}
+	}
+}

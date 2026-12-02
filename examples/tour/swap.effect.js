@@ -1,0 +1,112 @@
+// The deck of swap.js, written with Effect's schemas: only the imports differ, and a field
+// holding components of any type is a `Component()` of tutuca.effect.js.
+import { Schema } from "effect";
+import { Component, component, messages } from "../../dist/tutuca.effect.js";
+import {
+	book,
+	byRole,
+	byText,
+	clicks,
+	holds,
+	nth,
+	shows,
+	story,
+	types,
+} from "../../dist/tutuca.test.js";
+
+const CardMsg = messages({ edit: {} });
+const FormMsg = messages({ type: { text: Schema.String }, save: {} });
+
+export const cardSpec = component({
+	name: "Card",
+	model: Schema.Struct({ text: Schema.String }),
+	messages: CardMsg,
+}).make({
+	on: {
+		// `replace` says the handler returns what takes the card's place: a form with its text.
+		edit: { replace: true, run: (card) => formSpec.make({ text: card.text }) },
+	},
+	view: (h, m) =>
+		h.li({ class: "card" }, h.span(m.text), h.button({ "on:click": CardMsg.edit() }, "Edit")),
+});
+
+export const formSpec = component({
+	name: "Form",
+	model: Schema.Struct({ text: Schema.String }),
+	messages: FormMsg,
+}).make({
+	on: {
+		type: (draft, { text }) => {
+			draft.text = text;
+		},
+		save: { replace: true, run: (form) => cardSpec.make({ text: form.text }) },
+	},
+	view: (h, m) =>
+		h.li(
+			{ class: "form" },
+			h.input({
+				"aria-label": "Text",
+				value: m.text,
+				"on:input": FormMsg.type.with({ text: h.event.value }),
+				"on:keydown+enter": FormMsg.save(),
+			}),
+			h.button({ "on:click": FormMsg.save() }, "Save"),
+		),
+});
+
+// It holds components of any type, and shows each with that one's own view.
+export const deckSpec = component({
+	name: "Deck",
+	model: Schema.Struct({ items: Schema.Array(Component()) }),
+}).make({
+	view: (h, m) => h.ul(m.items.renderEach()),
+});
+
+const makeRoot = () =>
+	deckSpec.make({
+		items: [
+			cardSpec.make({ text: "Read the notes" }),
+			formSpec.make({ text: "Write a component" }),
+		],
+	});
+
+const box = byRole("textbox");
+
+export const deckBook = book("Deck", {
+	stories: [
+		story("starts with a card and a form", {
+			make: makeRoot,
+			acts: [shows(byText("Read the notes")), shows(box, { count: 1 })],
+		}),
+		story("a card becomes a form with its text", {
+			make: makeRoot,
+			acts: [
+				clicks(byRole("button", "Edit")),
+				shows(box, { count: 2 }),
+				shows(nth(box, 0), { value: "Read the notes" }),
+			],
+		}),
+		story("a form becomes a card with what was typed", {
+			make: makeRoot,
+			acts: [
+				types(box, "Write two"),
+				clicks(byRole("button", "Save")),
+				shows(byText("Write two")),
+				shows(byRole("button", "Edit"), { count: 2 }),
+				holds("the deck still holds two", (root) => root.items.length === 2),
+			],
+		}),
+	],
+});
+
+export default {
+	root: makeRoot(),
+	specs: [cardSpec, formSpec, deckSpec],
+	book: deckBook,
+	styles: `
+		ul { list-style: none; padding: 0; }
+		li { display: flex; gap: 0.5rem; align-items: center; margin: 0.4rem 0; }
+		span, input { flex: 1; }
+		button, input { font: inherit; padding: 0.25rem 0.5rem; }
+	`,
+};

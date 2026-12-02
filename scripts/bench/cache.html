@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Tutuca: the cache benchmark</title>
+	</head>
+	<body>
+		<!-- The cache benchmark in a browser, on its real DOM: serve the repository (just serve)
+		and open scripts/bench/cache.html?items=2000&updates=40. The table is in the page, and
+		in window.benchLines once it is done. -->
+		<pre id="out">running…</pre>
+		<div id="stage"></div>
+		<script type="module">
+			import { benchLines } from "./cache.js";
+
+			const params = new URLSearchParams(location.search);
+			const stage = document.getElementById("stage");
+			// After a paint, so that "running…" is shown while it runs.
+			setTimeout(() => {
+				const lines = benchLines({
+					items: Number(params.get("items") ?? 2000),
+					updates: Number(params.get("updates") ?? 40),
+					makeContainer: () => stage.appendChild(document.createElement("div")),
+				});
+				document.getElementById("out").textContent = lines.join("\n");
+				window.benchLines = lines;
+			}, 50);
+		</script>
+	</body>
+</html>

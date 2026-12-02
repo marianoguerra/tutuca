@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Tutuca: a sketchpad</title>
+		<script type="importmap">
+			{ "imports": { "margaui": "../../dist/margaui.js" } }
+		</script>
+		<link rel="stylesheet" href="../../dist/margaui-light.css" />
+		<!-- What util/margaui fills: the css of the class names the views use. -->
+		<style id="margaui"></style>
+		<style>
+			body {
+				max-width: 62rem;
+				margin: 2rem auto;
+				padding: 0 1rem;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="app"></div>
+		<p>
+			Pick a tool and drag on the canvas; a polyline is a click per point, finished with a double
+			click or Enter. Click a swatch for the fill, right click it for the stroke. With the select
+			tool, drag a shape to move it. Keys, with the canvas focused: S R E L P for the tools, Ctrl+Z
+			and Ctrl+Y, Ctrl+D, Delete, Page Up and Page Down, Escape.
+		</p>
+		<script type="module" src="./main.js"></script>
+	</body>
+</html>

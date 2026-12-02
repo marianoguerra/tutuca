@@ -1,12 +1,9 @@
-node_modules
-dist
-_site
+node_modules/
+dist/
+_site/
 *.tgz
+graph.dot
+graph.svg
 .playwright-mcp
-deps/pdfkit.js
-deps/docx.js
-demos/deps/
-site/deps/
-tutuca-core.*
 .env
 TODO.md

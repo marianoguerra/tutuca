@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Tutuca, three ways</title>
+		<style>
+			:root {
+				color-scheme: light dark;
+			}
+			body {
+				margin: 0;
+				font: 14px/1.4 system-ui, sans-serif;
+				background: light-dark(#fffff8, #000000);
+				color: light-dark(#111, #ddd);
+			}
+			header {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.75rem;
+				align-items: center;
+				padding: 0.5rem 0.75rem;
+			}
+			h1 {
+				font-size: 1rem;
+				margin: 0;
+			}
+			select {
+				font: inherit;
+			}
+			header p {
+				margin: 0;
+				opacity: 0.75;
+			}
+			main {
+				display: grid;
+				grid-template-columns: repeat(3, minmax(0, 1fr));
+				gap: 0.75rem;
+				padding: 0 0.75rem 0.75rem;
+			}
+			@media (max-width: 1100px) {
+				main {
+					grid-template-columns: minmax(0, 1fr);
+				}
+			}
+			section {
+				min-width: 0;
+			}
+			h2 {
+				font-size: 0.95rem;
+				margin: 0 0 0.2rem;
+			}
+			h2 code {
+				font-weight: normal;
+				opacity: 0.75;
+			}
+			section p {
+				margin: 0 0 0.5rem;
+				min-height: 2.8em;
+				opacity: 0.8;
+			}
+			tutuca-playground {
+				--playground-height: 30rem;
+			}
+		</style>
+		<!-- What an example written with Effect imports as "effect". -->
+		<script type="importmap">
+			{ "imports": { "effect": "../../dist/effect.js" } }
+		</script>
+	</head>
+	<body>
+		<header>
+			<h1><a href="../../">Tutuca</a>, three ways</h1>
+			<label>Example <select id="example"></select></label>
+			<p>Each example of the tour, written with the core, with the extras, and with Effect.</p>
+		</header>
+		<main>
+			<section>
+				<h2>Core <code>tutuca.core.js</code> <span class="lines" data-way="core"></span></h2>
+				<p>
+					The classes, made with <code>new</code>. Views are given to the target, and a handler
+					says in its code what it checks.
+				</p>
+				<tutuca-playground data-way="core"></tutuca-playground>
+			</section>
+			<section>
+				<h2>Extras <code>tutuca.full.js</code> <span class="lines" data-way="full"></span></h2>
+				<p>
+					The short syntax over the same classes, with the complete schema, declared messages,
+					contracts and invariants.
+				</p>
+				<tutuca-playground data-way="full"></tutuca-playground>
+			</section>
+			<section>
+				<h2>Effect <code>tutuca.effect.js</code> <span class="lines" data-way="effect"></span></h2>
+				<p>
+					The same, written with Effect's schemas; an ask may be answered by a service a layer
+					provides.
+				</p>
+				<tutuca-playground data-way="effect"></tutuca-playground>
+			</section>
+		</main>
+		<script type="module" src="./main.js"></script>
+	</body>
+</html>

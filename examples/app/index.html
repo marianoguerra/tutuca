@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Tutuca: the app</title>
+		<script type="importmap">
+			{ "imports": { "margaui": "../../dist/margaui.js" } }
+		</script>
+		<link rel="stylesheet" href="../../dist/margaui-light.css" />
+		<!-- What util/margaui fills: the css of the class names the views use. -->
+		<style id="margaui"></style>
+	</head>
+	<body class="mx-auto my-8 max-w-3xl px-4">
+		<div id="app"></div>
+		<p class="note mt-6 text-sm opacity-60">
+			Picker: it offers every other example, made only when picked, and becomes it. Todos: double-click one to edit it, drag one onto another to move it. Shops: the two are the same components made in two
+			scopes; checkout is answered differently in each, and an order placed changes the page's
+			title. Search: type quickly and only the last query is answered; “slow” takes longer than a
+			search waits; remove the first of the others while it is searching, and its answer
+			doesn't land on the one that takes its place. Books: one loop filters, sorts and pages
+			them. JSON: Edit puts "edit" on the view stack for the whole tree. Tracker: water is shown in
+			both sections; a tap counts in the section it was made in, against that section's goal.
+		</p>
+		<script type="module" src="./main.js"></script>
+	</body>
+</html>
