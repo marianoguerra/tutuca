@@ -19,59 +19,85 @@ A framework for live component systems.
 >
 > — Inspired by [Joe Armstrong](https://www.johndcook.com/blog/2011/07/19/you-wanted-banana/)
 
-A tutuca system is a tree of immutable components.
+## The Core Model
 
-The only way to change it is to deliver a message to a component via a path.
+A tutuca system is a **tree of immutable components**.
 
-If a component has a handler for the message it can:
+**A component is self-contained**: nothing in it depends on where it sits in the tree, and it
+never assumes or requires the presence of anything else. Because nothing outside can reach in, a
+component can be understood by reading it alone.
 
-- Do nothing
-- Update: Return an updated version of that component
-- Swap: Return a component of another type
+**The only way to change the tree is to deliver a message** [to a component via a path](docs/deliver.md). If the
+component has a [handler](docs/handler.md) for that message, it can:
 
-In all cases it can also send messages.
+- **Do nothing:** Leave the component unchanged.
+- **Update:** Return an updated version of itself.
+- **Swap:** Return a component of another type.
 
-A component is self-contained, nothing in it depends on where it is, it doesn't assume or require
-the presence of anything else.
+In all cases, it can also send messages.
 
-It can only interact by sending messages:
+## Small by Design
 
-- SendAt: Send a message down the component tree providing a path relative to the current
-  component
-- Notify: Bubble a message up the component tree up to the root (and then to the host)
-- Ask: Send a message up the scope tree
-- Reply: Send a reply to the source of a SendAt or Notify
+The core of tutuca is **~2,000 lines of JavaScript** that you can [read](src/).
 
-All messages are added to a queue, the host dispatches one message at a time.
+## An Open, Dynamic World
 
-Each message keeps its provenance, all messages derived from one message produce a task group.
+**Most UI libraries assume a closed, static world**: the whole application shares a lexical
+scope, and its parts are composed in source code that names them ahead of time.
 
-A task group can be observed for completion, progress, timeout and can be canceled as a whole.
+**Tutuca is designed for an open, dynamic world**. Components are self-contained units that are
+registered, instantiated, and composed while the system runs. They live in a dynamic [scope tree](docs/scope.md)
+that can be manipulated at runtime, enabling live systems.
 
-The outside world interacts with the component tree by sending messages, like SendAt.
+The only thing a component shares with others is the scope it is registered in. This is the main
+constraint that guides tutuca's design.
 
-If a component replies to one of these messages the host may handle it.
+**In an open world, there is no place to put glue**—nothing written ahead of time can know what
+will be composed. So composition requires none, even when everything _is_ known ahead of time.
+That constraint makes tutuca a good fit for closed-world applications too: **with no glue to
+write, most of the code is essential complexity**.
 
-A component can be displayed in a target by providing one or more views for that target.
+## Messaging
 
-A view has a name and a tree of nodes and expressions that describes how the component turns into
-a concrete tree.
+**Components only interact by sending messages**:
 
-A view can change which views are selected down the tree by specifying one only for the next
-component or pushing it into a view stack.
+- **[SendAt](docs/tasks.md):** Send a message down the component tree using a path relative to the current
+  component.
+- **[Notify](docs/tasks.md):** Bubble a message up the component tree to the root, and then to the host.
+- **[Ask](docs/ask.md):** Send a message up the scope tree.
+- **[Reply](docs/tasks.md):** Send a reply to the source of a `SendAt` or `Notify`.
 
-Each component finds the best view it has that matches the view stack in order, if none is found
-it defaults to the main one.
+**The outside world interacts with the component tree the same way**—by sending messages like
+`SendAt`. If a component replies to one of these messages, the [host](docs/host.md) may handle it.
 
-The component tree is transformed into a target tree and the target then displays it.
+## Execution & Task Groups
 
-If the target is interactive, interactions at the tree level are transformed into messages sent by
-the host at the path where they happened.
+**All messages are added to a [queue](docs/queue.md), and the host dispatches them one at a time**.
 
-Interactive messages are dispatched immediately.
+Each message keeps its provenance. **All messages derived from a single origin form a
+[task group](docs/task-group.md)**, which can be observed for completion, progress, or timeout—and canceled as a whole.
 
-Components live in a dynamic scope tree, scopes can be manipulated at runtime enabling live
-systems.
+## Views & Targets
+
+**A component can be displayed in a target by providing one or more views for it**. A [view](docs/view.md) has a
+name and a tree of nodes and expressions describing how the component turns into a concrete tree.
+
+Views can influence how components further down the tree are rendered, either by specifying a
+view for the next component only or by pushing it onto a [view stack](docs/target.md). Each component selects the
+best matching view from the stack in order, defaulting to its main view if none matches.
+
+**The component tree is transformed into a target tree, which the target then displays**. If the
+target is interactive, interactions at the tree level become messages sent by the host to the
+path where they happened. Unlike queued messages, interactive messages are dispatched
+immediately.
+
+**Tutuca ships with three targets**—DOM, TUI, and Markdown—**and you can [implement your own](docs/target.md).** A
+component can support as many targets as it wants, or none. **Target views are independent from
+the component**, though tutuca provides convenience syntax to declare them together across
+different tutuca flavors—combinations of [core](docs/component.md),
+[porcelain](docs/porcelain-component.md), and [effect](docs/effect-component.md) paired with
+[DOM](docs/target-dom.md), [TUI](docs/target-tui.md), [Markdown](docs/target-md.md), or
+[any other target](docs/target.md).
 
 The [landing page](https://marianoguerra.github.io/tutuca/) shows each of these as an example
 that runs and can be edited. The smallest one, a counter:
@@ -288,7 +314,7 @@ Each example keeps its components and views in files that touch no DOM. `main.js
 target and supplies what is outside (time, storage, the address bar): written out in `counters`, and
 through `styledPage` in the others (`examples/margaui/page.js`: `app()` once the styles are ready, with `readSaved` and `writeSaved` for what a page keeps in storage). The
 terminal ones are run by `runTerminal` (`examples/sync/terminal.js`). Where there is a
-`tui-views.js` (counters, app), it has the same components' views for a terminal and `tui.js` runs
+`tui-views.js` (counters, app, kanban), it has the same components' views for a terminal and `tui.js` runs
 them there. Where there is a `stories.js` (counters, app, drawing, kanban), it has the example's
 stories, run by the `stories.test.js` beside it (app's are of its Todos tab alone); the tour's are
 in each file. One runner lints and runs them all (`examples/run-stories.js`), and one list names
@@ -302,7 +328,7 @@ the tour's examples (`examples/playground/tour.js`).
 | margaui | `just example margaui` | the counters with other views, styled by the CSS margaui generates for the class names in them |
 | app | `just example app`, `just tui app` | tabs holding the counters, TodoMVC, a picker that becomes any other example, two shops in two scopes, searches that ask as you type, a filtered, sorted and paged list of books, a JSON viewer and editor, and a tracker whose sections show what it provides |
 | drawing | `just example drawing` | an SVG sketchpad: shapes drawn with the pointer, moved, layered, restyled, undone and redone, saved as an `.svg` file |
-| kanban | `just example kanban` | a board with lists and cards, composers, renaming in place and drag and drop, kept in the page's storage |
+| kanban | `just example kanban`, `just tui kanban` | a board with lists and cards, composers, renaming in place and drag and drop, kept in the page's storage |
 
 What each one demonstrates:
 
@@ -322,7 +348,7 @@ What each one demonstrates:
 | tracker | `provides` and `Provided`, a notification going up the way a thing was reached, `context.provided` in a handler |
 | search | `cancelAsk`, an ask's time limit, answers checked by id, a `ComponentType` default made in a scope |
 | drawing | an `Interface` (`Shape`) held in a list and changed by `apply`, pointer positions in canvas coordinates (`svgPoint`, `+capture`), keys as reactions (`held: ["ctrl"]`), undo as a `Replace`, an ask the page answers |
-| kanban | one drop handler per list (`eventDrag`, `dropIndex`, `dropHalf("x")`), a card moved between lists by pure messages (`apply`), composers (`focused`, Enter and Escape as reactions) |
+| kanban | one drop handler per list (`eventDrag`, `dropIndex`, `dropHalf("x")`), a card moved between lists by pure messages (`apply`), composers (`focused`, Enter and Escape as reactions); in the terminal, an argument that reads where a drop landed from what the target laid out (`TuiEventContext`'s `laid`) |
 
 ### Syncing
 
@@ -675,7 +701,7 @@ In reading order.
 | [`target/drag`](docs/target-drag.md) | a drag: `Drag`, `DragTracker` | none |
 | [`target/dom`](docs/target-dom.md) | `DomTarget`: a page, through the two above. `DomEventContext`, `Lowering`, `pathOfDomNode` | `target`, `node`, `path`, `message`, `provide`, `target/vdom`, `target/drag` |
 | [`target/cells`](docs/target-cells.md) | text as a terminal shows it: `graphemesOf`, `widthOf`, `fit`, `cut`, `wrap` | none |
-| [`target/tui`](docs/target-tui.md) | `TuiTarget`: a terminal. `Laid` and its subclasses, `Screen`, `Region`, `Style`; `Mouse` and its subclasses, `eventsOf`, `attachTerminal` | `target`, `node`, `path`, `message`, `target/cells`, `target/drag` |
+| [`target/tui`](docs/target-tui.md) | `TuiTarget`: a terminal. `TuiEventContext`, `Laid` and its subclasses, `Screen`, `Region`, `Style`; `Mouse` and its subclasses, `eventsOf`, `attachTerminal` | `target`, `node`, `path`, `message`, `target/cells`, `target/drag` |
 | [`target/md`](docs/target-md.md) | `MdTarget`: markdown. A tree of mdast nodes (`toMdast`), printed as text (`toMarkdown`); `MdKind` and its subclasses, `MdLowering`, `MdPrinter`, `MdError` | `target`, `node` |
 
 ### Utilities

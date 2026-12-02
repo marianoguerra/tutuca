@@ -203,77 +203,136 @@
 			</blockquote>
 
 			<section>
-				<p>A tutuca system is a tree of immutable components</p>
-				<p>The only way to change it is to deliver a message to a component via a path</p>
-				<p>If a component has a handler for the message it can:</p>
+				<h2>The Core Model</h2>
+				<p>A tutuca system is a <strong>tree of immutable components</strong>.</p>
+				<p>
+					<strong>A component is self-contained</strong>: nothing in it depends on where it sits
+					in the tree, and it never assumes or requires the presence of anything else. Because
+					nothing outside can reach in, a component can be understood by reading it alone.
+				</p>
+				<p>
+					<strong>The only way to change the tree is to deliver a message</strong>
+					<a href="https://github.com/marianoguerra/tutuca/blob/main/docs/deliver.md">to a component via a path</a>. If the component has a <a href="https://github.com/marianoguerra/tutuca/blob/main/docs/handler.md">handler</a> for that message, it can:
+				</p>
 				<ul>
-					<li>Do nothing</li>
-					<li>Update: Return an updated version of that component</li>
-					<li>Swap: Return a component of another type</li>
+					<li><strong>Do nothing:</strong> Leave the component unchanged.</li>
+					<li><strong>Update:</strong> Return an updated version of itself.</li>
+					<li><strong>Swap:</strong> Return a component of another type.</li>
 				</ul>
-				<p>In all cases it can also send messages</p>
+				<p>In all cases, it can also send messages.</p>
+			</section>
+
+			<section>
+				<h2>Small by Design</h2>
 				<p>
-					A component is self-contained, nothing in it depends on where it is, it doesn't assume
-					or require the presence of anything else
-				</p>
-				<p>It can only interact by sending messages:</p>
-				<ul>
-					<li>
-						SendAt: Send a message down the component tree providing a path relative to the
-						current component
-					</li>
-					<li>
-						Notify: Bubble a message up the component tree up to the root (and then to the host)
-					</li>
-					<li>Ask: Send a message up the scope tree</li>
-					<li>Reply: Send a reply to the source of a SendAt or Notify</li>
-				</ul>
-				<p>All messages are added to a queue, the host dispatches one message at a time</p>
-				<p>
-					Each message keeps its provenance, all messages derived from one message produce a task
-					group
-				</p>
-				<p>
-					A task group can be observed for completion, progress, timeout and can be canceled as a
-					whole
-				</p>
-				<p>
-					The outside world interacts with the component tree by sending messages, like SendAt
-				</p>
-				<p>If a component replies to one of these messages the host may handle it</p>
-				<p>
-					A component can be displayed in a target by providing one or more views for that target
-				</p>
-				<p>
-					A view has a name and a tree of nodes and expressions that describes how the component
-					turns into a concrete tree
-				</p>
-				<p>
-					A view can change which views are selected down the tree by specifying one only for the
-					next component or pushing it into a view stack
-				</p>
-				<p>
-					Each component finds the best view it has that matches the view stack in order, if none
-					is found it defaults to the main one
-				</p>
-				<p>
-					The component tree is transformed into a target tree and the target then displays it
-				</p>
-				<p>
-					If the target is interactive, interactions at the tree level are transformed into
-					messages sent by the host at the path where they happened
-				</p>
-				<p>Interactive messages are dispatched immediately</p>
-				<p>
-					Components live in a dynamic scope tree, scopes can be manipulated at runtime enabling
-					live systems
+					The core of tutuca is <strong>~2,000 lines of JavaScript</strong> that you can
+					<a href="https://github.com/marianoguerra/tutuca/tree/main/src">read</a>.
 				</p>
 			</section>
 
 			<section>
+				<h2>An Open, Dynamic World</h2>
 				<p>
-					The core of tutuca is ~2000 lines of JavaScript that you can
-					<a href="https://github.com/marianoguerra/tutuca/tree/main/src">read</a>
+					<strong>Most UI libraries assume a closed, static world</strong>: the whole application
+					shares a lexical scope, and its parts are composed in source code that names them ahead
+					of time.
+				</p>
+				<p>
+					<strong>Tutuca is designed for an open, dynamic world</strong>. Components are
+					self-contained units that are registered, instantiated, and composed while the system
+					runs. They live in a dynamic <a href="https://github.com/marianoguerra/tutuca/blob/main/docs/scope.md">scope tree</a> that can be manipulated at runtime, enabling
+					live systems.
+				</p>
+				<p>
+					The only thing a component shares with others is the scope it is registered in. This is
+					the main constraint that guides tutuca's design.
+				</p>
+				<p>
+					<strong>In an open world, there is no place to put glue</strong>—nothing written ahead
+					of time can know what will be composed. So composition requires none, even when
+					everything <em>is</em> known ahead of time. That constraint makes tutuca a good fit for
+					closed-world applications too:
+					<strong>with no glue to write, most of the code is essential complexity</strong>.
+				</p>
+			</section>
+
+			<section>
+				<h2>Messaging</h2>
+				<p><strong>Components only interact by sending messages</strong>:</p>
+				<ul>
+					<li>
+						<strong><a href="https://github.com/marianoguerra/tutuca/blob/main/docs/tasks.md">SendAt</a>:</strong> Send a message down the component tree using a path relative
+						to the current component.
+					</li>
+					<li>
+						<strong><a href="https://github.com/marianoguerra/tutuca/blob/main/docs/tasks.md">Notify</a>:</strong> Bubble a message up the component tree to the root, and then
+						to the host.
+					</li>
+					<li><strong><a href="https://github.com/marianoguerra/tutuca/blob/main/docs/ask.md">Ask</a>:</strong> Send a message up the scope tree.</li>
+					<li>
+						<strong><a href="https://github.com/marianoguerra/tutuca/blob/main/docs/tasks.md">Reply</a>:</strong> Send a reply to the source of a <code>SendAt</code> or
+						<code>Notify</code>.
+					</li>
+				</ul>
+				<p>
+					<strong>The outside world interacts with the component tree the same way</strong>—by
+					sending messages like <code>SendAt</code>. If a component replies to one of these
+					messages, the <a href="https://github.com/marianoguerra/tutuca/blob/main/docs/host.md">host</a> may handle it.
+				</p>
+			</section>
+
+			<section>
+				<h2>Execution &amp; Task Groups</h2>
+				<p>
+					<strong
+						>All messages are added to a <a href="https://github.com/marianoguerra/tutuca/blob/main/docs/queue.md">queue</a>, and the host dispatches them one at a
+						time</strong
+					>.
+				</p>
+				<p>
+					Each message keeps its provenance.
+					<strong>All messages derived from a single origin form a <a href="https://github.com/marianoguerra/tutuca/blob/main/docs/task-group.md">task group</a></strong>, which can
+					be observed for completion, progress, or timeout—and canceled as a whole.
+				</p>
+			</section>
+
+			<section>
+				<h2>Views &amp; Targets</h2>
+				<p>
+					<strong
+						>A component can be displayed in a target by providing one or more views for
+						it</strong
+					>. A <a href="https://github.com/marianoguerra/tutuca/blob/main/docs/view.md">view</a> has a name and a tree of nodes and expressions describing how the component
+					turns into a concrete tree.
+				</p>
+				<p>
+					Views can influence how components further down the tree are rendered, either by
+					specifying a view for the next component only or by pushing it onto a <a href="https://github.com/marianoguerra/tutuca/blob/main/docs/target.md">view stack</a>. Each
+					component selects the best matching view from the stack in order, defaulting to its
+					main view if none matches.
+				</p>
+				<p>
+					<strong
+						>The component tree is transformed into a target tree, which the target then
+						displays</strong
+					>. If the target is interactive, interactions at the tree level become messages sent by
+					the host to the path where they happened. Unlike queued messages, interactive messages
+					are dispatched immediately.
+				</p>
+				<p>
+					<strong>Tutuca ships with three targets</strong>—DOM, TUI, and Markdown—<strong
+						>and you can <a href="https://github.com/marianoguerra/tutuca/blob/main/docs/target.md">implement your own</a>.</strong
+					>
+					A component can support as many targets as it wants, or none.
+					<strong>Target views are independent from the component</strong>, though tutuca
+					provides convenience syntax to declare them together across different tutuca
+					flavors—combinations of <a href="https://github.com/marianoguerra/tutuca/blob/main/docs/component.md">core</a>,
+					<a href="https://github.com/marianoguerra/tutuca/blob/main/docs/porcelain-component.md">porcelain</a>, and
+					<a href="https://github.com/marianoguerra/tutuca/blob/main/docs/effect-component.md">effect</a> paired with
+					<a href="https://github.com/marianoguerra/tutuca/blob/main/docs/target-dom.md">DOM</a>,
+					<a href="https://github.com/marianoguerra/tutuca/blob/main/docs/target-tui.md">TUI</a>,
+					<a href="https://github.com/marianoguerra/tutuca/blob/main/docs/target-md.md">Markdown</a>, or
+					<a href="https://github.com/marianoguerra/tutuca/blob/main/docs/target.md">any other target</a>.
 				</p>
 			</section>
 
