@@ -13,10 +13,68 @@ A framework for live component systems.
 >
 > — Inspired by [Alan Kay](https://userpage.fu-berlin.de/~ram/pub/pub_jf47ht81Ht/doc_kay_oop_en)
 
-A Tutuca app is a tree of immutable components. A message delivered at a path gives the next
-tree, a view evaluated against a component gives a static tree of nodes, and a target shows that
-tree: in a page, in a terminal, or as markdown. Everything above the target runs with no DOM, so
-the same components are run, tested and synced anywhere JavaScript runs.
+> The problem with current components is they’ve got all this implicit environment that they
+> carry around with them. You wanted a banana component but what you got was a gorilla component
+> holding the banana component and the entire jungle component.
+>
+> — Inspired by [Joe Armstrong](https://www.johndcook.com/blog/2011/07/19/you-wanted-banana/)
+
+A tutuca system is a tree of immutable components.
+
+The only way to change it is to deliver a message to a component via a path.
+
+If a component has a handler for the message it can:
+
+- Do nothing
+- Update: Return an updated version of that component
+- Swap: Return a component of another type
+
+In all cases it can also send messages.
+
+A component is self-contained, nothing in it depends on where it is, it doesn't assume or require
+the presence of anything else.
+
+It can only interact by sending messages:
+
+- SendAt: Send a message down the component tree providing a path relative to the current
+  component
+- Notify: Bubble a message up the component tree up to the root (and then to the host)
+- Ask: Send a message up the scope tree
+- Reply: Send a reply to the source of a SendAt or Notify
+
+All messages are added to a queue, the host dispatches one message at a time.
+
+Each message keeps its provenance, all messages derived from one message produce a task group.
+
+A task group can be observed for completion, progress, timeout and can be canceled as a whole.
+
+The outside world interacts with the component tree by sending messages, like SendAt.
+
+If a component replies to one of these messages the host may handle it.
+
+A component can be displayed in a target by providing one or more views for that target.
+
+A view has a name and a tree of nodes and expressions that describes how the component turns into
+a concrete tree.
+
+A view can change which views are selected down the tree by specifying one only for the next
+component or pushing it into a view stack.
+
+Each component finds the best view it has that matches the view stack in order, if none is found
+it defaults to the main one.
+
+The component tree is transformed into a target tree and the target then displays it.
+
+If the target is interactive, interactions at the tree level are transformed into messages sent by
+the host at the path where they happened.
+
+Interactive messages are dispatched immediately.
+
+Components live in a dynamic scope tree, scopes can be manipulated at runtime enabling live
+systems.
+
+The [landing page](https://marianoguerra.github.io/tutuca/) shows each of these as an example
+that runs and can be edited. The smallest one, a counter:
 
 ```js
 import { app, component, messages, Schema } from "./dist/tutuca.full.js";

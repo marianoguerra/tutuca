@@ -15,7 +15,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # dist/ is gitignored, and the examples import it: the lint resolves every import, and
+      # the examples' tests and tests/entries.test.js read it.
+      - run: npm run dist
       - run: npm run lint
       - run: npm run check:ts
-      # Builds dist/ first (pretest): the examples' tests and tests/entries.test.js read it.
-      - run: npm test
+      # Not `npm test`, whose pretest would build dist/ again.
+      - run: node --test "tests/*.test.js" "tests/*.test.ts" "examples/*/*.test.js"
