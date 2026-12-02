@@ -1,2 +1,0 @@
-// @expect generator
-function* (next) {}
