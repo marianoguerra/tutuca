@@ -790,3 +790,28 @@ test("a drag: pressed on what can be dragged, moved, and let go where it can be 
 	assert.equal(target.drag, null);
 	assert.equal(target.screen.cells[0][0].style.dim, false);
 });
+
+test("an event's arguments are resolved with the laid node reacting", () => {
+	// How many of the reacting node's children are above the pointer: what the data leaves out.
+	const above = {
+		resolve: ({ event, laid }) =>
+			laid.children.filter((child) => child.y + child.height <= event.pointer.y).length,
+	};
+	const { target, arrived } = show(
+		box(
+			{ on: { drop: new Send("dropped", { at: above }) } },
+			box({ draggable: true, height: 2 }, "a"),
+			box({ height: 2 }, "b"),
+			box({ height: 2 }, "c"),
+		),
+		{},
+		{ rows: 10 },
+	);
+	target.mouseDown(0, 0);
+	target.mouseMove(0, 5);
+	target.mouseUp(0, 5);
+	assert.deepEqual(
+		arrived.map(({ name, at }) => [name, at]),
+		[["dropped", 2]],
+	);
+});

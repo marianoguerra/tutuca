@@ -49,7 +49,7 @@ serve path="":
 # Serve and print the URL of one example: playground, compare, counters, margaui, app, drawing or kanban.
 example name="app": dist (serve "examples/" + name + "/")
 
-# Run an example in the terminal: `just tui counters`, `just tui app` or `just tui app --sync local`.
+# Run an example in the terminal: `just tui counters`, `just tui app`, `just tui kanban` or `just tui app --sync local`.
 tui name="app" *args: dist
     node examples/{{name}}/tui.js {{args}}
 

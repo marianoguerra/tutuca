@@ -580,6 +580,16 @@ export class LaidBox extends Laid {
 // A notch of the wheel, in rows.
 const WHEEL_ROWS = 3;
 
+// What an event's arguments are resolved in: the event as plain data (`event`, all an
+// `EventArg` reads), and the laid node reacting, for an argument that reads what the data
+// leaves out: where the nodes in it are. It is read while the event happens, and stays here.
+export class TuiEventContext extends EventContext {
+	constructor(event, laid) {
+		super(event);
+		this.laid = laid;
+	}
+}
+
 export class TuiTarget extends Target {
 	constructor({ columns = 80, rows = 24, write = null, name = "tui" } = {}) {
 		super(name);
@@ -796,14 +806,17 @@ export class TuiTarget extends Target {
 			if (reaction === null) continue;
 			// data again, last: what the event says (a checkbox's `checked` to be) is over what
 			// the node has now.
-			const context = new EventContext({
-				drag: this.drag,
-				pointer: null,
-				...event,
-				...current.eventData(),
-				rect: this.rectOf(current),
-				...data,
-			});
+			const context = new TuiEventContext(
+				{
+					drag: this.drag,
+					pointer: null,
+					...event,
+					...current.eventData(),
+					rect: this.rectOf(current),
+					...data,
+				},
+				current,
+			);
 			this.emit(current.path, reaction.resolve(context));
 			return reaction;
 		}

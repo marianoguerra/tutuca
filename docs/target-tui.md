@@ -194,7 +194,10 @@ What can have it is a button, a checkbox, an input, or anything `focusable`. In 
   returns that reaction, or null when nothing reacts. What the message reads of the event is
   `data`, the node's `eventData()`, `drag` (the `Drag` under way, or null), `pointer` (the cell
   of a drop, or null) and `rect` (where the reacting node is on the screen): so `DropHalf`, of
-  `extra/event-args`, is the same here as on a page.
+  `extra/event-args`, is the same here as on a page. It is resolved in a `TuiEventContext`, an
+  `EventContext` that holds the reacting node too (`laid`), for an argument that reads what the
+  data leaves out: where among the nodes in it something was dropped
+  (`examples/kanban/tui-views.js`'s `DropAmong`).
 - `senderOf(node)` is the `send(type, data)` a node is given for what it does with a key or a
   click; `settle(node)` is what comes after, and shows a caret that moved when no display came
   of it.
@@ -332,6 +335,7 @@ The last three lines are the ones that join a `DomTarget` to a host.
 ```
 node examples/counters/tui.js
 node examples/app/tui.js
+node examples/kanban/tui.js
 ```
 
 Each is its example's components with other views (`tui-views.js`) and another `main`
@@ -339,7 +343,10 @@ Each is its example's components with other views (`tui-views.js`) and another `
 have: a todo has an "edit" button where a page has a double click, the books' orders are
 buttons where a page has a select, and the todos' filters send their message themselves where a
 page has links and the address bar. A todo is dragged onto another with the mouse, and its
-`dropOn` is the page's.
+`dropOn` is the page's. The board's cards and lists are dragged too, onto a list: where among
+its cards a drop landed is read from the screen (`DropAmong`, of the board's `tui-views.js`)
+where a page's views read it from the page, a card is edited with Enter on its title, and the
+lists that don't fit in the terminal's width aren't shown.
 
 ## Not here
 

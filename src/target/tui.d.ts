@@ -1,4 +1,4 @@
-import { type EventData, type Reaction } from "../message.js";
+import { EventContext, type EventData, type Reaction } from "../message.js";
 import { Element, type TreeNode } from "../node.js";
 import { Path } from "../path.js";
 import { Target } from "../target.js";
@@ -233,6 +233,10 @@ export interface TuiTargetOptions {
 	rows?: number;
 	write?: ((text: string) => void) | null;
 	name?: string;
+}
+export declare class TuiEventContext extends EventContext {
+	laid: Laid;
+	constructor(event: EventData, laid: Laid);
 }
 export declare class TuiTarget extends Target {
 	columns: number;
