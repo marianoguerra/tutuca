@@ -20,18 +20,6 @@ import {
 	Send,
 	StringType,
 } from "../../dist/tutuca.core.js";
-import {
-	answers,
-	asks,
-	book,
-	byRole,
-	byText,
-	clicks,
-	elapses,
-	holds,
-	shows,
-	story,
-} from "../../dist/tutuca.test.js";
 
 // The work of the job of that name: asked with { name }.
 export const work = new Ask("work");
@@ -149,6 +137,19 @@ const makeRoot = () => {
 	const jobs = Object.keys(JOBS).map((name) => scope.make(jobSpec, { name, state: "waiting" }));
 	return scope.make(batchSpec, { jobs });
 };
+
+import {
+	answers,
+	asks,
+	book,
+	byRole,
+	byText,
+	clicks,
+	elapses,
+	holds,
+	shows,
+	story,
+} from "../../dist/tutuca.test.js";
 
 const outcomeIs = (outcome) =>
 	holds(`it came out ${outcome}`, (root) => root.outcome.startsWith(outcome));

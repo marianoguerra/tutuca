@@ -2,18 +2,6 @@
 // them. A counter can't remove itself, as it isn't in itself: it says so upwards with notify,
 // and the list, which holds it, takes it out.
 import { component, messages, Schema } from "../../dist/tutuca.full.js";
-import {
-	book,
-	byAttr,
-	byRole,
-	byText,
-	clicks,
-	holds,
-	nth,
-	shows,
-	story,
-	within,
-} from "../../dist/tutuca.test.js";
 
 const Msg = messages({ inc: {}, dec: {}, remove: {} });
 // What a counter says upwards, and whoever holds it takes.
@@ -86,6 +74,19 @@ export const counterListSpec = component({
 
 const makeRoot = () =>
 	counterListSpec.make({ counters: [counterSpec.make(), counterSpec.make({ count: 5 })] });
+
+import {
+	book,
+	byAttr,
+	byRole,
+	byText,
+	clicks,
+	holds,
+	nth,
+	shows,
+	story,
+	within,
+} from "../../dist/tutuca.test.js";
 
 const counter = byAttr("class", /^counter/);
 const inCounter = (index, name) => within(nth(counter, index), byRole("button", name));

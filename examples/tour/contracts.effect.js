@@ -7,7 +7,6 @@
 // that mounts it doesn't compile until its layer provides every one (docs/effect-app.md).
 import { Schema } from "effect";
 import { component, messages } from "../../dist/tutuca.effect.js";
-import { book, byRole, byText, clicks, holds, shows, story } from "../../dist/tutuca.test.js";
 
 // One shape, the args of two messages.
 const Count = Schema.Struct({ many: Schema.Int.check(Schema.isGreaterThan(0)) });
@@ -52,6 +51,8 @@ export const jarSpec = component({
 });
 
 const makeRoot = () => jarSpec.make({ cookies: 4 });
+
+import { book, byRole, byText, clicks, holds, shows, story } from "../../dist/tutuca.test.js";
 
 export const jarBook = book("Jar", {
 	stories: [

@@ -2,17 +2,6 @@
 // holding components of any type is a `Component()` of tutuca.effect.js.
 import { Schema } from "effect";
 import { Component, component, messages } from "../../dist/tutuca.effect.js";
-import {
-	book,
-	byRole,
-	byText,
-	clicks,
-	holds,
-	nth,
-	shows,
-	story,
-	types,
-} from "../../dist/tutuca.test.js";
 
 const CardMsg = messages({ edit: {} });
 const FormMsg = messages({ type: { text: Schema.String }, save: {} });
@@ -69,6 +58,18 @@ const makeRoot = () =>
 			formSpec.make({ text: "Write a component" }),
 		],
 	});
+
+import {
+	book,
+	byRole,
+	byText,
+	clicks,
+	holds,
+	nth,
+	shows,
+	story,
+	types,
+} from "../../dist/tutuca.test.js";
 
 const box = byRole("textbox");
 

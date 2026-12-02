@@ -12,7 +12,6 @@ import {
 	path,
 	Schema,
 } from "../../dist/tutuca.full.js";
-import { book, byRole, holds, sends, shows, story, within } from "../../dist/tutuca.test.js";
 
 // What was dragged, and before which card it was dropped.
 const Drop = { drag: Schema.Any, at: Schema.Int };
@@ -84,6 +83,8 @@ const makeRoot = () =>
 			listSpec.make({ title: "Done", cards: ["Open the playground"] }),
 		],
 	});
+
+import { book, byRole, holds, sends, shows, story, within } from "../../dist/tutuca.test.js";
 
 // A drop as a list hears it: where it landed is read from a page, so a story says it.
 const cardDrag = (list, card) =>

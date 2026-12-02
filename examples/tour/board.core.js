@@ -23,7 +23,6 @@ import {
 } from "../../dist/tutuca.core.js";
 // What a story says was dragged: a page makes one as a drag starts.
 import { Drag } from "../../dist/tutuca.full.js";
-import { book, byRole, holds, sends, shows, story, within } from "../../dist/tutuca.test.js";
 
 export const listSpec = new ComponentSpec("List", {
 	fields: { title: new StringType(), cards: new ArrayType(new StringType()) },
@@ -96,6 +95,8 @@ const makeRoot = () =>
 			listSpec.make({ title: "Done", cards: ["Open the playground"] }),
 		],
 	});
+
+import { book, byRole, holds, sends, shows, story, within } from "../../dist/tutuca.test.js";
 
 // A drop as a list hears it: where it landed is read from a page, so a story says it.
 const cardDrag = (list, card) =>

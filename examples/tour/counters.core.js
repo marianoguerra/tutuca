@@ -14,18 +14,6 @@ import {
 	RenderEach,
 	Send,
 } from "../../dist/tutuca.core.js";
-import {
-	book,
-	byAttr,
-	byRole,
-	byText,
-	clicks,
-	holds,
-	nth,
-	shows,
-	story,
-	within,
-} from "../../dist/tutuca.test.js";
 
 export const counterSpec = new ComponentSpec("Counter", {
 	fields: { count: new NumberType() },
@@ -87,6 +75,19 @@ export const counterListView = new Element("section", {}, {}, [
 
 const makeRoot = () =>
 	counterListSpec.make({ counters: [counterSpec.make(), counterSpec.make({ count: 5 })] });
+
+import {
+	book,
+	byAttr,
+	byRole,
+	byText,
+	clicks,
+	holds,
+	nth,
+	shows,
+	story,
+	within,
+} from "../../dist/tutuca.test.js";
 
 const counter = byAttr("class", /^counter/);
 const inCounter = (index, name) => within(nth(counter, index), byRole("button", name));

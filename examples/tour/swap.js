@@ -2,17 +2,6 @@
 // component, which takes this one's place where it is. What holds them isn't told: the list
 // here handles no message at all.
 import { component, messages, Schema } from "../../dist/tutuca.full.js";
-import {
-	book,
-	byRole,
-	byText,
-	clicks,
-	holds,
-	nth,
-	shows,
-	story,
-	types,
-} from "../../dist/tutuca.test.js";
 
 const CardMsg = messages({ edit: {} });
 const FormMsg = messages({ type: { text: Schema.String }, save: {} });
@@ -69,6 +58,18 @@ const makeRoot = () =>
 			formSpec.make({ text: "Write a component" }),
 		],
 	});
+
+import {
+	book,
+	byRole,
+	byText,
+	clicks,
+	holds,
+	nth,
+	shows,
+	story,
+	types,
+} from "../../dist/tutuca.test.js";
 
 const box = byRole("textbox");
 

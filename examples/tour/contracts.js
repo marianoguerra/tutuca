@@ -6,7 +6,6 @@
 //
 // A message that breaks its contract changes nothing. Try "Take 3" twice, or "Bake 2" twice.
 import { component, messages, Schema } from "../../dist/tutuca.full.js";
-import { book, byRole, byText, clicks, holds, shows, story } from "../../dist/tutuca.test.js";
 
 // One shape, the args of two messages.
 const Count = Schema.Struct({ many: Schema.Int.check(Schema.isGreaterThan(0)) });
@@ -51,6 +50,8 @@ export const jarSpec = component({
 });
 
 const makeRoot = () => jarSpec.make({ cookies: 4 });
+
+import { book, byRole, byText, clicks, holds, shows, story } from "../../dist/tutuca.test.js";
 
 export const jarBook = book("Jar", {
 	stories: [

@@ -3,17 +3,6 @@
 // Effect's, and is the same type Tutuca's is.
 import { Schema } from "effect";
 import { Component, component, messages } from "../../dist/tutuca.effect.js";
-import {
-	book,
-	byRole,
-	byText,
-	clicks,
-	nth,
-	shows,
-	showsNo,
-	story,
-	types,
-} from "../../dist/tutuca.test.js";
 
 const NoteMsg = messages({ rename: { text: Schema.String } });
 
@@ -76,6 +65,18 @@ const makeRoot = () =>
 			noteSpec.make({ text: "A target shows it" }),
 		],
 	});
+
+import {
+	book,
+	byRole,
+	byText,
+	clicks,
+	nth,
+	shows,
+	showsNo,
+	story,
+	types,
+} from "../../dist/tutuca.test.js";
 
 export const folderBook = book("Folder", {
 	stories: [

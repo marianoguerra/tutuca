@@ -17,18 +17,6 @@ import {
 	Send,
 	StringType,
 } from "../../dist/tutuca.core.js";
-import {
-	answers,
-	asks,
-	book,
-	byPlaceholder,
-	byRole,
-	byText,
-	elapses,
-	shows,
-	story,
-	types,
-} from "../../dist/tutuca.test.js";
 
 // What matches { query }: the answer is { matches }.
 export const search = new Ask("search");
@@ -101,6 +89,19 @@ export const makeScope = () => {
 	);
 	return scope;
 };
+
+import {
+	answers,
+	asks,
+	book,
+	byPlaceholder,
+	byRole,
+	byText,
+	elapses,
+	shows,
+	story,
+	types,
+} from "../../dist/tutuca.test.js";
 
 const box = byPlaceholder("Search the drinks");
 

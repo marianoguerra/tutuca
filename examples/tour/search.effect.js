@@ -8,18 +8,6 @@
 import { Effect, ManagedRuntime, Schema } from "effect";
 import { answer, answererOf, ask, component, messages } from "../../dist/tutuca.effect.js";
 import { ComponentScope } from "../../dist/tutuca.full.js";
-import {
-	answers,
-	asks,
-	book,
-	byPlaceholder,
-	byRole,
-	byText,
-	elapses,
-	shows,
-	story,
-	types,
-} from "../../dist/tutuca.test.js";
 
 // An ask says what it is asked with, and what comes of it.
 export const search = ask("search", {
@@ -96,6 +84,19 @@ export const makeScope = () => {
 	scope.registerAskHandler(search, answererOf(ManagedRuntime.make(SearchLive), search));
 	return scope;
 };
+
+import {
+	answers,
+	asks,
+	book,
+	byPlaceholder,
+	byRole,
+	byText,
+	elapses,
+	shows,
+	story,
+	types,
+} from "../../dist/tutuca.test.js";
 
 const box = byPlaceholder("Search the drinks");
 

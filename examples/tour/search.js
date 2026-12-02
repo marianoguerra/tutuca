@@ -3,18 +3,6 @@
 // answers from a list, slowly; in the stories the test answers, so they need no network and
 // no waiting.
 import { ask, ComponentScope, component, messages, Schema } from "../../dist/tutuca.full.js";
-import {
-	answers,
-	asks,
-	book,
-	byPlaceholder,
-	byRole,
-	byText,
-	elapses,
-	shows,
-	story,
-	types,
-} from "../../dist/tutuca.test.js";
 
 // An ask says what it is asked with, and what comes of it.
 export const search = ask("search", {
@@ -95,6 +83,19 @@ export const makeScope = () => {
 	);
 	return scope;
 };
+
+import {
+	answers,
+	asks,
+	book,
+	byPlaceholder,
+	byRole,
+	byText,
+	elapses,
+	shows,
+	story,
+	types,
+} from "../../dist/tutuca.test.js";
 
 const box = byPlaceholder("Search the drinks");
 

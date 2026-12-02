@@ -3,18 +3,6 @@
 // no such thing. What is made is a component like any other, with the same stories.
 import { Schema } from "effect";
 import { Component, component, messages } from "../../dist/tutuca.effect.js";
-import {
-	book,
-	byAttr,
-	byRole,
-	byText,
-	clicks,
-	holds,
-	nth,
-	shows,
-	story,
-	within,
-} from "../../dist/tutuca.test.js";
 
 const Msg = messages({ inc: {}, dec: {}, remove: {} });
 // What a counter says upwards, and whoever holds it takes.
@@ -87,6 +75,19 @@ export const counterListSpec = component({
 
 const makeRoot = () =>
 	counterListSpec.make({ counters: [counterSpec.make(), counterSpec.make({ count: 5 })] });
+
+import {
+	book,
+	byAttr,
+	byRole,
+	byText,
+	clicks,
+	holds,
+	nth,
+	shows,
+	story,
+	within,
+} from "../../dist/tutuca.test.js";
 
 const counter = byAttr("class", /^counter/);
 const inCounter = (index, name) => within(nth(counter, index), byRole("button", name));

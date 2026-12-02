@@ -2,17 +2,6 @@
 // what it rolled. A die doesn't know who told it: a reply goes to the source, whatever it is.
 // Click a die and the source is the host, so the table hears nothing.
 import { abstractPath, component, index, messages, Schema } from "../../dist/tutuca.full.js";
-import {
-	book,
-	byAttr,
-	byRole,
-	clicks,
-	holds,
-	nth,
-	receives,
-	shows,
-	story,
-} from "../../dist/tutuca.test.js";
 
 const DieMsg = messages({ roll: {} });
 // What a die replies with, and whoever told it to roll takes.
@@ -68,6 +57,18 @@ export const tableSpec = component({
 });
 
 const makeRoot = () => tableSpec.make({ dice: [1, 2, 3].map((value) => dieSpec.make({ value })) });
+
+import {
+	book,
+	byAttr,
+	byRole,
+	clicks,
+	holds,
+	nth,
+	receives,
+	shows,
+	story,
+} from "../../dist/tutuca.test.js";
 
 const die = byAttr("class", "die");
 const rolled = (root) => root.dice.map((one) => one.value).join();

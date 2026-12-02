@@ -4,18 +4,6 @@
 import { Schema } from "effect";
 import { ask, Component, component, message, messages } from "../../dist/tutuca.effect.js";
 import { abstractPath, ComponentScope, index } from "../../dist/tutuca.full.js";
-import {
-	answers,
-	asks,
-	book,
-	byRole,
-	byText,
-	clicks,
-	elapses,
-	holds,
-	shows,
-	story,
-} from "../../dist/tutuca.test.js";
 
 export const work = ask("work", { args: { name: Schema.String } });
 // How long a group may take before it is given up.
@@ -142,6 +130,19 @@ const makeRoot = () => {
 	const jobs = Object.keys(JOBS).map((name) => scope.make(jobSpec, { name }));
 	return scope.make(batchSpec, { jobs });
 };
+
+import {
+	answers,
+	asks,
+	book,
+	byRole,
+	byText,
+	clicks,
+	elapses,
+	holds,
+	shows,
+	story,
+} from "../../dist/tutuca.test.js";
 
 const outcomeIs = (outcome) =>
 	holds(`it came out ${outcome}`, (root) => root.outcome.startsWith(outcome));

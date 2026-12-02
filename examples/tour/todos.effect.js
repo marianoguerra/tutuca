@@ -4,19 +4,6 @@
 import { Schema } from "effect";
 import { Component, component, messages } from "../../dist/tutuca.effect.js";
 import { abstractPath, index } from "../../dist/tutuca.full.js";
-import {
-	book,
-	byPlaceholder,
-	byRole,
-	byText,
-	checks,
-	clicks,
-	holds,
-	presses,
-	shows,
-	story,
-	types,
-} from "../../dist/tutuca.test.js";
 
 const TodoMsg = messages({ toggle: {}, finish: {} });
 
@@ -95,6 +82,20 @@ const makeRoot = () =>
 	todosSpec.make({
 		todos: [todoSpec.make({ text: "Read the core" }), todoSpec.make({ text: "Write a component" })],
 	});
+
+import {
+	book,
+	byPlaceholder,
+	byRole,
+	byText,
+	checks,
+	clicks,
+	holds,
+	presses,
+	shows,
+	story,
+	types,
+} from "../../dist/tutuca.test.js";
 
 const box = byPlaceholder("What needs to be done?");
 

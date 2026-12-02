@@ -3,7 +3,6 @@
 // of what it reads. The default export is what a playground shows; app() takes the same, and
 // a container.
 import { component, messages, Schema } from "../../dist/tutuca.full.js";
-import { book, byRole, byText, clicks, shows, story } from "../../dist/tutuca.test.js";
 
 const Msg = messages({ inc: {}, dec: {} });
 
@@ -28,6 +27,8 @@ export const counterSpec = component({
 			h.button({ "on:click": Msg.inc() }, "+"),
 		),
 });
+
+import { book, byRole, byText, clicks, shows, story } from "../../dist/tutuca.test.js";
 
 // Where it starts and what is done to it, as data: the Stories tab runs these.
 export const counterBook = book("Counter", {

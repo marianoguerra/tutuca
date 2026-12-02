@@ -10,7 +10,6 @@ import {
 	NumberType,
 	Send,
 } from "../../dist/tutuca.core.js";
-import { book, byRole, byText, clicks, shows, story } from "../../dist/tutuca.test.js";
 
 export const counterSpec = new ComponentSpec("Counter", {
 	fields: { count: new NumberType() },
@@ -30,6 +29,8 @@ export const counterView = new Element("div", { class: "counter" }, {}, [
 	new Element("span", { class: "count" }, {}, [new Field("count")]),
 	new Element("button", {}, { click: new Send("inc") }, ["+"]),
 ]);
+
+import { book, byRole, byText, clicks, shows, story } from "../../dist/tutuca.test.js";
 
 // Where it starts and what is done to it, as data: the Stories tab runs these.
 export const counterBook = book("Counter", {

@@ -14,17 +14,6 @@ import {
 	Send,
 	StringType,
 } from "../../dist/tutuca.core.js";
-import {
-	book,
-	byRole,
-	byText,
-	clicks,
-	holds,
-	nth,
-	shows,
-	story,
-	types,
-} from "../../dist/tutuca.test.js";
 
 export const cardSpec = new ComponentSpec("Card", {
 	fields: { text: new StringType() },
@@ -75,6 +64,18 @@ const makeRoot = () =>
 			formSpec.make({ text: "Write a component" }),
 		],
 	});
+
+import {
+	book,
+	byRole,
+	byText,
+	clicks,
+	holds,
+	nth,
+	shows,
+	story,
+	types,
+} from "../../dist/tutuca.test.js";
 
 const box = byRole("textbox");
 

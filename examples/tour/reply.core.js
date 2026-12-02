@@ -15,17 +15,6 @@ import {
 	RenderEach,
 	Send,
 } from "../../dist/tutuca.core.js";
-import {
-	book,
-	byAttr,
-	byRole,
-	clicks,
-	holds,
-	nth,
-	receives,
-	shows,
-	story,
-} from "../../dist/tutuca.test.js";
 
 export const dieSpec = new ComponentSpec("Die", {
 	fields: { value: new NumberType() },
@@ -71,6 +60,18 @@ export const tableView = new Element("section", {}, {}, [
 ]);
 
 const makeRoot = () => tableSpec.make({ dice: [1, 2, 3].map((value) => dieSpec.make({ value })) });
+
+import {
+	book,
+	byAttr,
+	byRole,
+	clicks,
+	holds,
+	nth,
+	receives,
+	shows,
+	story,
+} from "../../dist/tutuca.test.js";
 
 const die = byAttr("class", "die");
 const rolled = (root) => root.dice.map((one) => one.value).join();

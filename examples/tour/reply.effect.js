@@ -4,17 +4,6 @@
 import { Schema } from "effect";
 import { Component, component, messages } from "../../dist/tutuca.effect.js";
 import { abstractPath, index } from "../../dist/tutuca.full.js";
-import {
-	book,
-	byAttr,
-	byRole,
-	clicks,
-	holds,
-	nth,
-	receives,
-	shows,
-	story,
-} from "../../dist/tutuca.test.js";
 
 const DieMsg = messages({ roll: {} });
 // What a die replies with, and whoever told it to roll takes.
@@ -70,6 +59,18 @@ export const tableSpec = component({
 });
 
 const makeRoot = () => tableSpec.make({ dice: [1, 2, 3].map((value) => dieSpec.make({ value })) });
+
+import {
+	book,
+	byAttr,
+	byRole,
+	clicks,
+	holds,
+	nth,
+	receives,
+	shows,
+	story,
+} from "../../dist/tutuca.test.js";
 
 const die = byAttr("class", "die");
 const rolled = (root) => root.dice.map((one) => one.value).join();

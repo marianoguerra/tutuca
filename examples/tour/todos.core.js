@@ -19,19 +19,6 @@ import {
 	Send,
 	StringType,
 } from "../../dist/tutuca.core.js";
-import {
-	book,
-	byPlaceholder,
-	byRole,
-	byText,
-	checks,
-	clicks,
-	holds,
-	presses,
-	shows,
-	story,
-	types,
-} from "../../dist/tutuca.test.js";
 
 export const todoSpec = new ComponentSpec("Todo", {
 	fields: { text: new StringType(), done: new BooleanType() },
@@ -108,6 +95,20 @@ const makeRoot = () =>
 	todosSpec.make({
 		todos: [todoSpec.make({ text: "Read the core" }), todoSpec.make({ text: "Write a component" })],
 	});
+
+import {
+	book,
+	byPlaceholder,
+	byRole,
+	byText,
+	checks,
+	clicks,
+	holds,
+	presses,
+	shows,
+	story,
+	types,
+} from "../../dist/tutuca.test.js";
 
 const box = byPlaceholder("What needs to be done?");
 

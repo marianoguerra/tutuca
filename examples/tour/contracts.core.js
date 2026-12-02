@@ -11,7 +11,6 @@ import {
 	NumberType,
 	Send,
 } from "../../dist/tutuca.core.js";
-import { book, byRole, byText, clicks, holds, shows, story } from "../../dist/tutuca.test.js";
 
 // What fits in a jar.
 const FITS = 6;
@@ -38,6 +37,8 @@ export const jarView = new Element("section", {}, {}, [
 ]);
 
 const makeRoot = () => jarSpec.make({ cookies: 4 });
+
+import { book, byRole, byText, clicks, holds, shows, story } from "../../dist/tutuca.test.js";
 
 export const jarBook = book("Jar", {
 	stories: [

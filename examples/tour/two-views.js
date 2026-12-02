@@ -2,17 +2,6 @@
 // pushView names a view for every component below, and each that has a view of that name is
 // shown with it. The notes don't know they are being edited; the folder that holds them says.
 import { component, messages, Schema } from "../../dist/tutuca.full.js";
-import {
-	book,
-	byRole,
-	byText,
-	clicks,
-	nth,
-	shows,
-	showsNo,
-	story,
-	types,
-} from "../../dist/tutuca.test.js";
 
 const NoteMsg = messages({ rename: { text: Schema.String } });
 
@@ -75,6 +64,18 @@ const makeRoot = () =>
 			noteSpec.make({ text: "A target shows it" }),
 		],
 	});
+
+import {
+	book,
+	byRole,
+	byText,
+	clicks,
+	nth,
+	shows,
+	showsNo,
+	story,
+	types,
+} from "../../dist/tutuca.test.js";
 
 export const folderBook = book("Folder", {
 	stories: [
