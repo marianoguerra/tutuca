@@ -5,8 +5,8 @@ what runs, and stays plain JavaScript; the `.d.ts` is what TypeScript reads wher
 imported, with nothing to configure.
 
 ```
-npm run check:ts    # tsc: every .d.ts, tests/usage.test.ts and tests/usage-effect.test.ts
-npm test            # includes tests/declarations.test.js and the two usage tests
+npm run check:ts    # builds dist/, then tsc: every .d.ts and tests/usage*.test.ts
+npm test            # includes tests/declarations.test.js and the usage tests
 ```
 
 `just ts` does the first.
@@ -25,6 +25,37 @@ about the module, held to it by two tests:
   node runs it against the modules. `tests/usage-effect.test.ts` is the same for a component
   written with Effect's schemas (`src/effect/`), and for an app that doesn't compile until its
   layer provides what its components ask for.
+
+## The bundles
+
+A bundle has its types beside it too: `dist/tutuca.<name>.d.ts` for `dist/tutuca.<name>.js`
+(and a `.min.d.ts` for the `.min.js`), so `import { component } from "tutuca"` is typed with
+nothing to configure. `scripts/dist.js` writes them, from the bundle's entry (`entries/`) and
+the `.d.ts` of each module it names: they declare nothing, and export each name from the module
+of `src/` the bundle has it of. The types of a bundle are the modules', then, and the package
+has both.
+
+Each name is said, as `export *` can't be here: a `.d.ts` has types its `.js` has not, and two
+modules may each have a type of one name. Whose a name is:
+
+- the module's the entry says it by name of: in the full and tui bundles `Host`, `StringType`
+  and the like are the extras';
+- or the only module's that has it;
+- or, of several, the only one's whose it is a value, which is the one the bundle exports.
+
+A type several modules of a bundle have, and none as a value, is nobody's, and is left out, as
+a name two `export *` have is. The top of each `.d.ts` lists the ones it leaves out: today
+`Defining`, `Reads`, `Viewed` and `Views` in the full and tui bundles, and `Asked` in the test
+one. Import such a type from the module meant:
+
+```ts
+import type { Viewed } from "tutuca/src/porcelain/view.js";
+```
+
+Two tests hold them: `tests/entries.test.js` that every name a bundle's entry exports is in its
+types, from the module the entry has it of; and `tests/usage-bundles.test.ts`, which imports
+the bundles by the paths the package exports, that tsc resolves them and that a name's type is
+its module's.
 
 So a change to what a module exports, or to a class's members, fails a test until its `.d.ts`
 says the same; a change to a signature is the `.d.ts`'s to follow by hand.

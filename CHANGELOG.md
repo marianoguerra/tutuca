@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.0-beta.2
+
+### Added
+
+- **Types for the bundles.** Each bundle has its types beside it (`dist/tutuca.<name>.d.ts`,
+  and a `.min.d.ts`), so `tutuca`, `tutuca/core`, `tutuca/effect` and the others are typed from
+  TypeScript with nothing to configure. They are the types of the modules the bundle exports. A
+  type several of its modules have under one name is left out, and imported from its module
+  (`docs/types.md` says which).
+
 ## 2.0.0-beta.1
 
 A full rewrite, and a breaking release: nothing of 1.0.0-beta.6 is kept, and nothing stands in

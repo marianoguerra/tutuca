@@ -168,3 +168,27 @@ test("package.json exports each bundle by its name, and every path it names is t
 	for (const path of Object.values(paths))
 		assert.ok(existsSync(join(root, path.replace("/*", ""))), `${path} isn't there`);
 });
+
+// The types of a bundle (dist/tutuca.<name>.d.ts, which scripts/dist.js writes from its entry
+// and the .d.ts of each module it names): every name the entry exports is in them, from the
+// module the entry has it of. What tsc makes of them is said by tests/usage-bundles.test.ts.
+test("each bundle has its types beside it, which name every export of its entry", async () => {
+	const entries = { core, dev, effect, full, lint, playground, test: testing, tui };
+	for (const [name, entry] of Object.entries(entries)) {
+		const types = readFileSync(join(root, "dist", `tutuca.${name}.d.ts`), "utf8");
+		const typed = new Map();
+		for (const [, names, module] of types.matchAll(/^export \{([^}]+)\} from "\.\.\/(.+)";/gm))
+			for (const exported of names
+				.split(",")
+				.map((each) => each.trim())
+				.filter(Boolean))
+				typed.set(exported, module);
+		for (const [exported, value] of Object.entries(entry)) {
+			const module = typed.get(exported);
+			assert.ok(module !== undefined, `tutuca.${name}.d.ts doesn't have ${exported}`);
+			const from = await import(join(root, module));
+			assert.equal(from[exported], value, `tutuca.${name}.d.ts has ${exported} of ${module}`);
+		}
+		assert.ok(existsSync(join(root, "dist", `tutuca.${name}.min.d.ts`)));
+	}
+});

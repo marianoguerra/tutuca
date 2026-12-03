@@ -25,6 +25,10 @@
 // dist/modules.json says which modules of src/ each ended up with (tests/entries.test.js reads
 // it).
 //
+// Each has its types beside it (dist/tutuca.<name>.d.ts, and a .min.d.ts that is the same):
+// the names its entry exports, each from the .d.ts of the module of src/ it is of. The types
+// are of src/, then, and the package has both.
+//
 // And one more that isn't Tutuca: dist/automerge.js, Automerge and automerge-repo with what
 // examples/sync uses of it, for the examples that sync through a document. extra/sync-automerge
 // is given Automerge; none of the bundles above has it. And dist/codemirror.js, the editor the
@@ -92,6 +96,86 @@ const buildTutuca = async (minify) => {
 		console.log(`${outfile}: ${modules[name].length} modules`);
 	}
 	if (!minify) writeFileSync("dist/modules.json", `${JSON.stringify(modules, null, "\t")}\n`);
+};
+
+// The lines of an entry, with those of the entries it names in their place (./modules.js,
+// ./app.js), and without its comments: `export … from "../src/<module>.js"` and nothing else.
+const exportsOf = (name) =>
+	readFileSync(`entries/${name}.js`, "utf8")
+		.replace(/^\/\/.*\n/gm, "")
+		.replace(/^export \* from "\.\/(.+)\.js";\n/gm, (_, shared) => exportsOf(shared));
+
+// What a module's .d.ts exports, each name with whether it is a value (a class, a const, a
+// function) or only a type. Every export of src/ is one declaration that starts its line.
+const DECLARED =
+	/^export (?:declare (?:abstract )?(class|const|function)|type|interface) ([\w$]+)/gm;
+const declaredBy = (module) => {
+	const names = new Map();
+	const text = readFileSync(module.replace(/\.js$/, ".d.ts"), "utf8");
+	for (const [, value, name] of text.matchAll(DECLARED))
+		names.set(name, names.get(name) === true || value !== undefined);
+	return names;
+};
+
+// The types of a bundle: each module its entry names, with the names the bundle has of it. They
+// are said one by one, as `export *` can't be: a .d.ts has types the .js has not, and two
+// modules may each have one of a name. Whose a name is:
+// - the module's the entry says it by name of (an extra's over a module's);
+// - or the only module's that has it;
+// - or, of several, the only one's whose it is a value: that is the one the bundle exports.
+// A type several modules have, and none as a value, is nobody's, as a name two `export *` have
+// is: it is left out, and said at the top, to be imported from the module that has it.
+const typesOf = (name) => {
+	const entry = exportsOf(name);
+	const modules = [
+		...new Set([...entry.matchAll(/from "\.\.\/(src\/.+\.js)"/g)].map(([, m]) => m)),
+	];
+	const said = new Map();
+	for (const [, names, module] of entry.matchAll(/^export \{([^}]+)\} from "\.\.\/(.+)";/gm))
+		for (const exported of names
+			.split(",")
+			.map((each) => each.trim())
+			.filter(Boolean))
+			said.set(exported, module);
+	const declared = new Map(modules.map((module) => [module, declaredBy(module)]));
+	const having = new Map();
+	for (const [module, names] of declared)
+		for (const exported of names.keys())
+			having.set(exported, [...(having.get(exported) ?? []), module]);
+	const owned = new Map(modules.map((module) => [module, []]));
+	const left = [];
+	for (const [exported, among] of [...having].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+		const values = among.filter((module) => declared.get(module).get(exported));
+		const owner =
+			said.get(exported) ??
+			(among.length === 1 ? among[0] : values.length === 1 ? values[0] : null);
+		if (owner === null) left.push(`//   ${exported}: ${among.join(", ")}`);
+		else owned.get(owner).push(exported);
+	}
+	return [
+		`// The types of dist/${name}.js: what entries/${name}.js exports, from each module's .d.ts.`,
+		"// Written by scripts/dist.js.",
+		...(left.length === 0
+			? []
+			: [
+					"// Left out, as several modules have a type of the name: import it from the one meant",
+					'// (`import type { … } from "tutuca/src/<module>.js"`).',
+					...left,
+				]),
+		...modules
+			.filter((module) => owned.get(module).length > 0)
+			.map((module) => `export {\n\t${owned.get(module).join(",\n\t")},\n} from "../${module}";`),
+		"",
+	].join("\n");
+};
+
+const writeTypes = () => {
+	mkdirSync("dist", { recursive: true });
+	for (const name of bundles) {
+		writeFileSync(`dist/${name}.d.ts`, typesOf(name));
+		writeFileSync(`dist/${name}.min.d.ts`, `export * from "./${name}.js";\n`);
+	}
+	console.log(`dist/tutuca.*.d.ts: the types of ${bundles.length} bundles`);
 };
 
 // Automerge for the examples: one copy, which automerge-repo's documents are made with and the
@@ -209,4 +293,5 @@ await Promise.all([
 	buildCodemirror(),
 	buildEffect(),
 	copyMargaui(),
+	writeTypes(),
 ]);

@@ -198,9 +198,11 @@ import { Host } from "tutuca/src/host.js"; // or one module, with its types
 `tutuca/test`, `tutuca/playground` and `tutuca/effect` are the others ([Bundles](#bundles) says
 what each is for), and `tutuca/dist/*` their files, the `.min.js` among them, for a page with
 no bundler. Bundles share their chunks, so any of them together load one copy of each module.
-`tutuca/src/<module>.js` is a module as it is written, with its types beside it: the bundles
-have no types of their own yet. Import from the bundles or from `src/`, not from both: each
-has its own copy of every class.
+`tutuca/src/<module>.js` is a module as it is written, with its types beside it. A bundle has
+its types too (`dist/tutuca.<name>.d.ts`), which are those of the modules it exports
+([Types](docs/types.md#the-bundles) says which names it leaves out). Import from the bundles
+or from `src/`, not from both: each has its own copy of every class. A type alone
+(`import type`) may come from either.
 
 ### In this repository
 
@@ -222,7 +224,7 @@ Without `just`: `npm run dist`, then `npm run serve` and open `examples/app/inde
 ### Bundles
 
 `npm run dist` writes ES module bundles to `dist/`, each also as `.min.js` with a source map,
-with immer included. `dist/` is not checked in.
+with immer included, and each with its types beside it (`.d.ts`). `dist/` is not checked in.
 
 | Bundle | Contains | Use it |
 |---|---|---|
@@ -436,7 +438,7 @@ counts of each layer's code, types, docs and tests.
 | `watch` | | rerun the tests on every change; `dist/` is built once, as it starts |
 | `lint` | `lint` | biome's lint and format check |
 | `fmt` | `fmt` | format and apply safe fixes |
-| `ts` | `check:ts` | `tsc` over every `.d.ts`, `tests/usage.test.ts` and `tests/usage-effect.test.ts` |
+| `ts` | `check:ts` | build `dist/`, then `tsc` over every `.d.ts` and the tests written in TypeScript (`tests/usage*.test.ts`) |
 | `dist` | `dist` | write the bundles |
 | `site` | `site` | build `dist/` and the site GitHub Pages serves (the landing page, the examples, the docs) into `_site/`; `just site` serves it too |
 | `vendor` | `vendor` | rebuild `deps/immer.js` |
