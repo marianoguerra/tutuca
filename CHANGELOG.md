@@ -1,6 +1,30 @@
 # Changelog
 
-## Unreleased
+## 2.0.0-beta.1
 
-- A full rewrite: the modules of `src/`, their docs in `docs/`, the bundles of `dist/` and the
-  examples. The README says what there is.
+A full rewrite, and a breaking release: nothing of 1.0.0-beta.6 is kept, and nothing stands in
+for what is gone. There are no aliases, no deprecated names and no migration layer: an app
+written for 1.0.0-beta.6 is written again, from the README.
+
+### Breaking
+
+- **The API.** The modules of `src/` are new, with new names and new shapes: no export of
+  1.0.0-beta.6 is promised to be here, or to mean what it meant. The README's Concepts and
+  Module reference say what there is, and `docs/` has a worked example of each module.
+- **The import paths.** `tutuca` is now the full bundle (`dist/tutuca.full.js`), not
+  `src/tutuca.js`, and the paths beside it are the other bundles: `tutuca/core`, `tutuca/tui`,
+  `tutuca/dev`, `tutuca/lint`, `tutuca/test`, `tutuca/playground` and `tutuca/effect`. Every
+  other path of 1.0.0-beta.6 is gone, with nothing in its place: `tutuca/vdom`,
+  `tutuca/tui/target`, `tutuca/tui/element`, `tutuca/jsast`, `tutuca/llm`, `tutuca/mdast`,
+  `tutuca/ps`, `tutuca/pdf`, `tutuca/docx` (and their `/target`), `tutuca/tree`, `tutuca/meta`,
+  `tutuca/classes`, `tutuca/testing`, `tutuca/pbt`, `tutuca/storybook`, `tutuca/element`,
+  `tutuca/history`, `tutuca/history/bar`, `tutuca/sync`, `tutuca/sync/remote` and
+  `tutuca/sync/automerge`.
+- **The bundles.** `dist/` is `tutuca.<bundle>.js`, each with a `.min.js`, and the chunks they
+  share in `dist/chunks/`: a bundle is its file plus the chunks beside it. The README's Bundles
+  table says what each is for.
+- **Modules as they are written.** `tutuca/src/<module>.js` is a module with its types beside
+  it. The bundles have no types of their own yet. Import from the bundles or from `src/`, not
+  from both: each has its own copy of every class.
+- **Effect.** `tutuca/effect` is new, and imports `effect` (^4.0.0), an optional peer
+  dependency that the app provides.
