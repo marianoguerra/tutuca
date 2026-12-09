@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.0-beta.4
+
+### Fixed
+
+- **A property that already reads what is wanted is still written.** The vdom skipped writing a
+  property the element already read as equal, but a read is not always what was set:
+  `<progress value={0}>` stayed indeterminate (it reads 0 without its attribute), `<meter>` and
+  `<li>` lost a 0, `<img alt="">` lost its alt (decorative, not missing), an `<option>`'s value
+  followed its text, and a progress or meter value clamped to `max` kept the old one when `max`
+  grew. Only `value` on `input`, `textarea` and `select` and `checked` on `input` are still
+  compared with what the element has; any other property is written whenever its vnode changes.
+
 ## 2.0.0-beta.3
 
 ### Changed

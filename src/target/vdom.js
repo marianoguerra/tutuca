@@ -94,9 +94,15 @@ const ATTRIBUTE_ONLY = new Set(
 );
 // The attribute behind a property that isn't named as it is.
 const ATTRIBUTE_NAME = { __proto__: null, className: "class", htmlFor: "for" };
-// Properties the user changes by typing or clicking: what the element has now is what counts,
-// not what the vnode before said.
-const LIVE = new Set(["value", "checked"]);
+// Properties the user changes by typing or clicking, on the elements where they can: what the
+// element has now is what counts, not what the vnode before said. A progress, meter, li or
+// option has a value too, but nobody types into it.
+const LIVE = {
+	__proto__: null,
+	value: new Set(["input", "textarea", "select"]),
+	checked: new Set(["input"]),
+};
+const isLive = (dom, name) => LIVE[name]?.has(dom.localName) === true;
 const isOff = (value) => value === false || value === null || value === undefined;
 const isProperty = (dom, name) =>
 	dom.namespaceURI === HTML_NS && !ATTRIBUTE_ONLY.has(name) && name in dom;
@@ -109,8 +115,12 @@ const setAttr = (dom, name, value) => {
 		const off = typeof has === "boolean" ? false : "";
 		// A property that is text takes text: 5 is "5".
 		const wanted = isOff(value) ? off : typeof has === "string" ? String(value) : value;
-		// Only when it differs: setting an input's value moves its caret to the end.
-		if (has !== wanted) dom[name] = wanted;
+		// Reading the same is not having it: a progress without a value reads 0 and is
+		// indeterminate, an img without alt reads "" and is not decorative. Writing it sets the
+		// attribute. Only a live one is written only when it differs: setting an input's value
+		// moves its caret to the end; and nothing off is written when already so: an iframe's
+		// src set to "" loads.
+		if (has !== wanted || (!isOff(value) && !isLive(dom, name))) dom[name] = wanted;
 		if (isOff(value)) dom.removeAttribute(attribute);
 	} else if (typeof value === "boolean" && name.includes("-")) {
 		// aria-pressed, data-open: there true and false are values to write, "true" and "false".
@@ -123,7 +133,7 @@ const patchAttrs = (dom, oldAttrs, newAttrs) => {
 	for (const name of Object.keys(oldAttrs))
 		if (!Object.hasOwn(newAttrs, name)) setAttr(dom, name, undefined);
 	for (const [name, value] of Object.entries(newAttrs))
-		if (LIVE.has(name) || oldAttrs[name] !== value) setAttr(dom, name, value);
+		if (isLive(dom, name) || oldAttrs[name] !== value) setAttr(dom, name, value);
 };
 
 export const mount = (document, container, children) => {

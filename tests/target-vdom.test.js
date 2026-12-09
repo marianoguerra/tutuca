@@ -315,6 +315,43 @@ test("an attr is set as a property where the element has one of its name", () =>
 	assert.equal(label.hasAttribute("for"), false);
 });
 
+// A property may read what was never set: a default when its attribute is missing, the text of
+// an option, a clamped number. Reading the same is not having it.
+test("a property that already reads what is wanted is still written", () => {
+	const container = makeContainer();
+	const document = container.ownerDocument;
+	const make = (value, alt, max) => [
+		el("progress", { value, max }),
+		el("meter", { value }),
+		el("li", { value }),
+		el("img", { alt }),
+		el("select", {}, [el("option", { value: "Plain" }, [text("Plain")])]),
+	];
+	const first = make(0, "", 1);
+	mount(document, container, first);
+	const [progress, meter, li, img, select] = container.children;
+	const option = select.firstChild;
+	// Without its value a progress is indeterminate; without alt an img is not decorative.
+	assert.equal(progress.getAttribute("value"), "0");
+	assert.equal(progress.position, 0);
+	assert.equal(meter.getAttribute("value"), "0");
+	assert.equal(li.getAttribute("value"), "0");
+	assert.equal(img.getAttribute("alt"), "");
+	assert.equal(option.getAttribute("value"), "Plain");
+	// Its value stays when its text changes: it was set, not read from the text.
+	option.firstChild.data = "Other";
+	assert.equal(option.value, "Plain");
+	// 5 clamped to max reads 1; then 1 is wanted, and when max lets 5 be, it is still 1.
+	const steps = [first, make(5, "", 1), make(1, "", 1), make(1, "", 10)];
+	for (let i = 1; i < steps.length; i++) morph(document, container, steps[i - 1], steps[i]);
+	assert.equal(progress.value, 1);
+	// Off, the attribute goes: indeterminate again.
+	morph(document, container, steps.at(-1), make(null, null, 10));
+	assert.equal(progress.hasAttribute("value"), false);
+	assert.equal(progress.position, -1);
+	assert.equal(img.hasAttribute("alt"), false);
+});
+
 test("some names stay attributes, as do all of an element outside HTML", () => {
 	const container = makeContainer();
 	mount(container.ownerDocument, container, [
