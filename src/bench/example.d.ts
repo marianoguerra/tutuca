@@ -1,6 +1,6 @@
 import type { ComponentScope } from "../component.js";
 import type { LintIssue } from "../extra/lint.js";
-import type { Book, Story, StoryRun } from "../extra/story.js";
+import type { Book, Run, Story } from "../extra/story.js";
 import type { TextTarget } from "../extra/to-html.js";
 import type { HostOptions } from "../host.js";
 import type { AnyInstance } from "../record.js";
@@ -41,7 +41,7 @@ export declare class Example {
 	// Each spec by its name: where a component made in no scope is found.
 	scope: ComponentScope;
 	// Each story that was run, to its run.
-	runs: Map<Story, StoryRun>;
+	runs: Map<Story, Run>;
 	readonly stories: readonly Story[];
 	// What can be shown of it, by name: each story, or the root alone when it has none.
 	readonly titles: string[];
@@ -58,9 +58,9 @@ export declare class Example {
 	// What is wrong in its components and views, found without running them.
 	lint(): LintIssue[];
 	// A story of its book, run once.
-	runOf(story: Story): StoryRun;
+	runOf(story: Story): Run;
 	// Each story of its book, run.
-	runStories(): StoryRun[];
+	runStories(): Run[];
 }
 // The example a module says. One that says none throws, and says how one is said.
 export declare const exampleOf: (module: { default?: unknown }) => Example;

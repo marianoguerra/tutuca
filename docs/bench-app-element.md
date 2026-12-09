@@ -1,4 +1,4 @@
-# playground/app-element
+# bench/app-element
 
 A place in a page that asks for an app: `<tutuca-app>`. Imports nothing.
 
@@ -26,7 +26,7 @@ made in; a place's is answered by the page it is in.
 ```
 
 ```js
-import { APP_WANTED, defineAppElement } from "./playground/app-element.js";
+import { APP_WANTED, defineAppElement } from "./bench/app-element.js";
 import { app } from "./porcelain/app.js";
 
 defineAppElement(window);

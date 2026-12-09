@@ -76,11 +76,14 @@ const makeRoot = () =>
 	counterListSpec.make({ counters: [counterSpec.make(), counterSpec.make({ count: 5 })] });
 
 import {
+	always,
 	book,
 	byAttr,
 	byRole,
 	byText,
+	changes,
 	clicks,
+	has,
 	holds,
 	nth,
 	shows,
@@ -92,6 +95,25 @@ const counter = byAttr("class", /^counter/);
 const inCounter = (index, name) => within(nth(counter, index), byRole("button", name));
 
 export const countersBook = book("Counters", {
+	// What holds of any run, written or not: exploring clicks at random and is held to these.
+	rules: [
+		always(
+			holds(
+				"the total is the sum of the counters",
+				(root) => root.total === root.counters.reduce((sum, one) => sum + one.count, 0),
+			),
+		),
+		always(
+			changes("a click adds or removes one counter, or moves the total by one", (before, after) => {
+				const more = after.counters.length - before.counters.length;
+				return Math.abs(more === 0 ? after.total - before.total : more) === 1;
+			}),
+		),
+	],
+	// Exploring stops where there are more counters than tell anything new.
+	bounds: holds("there are three counters at most", (root) => root.counters.length <= 3),
+	// Every message a counter and the list take is handled by some run.
+	cover: "messages",
 	stories: [
 		story("starts with two, and says their total", {
 			make: makeRoot,
@@ -104,7 +126,7 @@ export const countersBook = book("Counters", {
 				clicks(inCounter(0, "+")),
 				clicks(inCounter(1, "-")),
 				shows(byText("Total: 6")),
-				holds("the first is at two", (root) => root.counters[0].count === 2),
+				has({ counters: [{ count: 2 }, { count: 4 }] }),
 			],
 		}),
 		story("below zero a counter is negative", {
@@ -118,7 +140,7 @@ export const countersBook = book("Counters", {
 				shows(counter, { count: 3 }),
 				clicks(inCounter(0, "remove")),
 				shows(counter, { count: 2 }),
-				holds("the one at five is first now", (root) => root.counters[0].count === 5),
+				has({ counters: [{ count: 5 }, { count: 0 }] }),
 			],
 		}),
 	],

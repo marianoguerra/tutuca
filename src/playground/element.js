@@ -1,23 +1,19 @@
 // An editor beside the app its source gives: `<tutuca-playground src="examples/tour/counter.js">`.
 // It joins what the modules before it are: the files of an example (./sources.js) in an
-// editor, the example they say when they are imported (./example.js), and around both the
-// playground's own app (./ui.js), which shows the example's in a place (./app-element.js).
+// editor, the example they say when they are imported (./example.js), and a bench with that
+// example on it (bench/element's `Stage`), in the playground's own app (./ui.js).
 //
 // What a page has is given: its window, what fetches, what edits. Nothing here reaches for one.
+
+import { APP_WANTED, defineAppElement, placeElementIn } from "../bench/app-element.js";
+import { Stage } from "../bench/element.js";
+import { exampleOf } from "../bench/example.js";
+import { BENCH_TABS, benchScope, benchStyles } from "../bench/ui.js";
 import { app } from "../porcelain/app.js";
 import { message } from "../porcelain/message.js";
 import { path } from "../porcelain/path.js";
-import { APP_WANTED, defineAppElement, placeElementIn } from "./app-element.js";
-import { exampleOf } from "./example.js";
 import { linkSources, loadSources } from "./sources.js";
-import {
-	issueSaid,
-	placeStyles,
-	playgroundSpec,
-	playgroundSpecs,
-	playgroundStyles,
-	storySaid,
-} from "./ui.js";
+import { playgroundSpecs, playgroundStyles } from "./ui.js";
 
 // What a playground edits its files with: an `element` to put in the page, the text of each
 // file by name (`setText`, `textOf`), which one is being edited (`show`), `clear` to drop
@@ -100,11 +96,10 @@ export const definePlaygroundElement = (
 		editor = null;
 		sources = null; // The files as they were fetched: what Reset goes back to.
 		linked = null; // The addresses the example shown was imported from.
-		example = null;
-		// The app in the place, and where each story was left: what a run and a change of story
-		// go on from. `{ title, example, app }`, and by title `{ root, example }`.
-		live = null;
-		left = new Map();
+		// What has the example on it, and shows it: bench/element's. Whether the next run goes on
+		// from where this one was left: not the first, and not one after Reset.
+		stage = null;
+		carries = false;
 		started = 0; // How many runs were started: one that another overtook is left out.
 		loads = 0; // How many loads were started: one that another overtook is left out too.
 		// What is being fetched and run: for whoever waits for it (a test).
@@ -115,18 +110,29 @@ export const definePlaygroundElement = (
 		start() {
 			const document = this.ownerDocument;
 			const style = document.createElement("style");
-			style.textContent = playgroundStyles;
+			style.textContent = `${playgroundStyles}\n${benchStyles}`;
 			const container = this.contain(style);
 			// The editor is the page's: it goes in the slot the playground's view leaves for it.
 			this.editor = editor(document);
 			this.editor.element.slot = "editor";
 			this.editor.onRun = () => this.run();
 			this.append(this.editor.element);
-			const tab = this.getAttribute("tab") ?? "app";
+			// The bench's panel that is open: by its name, and "app" for its stage.
+			const asked = this.getAttribute("tab") ?? "stage";
+			const tab = BENCH_TABS.includes(asked) ? asked : "stage";
+			this.stage = new Stage(window, {
+				live: !this.hasAttribute("paused"),
+				tell: (name, args) => this.ui?.host.send(path("bench"), message(name, args)),
+			});
+			const scope = benchScope(playgroundSpecs);
 			this.ui = app({
-				root: playgroundSpec.make({ tab, isCollapsed: this.hasAttribute("collapsed") }),
+				root: scope.make("Playground", {
+					isCollapsed: this.hasAttribute("collapsed"),
+					bench: scope.make("Bench", { tab }),
+				}),
 				container,
 				specs: playgroundSpecs,
+				asks: this.stage.asks,
 				requestTurn: (run) => window.setTimeout(run, 0),
 				on: {
 					runWanted: () => this.run(),
@@ -134,10 +140,10 @@ export const definePlaygroundElement = (
 					fileOpened: ({ name }) => this.editor.show(name),
 				},
 			});
-			// The place in its view asks: it is answered here, and nowhere further out.
+			// The place in the bench's view asks: it is answered here, and nowhere further out.
 			container.addEventListener(APP_WANTED, (event) => {
 				event.stopPropagation();
-				this.show(event.detail);
+				this.stage?.show(event.detail);
 			});
 			const src = this.getAttribute("src");
 			if (src !== null) void this.load(src);
@@ -150,33 +156,12 @@ export const definePlaygroundElement = (
 			this.editor = null;
 			this.linked?.drop();
 			this.linked = null;
-			this.example = null;
-			this.forget();
+			this.stage.leave();
+			this.stage = null;
 		}
-		// The story the playground's app says is shown, in the place that asks: from where it was
-		// left, by this run or by the one before an edit, and as its story makes it when neither
-		// left it. What carrying it from another run did is told.
-		show(place) {
-			const { example, ui } = this;
-			if (example === null || ui === null) return;
-			this.keep();
-			const title = ui.host.root.shown;
-			const { root, changes } = example.start(title, this.left.get(title) ?? null);
-			// The controls as the page has them, before what the example says of its own.
-			place.addStyles(placeStyles);
-			this.live = { title, example, app: example.show(place, { title, root }) };
-			if (changes.length > 0) this.tell("carried", { changes });
-		}
-		// Where the app in the place is now is where its story was left.
-		keep() {
-			if (this.live === null) return;
-			const { title, example, app } = this.live;
-			this.left.set(title, { root: app.host.root, example });
-		}
-		// Nothing was left anywhere: what is shown next starts as its story makes it.
-		forget() {
-			this.live = null;
-			this.left.clear();
+		// The example on the bench now: null when there is none.
+		get example() {
+			return this.stage?.subject?.example ?? null;
 		}
 		tell(name, args) {
 			this.ui?.host.send(path(), message(name, args));
@@ -205,12 +190,12 @@ export const definePlaygroundElement = (
 			editor.clear();
 			for (const name of sources.names) editor.setText(name, sources.textOf(name));
 			editor.show(sources.names[0]);
-			this.forget();
+			this.carries = false;
 			this.tell("sourced", { files: sources.names });
 			return this.run();
 		}
-		// The files as the editor has them, linked, imported and shown: the example they say,
-		// how its stories went and what lint found. Each story goes on from where it was left.
+		// The files as the editor has them, linked, imported and put on the bench: the example
+		// they say. What was done by hand to the one before goes on from where it was left.
 		// What throws on the way is said instead, and what was shown stays.
 		run() {
 			this.ready = this.runNow();
@@ -229,17 +214,13 @@ export const definePlaygroundElement = (
 				);
 				linked = linkSources(edited, { makeUrl, dropUrl });
 				const example = exampleOf(await importModule(linked.entry));
-				const said = {
-					stories: example.runStories().map(storySaid),
-					issues: example.lint().map(issueSaid),
-					titles: example.titles,
-				};
 				// A run started after this one is the one to show, and one that left the page none.
 				if (number !== this.started || this.ui === null) return linked.drop();
+				this.stage.put(example, { carry: this.carries });
+				this.carries = true;
 				this.linked?.drop();
 				this.linked = linked;
-				this.example = example;
-				this.tell("ran", said);
+				this.tell("ran", {});
 			} catch (error) {
 				linked?.drop();
 				if (number === this.started) this.tell("failed", { why: String(error) });

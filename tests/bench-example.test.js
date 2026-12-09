@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 // biome-ignore lint/correctness/noUnresolvedImports: jsdom uses conditional exports that Node resolves.
 import { JSDOM } from "jsdom";
+import { AppPlace } from "../src/bench/app-element.js";
+import { APP_TITLE, Example, exampleOf } from "../src/bench/example.js";
 import { ComponentScope, ComponentSpec } from "../src/component.js";
 import { TextTarget } from "../src/extra/to-html.js";
 import { MessageHandler } from "../src/handler.js";
-import { AppPlace } from "../src/playground/app-element.js";
-import { APP_TITLE, Example, exampleOf } from "../src/playground/example.js";
 import { component, defineViews } from "../src/porcelain/component.js";
 import { Schema } from "../src/porcelain/schema.js";
 import { book, byRole, byText, clicks, shows, story } from "../src/porcelain/story.js";

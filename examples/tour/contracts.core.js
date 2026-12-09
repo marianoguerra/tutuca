@@ -38,9 +38,26 @@ export const jarView = new Element("section", {}, {}, [
 
 const makeRoot = () => jarSpec.make({ cookies: 4 });
 
-import { book, byRole, byText, clicks, holds, shows, story } from "../../dist/tutuca.test.js";
+import {
+	always,
+	book,
+	byRole,
+	byText,
+	clicks,
+	holds,
+	shows,
+	story,
+} from "../../dist/tutuca.test.js";
 
 export const jarBook = book("Jar", {
+	// What the handlers hold to, said of every run. A click that would break it changes nothing,
+	// so exploring clicks whatever is shown.
+	rules: [
+		always(
+			holds("it has some or none, and they fit", (jar) => jar.cookies >= 0 && jar.cookies <= FITS),
+		),
+	],
+	cover: "messages",
 	stories: [
 		story("cookies are taken and baked", {
 			make: makeRoot,
@@ -49,7 +66,6 @@ export const jarBook = book("Jar", {
 				shows(byText("1 cookies")),
 				clicks(byRole("button", "Bake 2")),
 				shows(byText("3 cookies")),
-				holds("it fits", (jar) => jar.cookies <= FITS),
 			],
 		}),
 		story("it is baked full", {

@@ -26,6 +26,10 @@ export const work = new Ask("work");
 // How long a group may take before it is given up.
 const PATIENCE = 4000;
 
+const fail = (draft) => {
+	draft.state = "failed";
+};
+
 export const jobSpec = new ComponentSpec("Job", {
 	fields: { name: new StringType(), state: new StringType() },
 	on: {
@@ -42,6 +46,9 @@ export const jobSpec = new ComponentSpec("Job", {
 			ok: new MessageHandler((draft) => {
 				draft.state = "done";
 			}),
+			// Work that fails, or that nobody does, is over too: its job waits for nothing more.
+			error: new MessageHandler(fail),
+			unhandled: new MessageHandler(fail),
 		}),
 	],
 });
@@ -139,6 +146,7 @@ const makeRoot = () => {
 };
 
 import {
+	always,
 	answers,
 	asks,
 	book,
@@ -147,16 +155,33 @@ import {
 	clicks,
 	elapses,
 	holds,
+	leadsTo,
 	shows,
 	story,
 } from "../../dist/tutuca.test.js";
 
+// How many jobs are working.
+const working = (root) => root.jobs.filter((job) => job.state === "working").length;
 const outcomeIs = (outcome) =>
 	holds(`it came out ${outcome}`, (root) => root.outcome.startsWith(outcome));
 
 // The stories hold the ask, and answer it themselves.
 export const batchBook = book("Batch", {
 	hold: [work],
+	rules: [
+		// With every answer, stopped or at its time limit.
+		leadsTo(
+			holds("a group is under way", (root) => root.isRunning),
+			holds("it has settled", (root) => root.isIdle),
+		),
+		always(
+			holds(
+				"a job works only in a group, which waits for as many as work",
+				(root) => working(root) === (root.isRunning ? root.open : 0),
+			),
+		),
+	],
+	cover: "messages",
 	stories: [
 		story("starts with every job waiting", {
 			make: makeRoot,

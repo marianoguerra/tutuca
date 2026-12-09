@@ -66,13 +66,17 @@ const makeRoot = () =>
 	});
 
 import {
+	always,
 	book,
 	byRole,
 	byText,
+	canAlways,
 	clicks,
 	holds,
 	nth,
+	presses,
 	shows,
+	showsNo,
 	story,
 	types,
 } from "../../dist/tutuca.test.js";
@@ -80,6 +84,15 @@ import {
 const box = byRole("textbox");
 
 export const deckBook = book("Deck", {
+	// What holds of any run, written or not: exploring clicks and types at random.
+	rules: [
+		// What takes a place takes that one: the deck is never told, and never changes size.
+		always(holds("the deck holds two, whatever each became", (root) => root.items.length === 2)),
+		// From wherever a run is, every form can be saved.
+		canAlways(showsNo(box)),
+	],
+	// Every message a card and a form take is handled by some run.
+	cover: "messages",
 	stories: [
 		story("starts with a card and a form", {
 			make: makeRoot,
@@ -100,8 +113,11 @@ export const deckBook = book("Deck", {
 				clicks(byRole("button", "Save")),
 				shows(byText("Write two")),
 				shows(byRole("button", "Edit"), { count: 2 }),
-				holds("the deck still holds two", (root) => root.items.length === 2),
 			],
+		}),
+		story("Enter saves a form as its button does", {
+			make: makeRoot,
+			acts: [presses(box, "Enter"), showsNo(box), shows(byText("Write a component"))],
 		}),
 	],
 });

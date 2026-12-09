@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import fc from "fast-check";
 import { ComponentScope, ComponentType } from "../src/component.js";
-import { Arbitraries } from "../src/extra/pbt.js";
+import { Choices } from "../src/extra/choice.js";
+import { componentPaths } from "../src/extra/moves.js";
+import { MaxLength, StringType as Text } from "../src/extra/schema.js";
 import { loadRoot, Sync } from "../src/extra/sync.js";
 import { Levels, Plain } from "../src/extra/sync-plain.js";
 import { MemoryRemote, Relay, RemoteEngine } from "../src/extra/sync-remote.js";
+import { Values } from "../src/extra/values.js";
 import { Host } from "../src/host.js";
 import { Message } from "../src/message.js";
 import { IndexStep, Path } from "../src/path.js";
 import { component } from "../src/porcelain/component.js";
 import { Schema } from "../src/porcelain/schema.js";
+import { infoOf } from "../src/record.js";
 import { ArrayType, BooleanType, StringType } from "../src/schema.js";
 
 const todoSpec = component({
@@ -298,42 +301,56 @@ test("detach during a resync gives it up: attached again, the client hears and p
 	assert.deepEqual(b.failed, []);
 });
 
+// What a client may be sent, each with what makes its args from choices.
+const text = (values, choices) => values.value(new Text({ checks: [new MaxLength(6)] }), choices);
+const SENDABLE = [
+	[todoSpec, "rename", (values, choices) => ({ title: text(values, choices) })],
+	[todoSpec, "edit", () => ({})],
+	[listSpec, "add", (values, choices) => ({ title: text(values, choices) })],
+	[listSpec, "remove", (_values, choices) => ({ index: choices.int(0, 3) })],
+];
+// Where a message to the nth component of a spec goes in a root: null when it has none.
+const pathIn = (root, spec, n) => {
+	const paths = componentPaths(root).filter(([, held]) => infoOf(held).isOf(spec));
+	return paths.length === 0 ? null : paths[n % paths.length][0];
+};
+
 test("whatever clients do, at once or not, once it is all through they hold what the remote does", async () => {
-	const arbs = new Arbitraries({
-		fc,
-		scope: new ComponentScope("app"),
-		messageArgs: {
-			Todo: { rename: fc.record({ title: fc.string({ maxLength: 6 }) }), edit: fc.constant({}) },
-			List: {
-				add: fc.record({ title: fc.string({ maxLength: 6 }) }),
-				remove: fc.record({ index: fc.nat({ max: 3 }) }),
-			},
-		},
-	});
-	const step = fc.oneof(
-		fc.record({ client: fc.constantFrom(0, 1, 2), command: arbs.command([todoSpec, listSpec]) }),
-		fc.constant({ settle: true }),
-	);
-	await fc.assert(
-		fc.asyncProperty(fc.array(step, { maxLength: 12 }), async (steps) => {
-			const remote = new MemoryRemote();
-			const clients = [];
-			for (const name of ["a", "b", "c"]) clients.push(await connect(remote, name));
-			for (const s of steps) {
-				if (s.settle) {
-					await settle();
-					continue;
-				}
-				const { host, send } = clients[s.client];
-				const sent = s.command.sendIn(host.root);
-				if (sent !== null) send(sent.path, sent.message.name, sent.message.args);
+	const values = new Values({ scope: new ComponentScope("app") });
+	for (let run = 0; run < 60; run += 1) {
+		const choices = Choices.random(5000 + run);
+		const steps = [];
+		for (let left = choices.int(0, 12); left > 0; left -= 1) {
+			if (choices.pick(5) === 0) {
+				steps.push({ settle: true });
+				continue;
 			}
-			await settle();
-			for (const { host, failed } of clients) {
-				assert.deepEqual(failed, []);
-				assert.deepEqual(plain.project(host.root), remote.relay.value);
+			const [spec, name, args] = choices.of(SENDABLE);
+			steps.push({
+				client: choices.pick(3),
+				spec,
+				name,
+				n: choices.pick(100),
+				args: args(values, choices),
+			});
+		}
+		const remote = new MemoryRemote();
+		const clients = [];
+		for (const name of ["a", "b", "c"]) clients.push(await connect(remote, name));
+		for (const s of steps) {
+			if (s.settle) {
+				await settle();
+				continue;
 			}
-		}),
-		{ numRuns: 60, seed: 5 },
-	);
+			const { host, send } = clients[s.client];
+			const path = pathIn(host.root, s.spec, s.n);
+			if (path !== null) send(path, s.name, s.args);
+		}
+		await settle();
+		const said = `run ${run}: ${JSON.stringify(steps.map(({ spec, ...step }) => ({ ...step, spec: spec?.name })))}`;
+		for (const { host, failed } of clients) {
+			assert.deepEqual(failed, [], said);
+			assert.deepEqual(plain.project(host.root), remote.relay.value, said);
+		}
+	}
 });

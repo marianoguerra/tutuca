@@ -1,8 +1,8 @@
-# playground/example
+# bench/example
 
 What an example says, and what a page that shows it does with it. Imports `record`,
-`component`, `extra/lint`, `extra/sync-versions`, `extra/to-html`, `porcelain/app` and
-`porcelain/component`.
+`component`, `extra/environment`, `extra/lint`, `extra/sync-versions`, `extra/to-html`,
+`porcelain/app` and `porcelain/component`.
 
 An example is a module whose default export is what [`app()`](porcelain-app.md) takes, except
 where:
@@ -38,19 +38,19 @@ plus, the todo already added. An example with no stories is shown from its `root
 - **`example.start(title, from)`** gives what a title is shown from, `{ root, changes }`. See
   [Carrying](#carrying).
 - **`example.show(place, { title, root })`** shows a title in a place
-  ([`playground/app-element`](playground-app-element.md)), with the example's styles, and gives
+  ([`bench/app-element`](bench-app-element.md)), with the example's styles, and gives
   what `app()` gave. It starts from `root` when one is given, and from `make(title)` when not.
   The `on` of the story, or of its book, is the host's too, over the example's own.
 - **`example.target()`** gives a target with the views the specs were written with for a page,
   which shows nothing a page does (a [`TextTarget`](extra-to-html.md) named `"dom"`).
 - **`example.lint()`** gives what [`extra/lint`](extra-lint.md) finds wrong in its components
   and views, without running them.
-- **`example.runStories()`** gives a `StoryRun` for each story of its book, and none when it
+- **`example.runStories()`** gives a `Run` for each story of its book, and none when it
   has no book. Each is run once (`example.runOf(story)`), with the example's views, unless the
   story or the book says what shows it. What a run left waiting is given up.
 
 ```js
-import { exampleOf } from "./playground/example.js";
+import { exampleOf } from "./bench/example.js";
 
 const example = exampleOf(await import("./examples/tour/counter.js"));
 example.lint(); // []

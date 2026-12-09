@@ -104,13 +104,21 @@ test("a playground fetches its example, puts it in the editor, and shows its app
 	assert.ok(element.shadowRoot.querySelector('slot[name="editor"]'));
 	assert.equal(buttonCalled(element, "counter.js").className, "file open");
 	const place = shownApp(element);
-	assert.equal(place.getAttribute("name"), "run 1: plus adds one");
+	assert.equal(place.getAttribute("name"), "stage 1");
 	assert.equal(place.shadowRoot.querySelector("span").textContent, "0");
 	click(window, place.shadowRoot.querySelector("button"));
 	assert.equal(place.shadowRoot.querySelector("span").textContent, "1");
 	assert.equal(made.get(element.linked.entry), "count by 1");
+	// What is around it is the bench's: the stories as they ran, and what was done by hand.
+	await settled(element);
 	assert.ok(buttonCalled(element, "Stories 2/2"));
-	assert.deepEqual(element.ui.host.root.titles, TITLES);
+	const { bench } = element.ui.host.root;
+	assert.deepEqual(bench.titles, TITLES);
+	assert.equal(bench.level, "dom");
+	assert.deepEqual(
+		bench.acts.map((act) => act.text),
+		['1. shows the text "0"', "2. sends inc at ·"],
+	);
 });
 
 test("an edit is run: the app of the text as it is now, and the addresses of the run before given back", async () => {
@@ -121,7 +129,7 @@ test("an edit is run: the app of the text as it is now, and the addresses of the
 	click(window, buttonCalled(element, "Run"));
 	await settled(element);
 	const place = shownApp(element);
-	assert.equal(place.getAttribute("name"), "run 2: plus adds one");
+	assert.equal(place.getAttribute("name"), "stage 2");
 	click(window, place.shadowRoot.querySelector("button"));
 	assert.equal(place.shadowRoot.querySelector("span").textContent, "5");
 	assert.deepEqual(dropped, [first]);
@@ -150,10 +158,11 @@ test("a source that fails says why, what was shown stays, and the next good run 
 test("lint and the stories are said in the tabs", async () => {
 	const { document } = pageWith("count bad");
 	const element = await playgroundIn(document, 'src="examples/counter.js" tab="lint"');
-	assert.equal(element.ui.host.root.tab, "lint");
-	assert.ok(element.ui.host.root.issues.length > 0);
-	assert.ok(buttonCalled(element, `Lint ${element.ui.host.root.issues.length}`));
-	assert.equal(element.shadowRoot.querySelector(".panel.app").hidden, true);
+	const { bench } = element.ui.host.root;
+	assert.equal(bench.tab, "lint");
+	assert.ok(bench.issues.length > 0);
+	assert.ok(buttonCalled(element, `Lint ${bench.issues.length}`));
+	assert.equal(element.shadowRoot.querySelector(".panel.stage").hidden, true);
 	assert.equal(element.shadowRoot.querySelector(".panel.lint").hidden, false);
 });
 
@@ -164,7 +173,7 @@ test("reset goes back to the files as they were fetched", async () => {
 	click(window, buttonCalled(element, "Reset"));
 	await settled(element);
 	assert.equal(element.editor.textOf("counter.js"), "count by 1");
-	assert.equal(shownApp(element).getAttribute("name"), "run 2: plus adds one");
+	assert.equal(shownApp(element).getAttribute("name"), "stage 2");
 });
 
 const countShown = (element) => shownApp(element).shadowRoot.querySelector("span").textContent;
@@ -232,26 +241,57 @@ test("reset starts each story again", async () => {
 	assert.equal(countShown(element), "0");
 });
 
-test("another story is picked and shown, and each is found where it was left", async () => {
+test("another story is picked and put on the bench, from its start", async () => {
 	const { window, document } = pageWith("count by 1");
 	const element = await playgroundIn(document);
 	plus(window, element);
-	const first = shownApp(element).place.app;
+	const place = shownApp(element);
+	const first = place.place.app;
 	await pick(window, element, "starts at seven");
-	assert.equal(shownApp(element).getAttribute("name"), "run 1: starts at seven");
+	// It is shown in the same place, by another run: the one before is over.
+	assert.equal(shownApp(element), place);
 	assert.equal(first.host.isStopped, true);
 	assert.equal(countShown(element), "7");
 	plus(window, element);
-	await pick(window, element, "plus adds one");
-	assert.equal(countShown(element), "1");
-	// A run keeps the story shown, and where the other was left for when it is picked.
-	await runWith(element, "count by 2");
-	assert.equal(shownApp(element).getAttribute("name"), "run 2: plus adds one");
-	assert.equal(countShown(element), "1");
-	await pick(window, element, "starts at seven");
 	assert.equal(countShown(element), "8");
+	await pick(window, element, "plus adds one");
+	assert.equal(countShown(element), "0");
+	// A run keeps the story shown: untouched, it starts as the new source says.
+	await pick(window, element, "starts at seven");
+	await runWith(element, "count by 2");
+	assert.equal(element.ui.host.root.bench.shown, "starts at seven");
+	assert.equal(countShown(element), "7");
 	plus(window, element);
-	assert.equal(countShown(element), "10");
+	assert.equal(countShown(element), "9");
+});
+
+test("what was done is stepped back through, and forwards again", async () => {
+	const { window, document } = pageWith("count by 1");
+	const element = await playgroundIn(document);
+	plus(window, element);
+	plus(window, element);
+	await settled(element);
+	assert.equal(countShown(element), "2");
+	click(window, buttonCalled(element, "◀"));
+	await settled(element);
+	assert.equal(countShown(element), "1");
+	assert.equal(element.ui.host.root.bench.cursor, 2);
+	click(window, buttonCalled(element, "⏮"));
+	await settled(element);
+	assert.equal(countShown(element), "0");
+	click(window, buttonCalled(element, "⏭"));
+	await settled(element);
+	assert.equal(countShown(element), "2");
+	// What is done after going back takes the place of what was after it.
+	click(window, buttonCalled(element, "◀"));
+	await settled(element);
+	plus(window, element);
+	await settled(element);
+	assert.deepEqual(
+		element.ui.host.root.bench.acts.map((act) => act.outcome),
+		["ok", "ok", "ok"],
+	);
+	assert.equal(countShown(element), "2");
 });
 
 test("an example that can't be fetched says so", async () => {
@@ -335,5 +375,5 @@ test("another editor is used when one is given", async () => {
 	assert.deepEqual(shown, ["counter.js"]);
 	element.editor.onRun();
 	await settled(element);
-	assert.equal(shownApp(element).getAttribute("name"), "run 2: plus adds one");
+	assert.equal(shownApp(element).getAttribute("name"), "stage 2");
 });

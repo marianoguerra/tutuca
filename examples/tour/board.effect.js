@@ -76,15 +76,49 @@ const makeRoot = () =>
 		],
 	});
 
-import { book, byRole, holds, sends, shows, story, within } from "../../dist/tutuca.test.js";
+import {
+	always,
+	book,
+	byRole,
+	holds,
+	move,
+	sends,
+	shows,
+	story,
+	within,
+} from "../../dist/tutuca.test.js";
 
 // A drop as a list hears it: where it landed is read from a page, so a story says it.
 const cardDrag = (list, card) =>
 	new Drag(path(index("lists", list), index("cards", card)), "card", null);
 const dropOn = (list, drag, at) => sends("dropped", { drag, at }, path(index("lists", list)));
 const cardsOf = (root, list) => root.lists[list].cards.join(", ");
+// Every card there is, whichever list holds it.
+const everyCard = (root) =>
+	root.lists
+		.flatMap((list) => list.cards)
+		.sort()
+		.join(", ");
 
 export const boardBook = book("Board", {
+	// A drop moves a card: none is lost, and none is there twice.
+	rules: [
+		always(
+			holds("every card is in one list, once", (root) => everyCard(root) === everyCard(makeRoot())),
+		),
+	],
+	// Exploring is told what a drop is: any card, before any card of any list or after its last.
+	moves: [
+		move("any card is dropped anywhere", ({ root }, choices) => {
+			const drags = root.lists.flatMap((list, at) =>
+				list.cards.map((_, card) => cardDrag(at, card)),
+			);
+			const to = choices.int(0, root.lists.length - 1);
+			return dropOn(to, choices.of(drags), choices.int(0, root.lists[to].cards.length));
+		}),
+	],
+	// Every message a list and the board take is handled by some run.
+	cover: "messages",
 	stories: [
 		story("a card is dragged to another list", {
 			make: makeRoot,

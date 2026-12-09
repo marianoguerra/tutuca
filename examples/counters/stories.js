@@ -1,10 +1,12 @@
 // The counters, as stories: where they start and what is done to them. They name what is
 // shown as whoever uses it would, so the same ones run with the page's views and the terminal's.
 import {
+	always,
 	book,
 	byAttr,
 	byRole,
 	byText,
+	changes,
 	clicks,
 	holds,
 	nth,
@@ -18,6 +20,29 @@ const counter = byAttr("class", /^counter/);
 const inCounter = (index, name) => within(nth(counter, index), byRole("button", name));
 
 export const countersBook = book("Counters", {
+	// What holds whatever is done, by a story or by a run nobody wrote: what can be clicked is
+	// clicked at random, and each run is held to these.
+	rules: [
+		always(
+			holds(
+				"the total is the sum of the counters",
+				(root) => root.total === root.counters.reduce((sum, one) => sum + one.count, 0),
+			),
+		),
+		always(
+			changes(
+				"a click changes one counter by one, or adds or removes one",
+				(before, after) =>
+					Math.abs(after.counters.length - before.counters.length) <= 1 &&
+					(after.counters.length !== before.counters.length ||
+						Math.abs(after.total - before.total) <= 1),
+			),
+		),
+	],
+	// Exploring stops where there are more counters than tell anything new.
+	bounds: holds("there are four counters at most", (root) => root.counters.length <= 4),
+	// Every message a counter and the list take is handled by some run.
+	cover: "messages",
 	stories: [
 		story("starts with two, and says their total", {
 			make: () => makeRoot(),

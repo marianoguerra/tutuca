@@ -59,12 +59,16 @@ export const tableSpec = component({
 const makeRoot = () => tableSpec.make({ dice: [1, 2, 3].map((value) => dieSpec.make({ value })) });
 
 import {
+	always,
+	arrives,
 	book,
 	byAttr,
 	byRole,
 	clicks,
+	has,
 	holds,
 	nth,
+	onlyAfter,
 	receives,
 	shows,
 	story,
@@ -74,10 +78,25 @@ const die = byAttr("class", "die");
 const rolled = (root) => root.dice.map((one) => one.value).join();
 
 export const tableBook = book("Table", {
+	// What holds of any run, written or not: exploring clicks at random and is held to these.
+	rules: [
+		always(
+			holds("every die shows one to six", (root) =>
+				root.dice.every((one) => one.value >= 1 && one.value <= 6),
+			),
+		),
+		// A reply goes to who told the die to roll: the table hears none it didn't ask for.
+		onlyAfter(
+			holds("the table heard something", (root) => root.heard.length > 0),
+			arrives("rollAll"),
+		),
+	],
+	// Every message a die and the table take is handled by some run.
+	cover: "messages",
 	stories: [
 		story("starts with three dice and nothing heard", {
 			make: makeRoot,
-			acts: [shows(die, { count: 3 }), holds("nothing heard", (root) => root.heard.length === 0)],
+			acts: [shows(die, { count: 3 }), has({ heard: [] })],
 		}),
 		story("told to roll by the table, each die replies to the table", {
 			make: makeRoot,
@@ -88,11 +107,7 @@ export const tableBook = book("Table", {
 		}),
 		story("clicked, a die replies to the host", {
 			make: makeRoot,
-			acts: [
-				clicks(nth(die, 0)),
-				receives("rolled"),
-				holds("the table heard nothing", (root) => root.heard.length === 0),
-			],
+			acts: [clicks(nth(die, 0)), receives("rolled"), has({ heard: [] })],
 		}),
 	],
 });

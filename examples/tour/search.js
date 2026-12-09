@@ -22,6 +22,8 @@ export const searchSpec = component({
 		status: Schema.String,
 	}),
 	messages: Msg,
+	// The ask it uses: what it is answered with is held to what the ask says comes of it.
+	uses: { search },
 }).make({
 	on: {
 		type: (draft, { text }, context) => {
@@ -61,6 +63,9 @@ export const searchSpec = component({
 });
 
 const DRINKS = ["Assam tea", "Earl Grey tea", "Green tea", "Espresso", "Flat white", "Cold brew"];
+// Those a query matches.
+const matching = (query) =>
+	DRINKS.filter((drink) => drink.toLowerCase().includes(query.toLowerCase()));
 
 // The scope the search is made in, and who answers its ask there. "slow" takes longer than
 // the search waits; "fail" is an error.
@@ -72,7 +77,7 @@ export const makeScope = () => {
 		({ query }, { signal }) =>
 			new Promise((resolve, reject) => {
 				const lower = query.toLowerCase();
-				const found = { matches: DRINKS.filter((drink) => drink.toLowerCase().includes(lower)) };
+				const found = { matches: matching(query) };
 				const timer =
 					lower === "fail"
 						? setTimeout(() => reject(new Error("The list is closed")), 300)
@@ -85,23 +90,57 @@ export const makeScope = () => {
 };
 
 import {
+	always,
 	answers,
+	anyEvent,
+	anyTimer,
 	asks,
 	book,
 	byPlaceholder,
 	byRole,
 	byText,
 	elapses,
+	holds,
+	leadsTo,
+	move,
 	shows,
 	story,
 	types,
+	when,
 } from "../../dist/tutuca.test.js";
 
 const box = byPlaceholder("Search the drinks");
 
+// A search is under way, or none is.
+const searching = holds("it is searching", (root) => root.status === "Searching…");
+const ended = holds("no search is under way", (root) => root.status !== "Searching…");
+
 // The story holds the ask, and answers it itself.
 export const searchBook = book("Search", {
 	hold: [search],
+	rules: [
+		// With an answer, with an error or at its time limit.
+		leadsTo(searching, ended),
+		always(
+			holds("what is listed matches what is typed", (root) =>
+				root.matches.every((match) => matching(root.query).includes(match)),
+			),
+		),
+	],
+	// Exploring types once a search has ended, as who types on is asked anew and never
+	// answered. It answers what was asked as the list would, or with an error.
+	moves: [
+		when(ended, anyEvent()),
+		move("the list answers", (driver, choices) => {
+			const [asked] = driver.asked;
+			if (asked === undefined) return null;
+			return choices.bool()
+				? answers(search).error(new Error("The list is closed"))
+				: answers(search).ok({ matches: matching(asked.args.query) });
+		}),
+		anyTimer(),
+	],
+	cover: "messages",
 	stories: [
 		story("typing asks, and the answer is shown", {
 			make: () => makeScope().make(searchSpec),

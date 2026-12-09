@@ -5,7 +5,7 @@ What a spec says, read in one place. Imports `extra/schema`.
 A spec says a lot of itself: what it holds, the messages it takes and those it notifies with,
 its queries, what it needs from others, what always holds of it. `describe(spec)` gives all of
 it as data, with no state, to whoever shows a component, checks one against another or makes
-values for it. It is what `extra/interface` compares and what `extra/pbt` makes messages from.
+values for it. It is what `extra/interface` compares and what `extra/moves` makes messages from.
 
 - **`describe(spec)`** gives:
 

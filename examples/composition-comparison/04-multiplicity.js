@@ -80,10 +80,12 @@ export const listSpec = component({
 const makeRoot = () => listSpec.make({ howMany: counterSpec.make({ label: "how many" }) });
 
 import {
+	always,
 	book,
 	byAttr,
 	byRole,
 	byText,
+	changes,
 	clicks,
 	holds,
 	nth,
@@ -96,6 +98,36 @@ const plus = (index) => nth(byRole("button", "+"), index);
 const minus = (index) => nth(byRole("button", "-"), index);
 
 export const listBook = book("CounterList", {
+	// What multiplicity means, of any run: there is a counter for each one shown, and one that
+	// isn't shown is kept as it was.
+	rules: [
+		always(
+			holds(
+				"there is a counter for each one shown",
+				(root) => root.others.length >= root.howMany.count,
+			),
+		),
+		always(
+			changes("one counter is made at most, and none is taken out", (before, after) => {
+				const made = after.others.length - before.others.length;
+				return made === 0 || made === 1;
+			}),
+		),
+		always(
+			changes("a counter that isn't shown keeps what it is at", (before, after) =>
+				before.others.every(
+					(one, index) => index < before.howMany.count || after.others[index].count === one.count,
+				),
+			),
+		),
+	],
+	// Exploring stops at two counters, each close to zero: more of them tell nothing new.
+	bounds: holds(
+		"how many is within two of zero, and the others within one",
+		(root) =>
+			Math.abs(root.howMany.count) <= 2 && root.others.every((one) => Math.abs(one.count) <= 1),
+	),
+	cover: "messages",
 	stories: [
 		story("starts with none but how many", {
 			make: makeRoot,

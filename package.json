@@ -78,7 +78,6 @@
 		"codemirror": "^6.0.2",
 		"effect": "^4.1.7",
 		"esbuild": "^0.28.2",
-		"fast-check": "^4.11.0",
 		"http-server": "^14.1.1",
 		"immer": "11.2.10",
 		"jsdom": "^31.0.1",

@@ -8,6 +8,7 @@
 // its stories, as its acts leave it, and the `root` when it has none: a `root` is what `app()`
 // starts with, and what an example with stories may leave out.
 import { ComponentScope } from "../component.js";
+import { Tree } from "../extra/environment.js";
 import { lint } from "../extra/lint.js";
 import { carry, Fitting, FittingPlain, isUnknown, specOfRef } from "../extra/sync-versions.js";
 import { TextTarget } from "../extra/to-html.js";
@@ -125,12 +126,12 @@ export class Example {
 			};
 		}
 	}
-	// A title's app, shown in a place (playground/app-element): from `root` when one is given,
-	// and from what the title makes when not. A story's `on`, or its book's, is the host's too.
+	// A title's app, shown in a place (bench/app-element): from `root` when one is given,
+	// and from what the title makes when not. Its book's `on` is the host's too.
 	show(place, { title = this.titles[0], root = this.make(title) } = {}) {
 		const { specs, views, hostOptions } = this;
 		const story = this.storyOf(title);
-		const on = { ...hostOptions.on, ...(story?.on ?? story?.book?.on) };
+		const on = { ...hostOptions.on, ...story?.book?.names?.on };
 		if (this.styles !== "") place.addStyles(this.styles);
 		return place.show(app({ ...hostOptions, on, root, specs, views, container: place.container }));
 	}
@@ -145,12 +146,12 @@ export class Example {
 	lint() {
 		return lint(this.target());
 	}
-	// A story of its book, run once: with the example's views, unless the story or the book
-	// says what shows it. What the run left waiting is given up.
+	// A story of its book, run once: with the example's views, unless the book says what
+	// shows it. What the run left waiting is given up.
 	runOf(story) {
 		if (!this.runs.has(story)) {
-			const staged = story.target ?? this.book.target;
-			const run = story.run(staged === null ? { target: () => this.target() } : {});
+			const staged = this.book.names?.target ?? null;
+			const run = story.run(staged === null ? { environment: new Tree(() => this.target()) } : {});
 			run.driver.stop();
 			this.runs.set(story, run);
 		}

@@ -35,7 +35,7 @@ the rules are said and what each did is told:
   with a default made in the scope of the component its field is in (the fitting's when not
   said); what the three above are made of. `fitting.find(ref)` is where it finds a ref's spec: a
   subclass may look further than the scope, and `rebuild` and `carry` take one as their
-  `fitting`, with the plain it writes with. `playground/example` carries a root across an
+  `fitting`, with the plain it writes with. `bench/example` carries a root across an
   edit that way: its components are made in no scope, so its plain writes each down by its
   name among the example's specs and its fitting finds it by that name.
 

@@ -156,7 +156,8 @@ app({
 | Utilities | `src/util/` | Built on the modules: walking a view without evaluating it, a stylesheet from the class names views use, locators for finding things in a tree. |
 | Extras | `src/extra/` | What an app may want and the core doesn't need: a complete schema, contracts and invariants, sync (local storage, a relay, Automerge), history, linting, caches, and a test driver with stories and property-based testing. |
 | Porcelain | `src/porcelain/` | The short syntax: `Schema.String`, `send("add")`, `html.tags`, `component({ name, model }).make({ on, view })`, `app(...)`. Each view, path and type function gives exactly what the matching class gives with `new`. |
-| Playground | `src/playground/` | A page that shows an app and its source: `<tutuca-app>`, a place that asks for an app, and `<tutuca-playground>`, an editor beside the app its source gives, with its stories and what lint finds. |
+| Bench | `src/bench/` | Components that host an example live: `<tutuca-app>`, a place that asks for an app, `<tutuca-bench>`, the example with its stories stepped through, its state, its asks and its time by hand, exploring and lint, and `<tutuca-storybook>`, one of many. It runs in memory too, with no page. |
+| Playground | `src/playground/` | `<tutuca-playground>`: a bench, and an editor of its source beside it. |
 | Effect | `src/effect/` | The same components written with [Effect](https://effect.website/)'s schemas, and asks answered by Effect services: `toType`, `component`, `messages`, `ask`, `uses`, `answer`, `app`. Tutuca's own types are written as Effect's are, so this layer is thin, and it is the only one that imports something that isn't Tutuca's. |
 
 Its properties:
@@ -234,7 +235,7 @@ with immer included, and each with its types beside it (`.d.ts`). `dist/` is not
 | `tutuca.dev.js` | checks, the checking cache, the path tree | beside full or tui, while developing |
 | `tutuca.lint.js` | `lint` | beside full or tui |
 | `tutuca.test.js` | the driver, stories, property-based testing, a seeded world, locators | beside full or tui, in tests |
-| `tutuca.playground.js` | `<tutuca-app>` and `<tutuca-playground>`, and what they are made of | beside full, in a page that shows an app and its source |
+| `tutuca.playground.js` | `<tutuca-app>`, `<tutuca-bench>`, `<tutuca-storybook>` and `<tutuca-playground>`, and what they are made of: the bench and what stories and exploring need | beside full, in a page that shows an example live, with or without its source |
 | `tutuca.effect.js` | components written with Effect's schemas and asks answered by Effect services | beside full, in a page that uses Effect. Effect isn't in it: it imports `"effect"`, which the page provides (an import map, or a bundler), so the schemas and layers the page writes are made with the same one. The landing page names `dist/effect.js`, which `npm run dist` bundles for the examples, in its import map |
 
 Code shared by two bundles is in `dist/chunks/`, so any combination loads one copy of each
@@ -289,24 +290,49 @@ provides, and `app` doesn't compile until its layer provides every one.
 
 ### Testing an app
 
-A story says where something starts and what is done to it, as data. It runs with no browser,
-against any target's views:
+A story says where something starts, what is done to it and what holds, as data. A book holds
+stories and the rules that hold over every run. It runs with no browser and no DOM, against
+any target's views:
 
 ```js
 import { defineViews, TextTarget } from "./dist/tutuca.full.js";
-import { byRole, byText, clicks, shows, story } from "./dist/tutuca.test.js";
+import {
+	always, book, byRole, byText, check, clicks, holds, shows, story,
+} from "./dist/tutuca.test.js";
 
-const plusAddsOne = story("plus adds one", {
-	make: () => counterSpec.make(),
-	acts: [clicks(byRole("button", "+")), shows(byText("1"))],
+const counterBook = book("Counter", {
+	target: () => defineViews(new TextTarget("dom"), counterSpec),
+	stories: [
+		story("plus adds one", {
+			make: () => counterSpec.make(),
+			acts: [clicks(byRole("button", "+")), shows(byText("1"))],
+		}),
+	],
+	rules: [always(holds("it is never below zero", (root) => root.count >= 0))],
 });
 
-plusAddsOne.check({ target: () => defineViews(new TextTarget("dom"), counterSpec) });
+const report = check(counterBook, { explore: { random: true, exhaustive: true } });
+console.log(String(report));
+// Counter: broken, at tree
+//   ✓ plus adds one
+//   random: 14 runs, then
+//   Counter › explored
+//     1. fires click on the text "-": failed: always holds: it is never below zero: it doesn't hold
+//   exhaustive: 2 states, then
+//   Counter › explored
+//     1. fires click on the text "-": failed: always holds: it is never below zero: it doesn't hold
 ```
 
-See [docs/porcelain-story.md](docs/porcelain-story.md) for stories,
-[docs/extra-driver.md](docs/extra-driver.md) for driving a host by hand,
-[docs/extra-pbt.md](docs/extra-pbt.md) for property-based tests with fast-check, and
+The stories are runs somebody wrote. Exploring makes others from what is shown (what can be
+clicked, typed and answered), at random and every way, and checks them by the same rules:
+what it finds is the shortest run that breaks one, written as a story. What needs a page
+(focus, layout) is said by the act that needs it, and is left out, saying so, where there is
+none.
+
+See [docs/porcelain-story.md](docs/porcelain-story.md) for writing stories,
+[docs/extra-story.md](docs/extra-story.md) for acts, claims and rules,
+[docs/extra-explore.md](docs/extra-explore.md) for exploring a book and what is covered,
+[docs/extra-driver.md](docs/extra-driver.md) for driving a host by hand, and
 [docs/extra-lint.md](docs/extra-lint.md) for finding mistakes in components and views without
 running them.
 
@@ -324,7 +350,8 @@ the tour's examples (`examples/playground/tour.js`).
 
 | Example | Run | What it is |
 |---|---|---|
-| playground | `just example playground` | the examples of the landing page (`examples/tour/`), each beside its source in an editor, with its stories as they ran and what lint finds |
+| playground | `just example playground` | the examples of the landing page (`examples/tour/`), each beside its source in an editor, on a bench: its stories stepped through, its state, exploring and what lint finds |
+| storybook | `just example storybook` | the books of the examples, each on a bench when it is opened |
 | compare | `just example compare` | the same examples three ways, side by side: with the core alone, with the extras, and with Effect |
 | counters | `just example counters`, `just tui counters` | a list of counters |
 | margaui | `just example margaui` | the counters with other views, styled by the CSS margaui generates for the class names in them |
@@ -337,6 +364,7 @@ What each one demonstrates:
 | Example | Shows |
 |---|---|
 | playground | `<tutuca-playground>` given CodeMirror as its editor; an example as a module that says what `app()` takes |
+| storybook | `<tutuca-storybook>` with a link for each book; what is done on the stage recorded as acts, asks answered by hand, exploring |
 | tour | one thing each, in the order `index.html` tells them: a component; a component becomes another; components in a component; events as messages; a reply; drag and drop; an ask; a task group; two views of one component; contracts. Each is written three ways: `<name>.js` with the extras and the short syntax, `<name>.core.js` with the core's classes alone (its views given to the target with `views`; its stories are written with the test bundle, and the board's make the full bundle's `Drag`), and `<name>.effect.js` with Effect's schemas, the same but for its imports (and the search's ask answered by an Effect service) |
 | compare | the tour's three ways side by side, each in a playground |
 | counters | `notify`, `sourceStep`, `RenderEach` |
@@ -415,8 +443,8 @@ counts of each layer's code, types, docs and tests.
 | Path | Contents |
 |---|---|
 | `src/<module>.js`, `.d.ts` | a core module and its types |
-| `src/target/`, `src/util/`, `src/extra/`, `src/porcelain/`, `src/playground/`, `src/effect/` | the other layers, one file per module, each with its `.d.ts` |
-| `docs/<module>.md` | a module's worked example; other layers are prefixed: `target-`, `util-`, `extra-`, `porcelain-`, `playground-`, `effect-` |
+| `src/target/`, `src/util/`, `src/extra/`, `src/porcelain/`, `src/bench/`, `src/playground/`, `src/effect/` | the other layers, one file per module, each with its `.d.ts` |
+| `docs/<module>.md` | a module's worked example; other layers are prefixed: `target-`, `util-`, `extra-`, `porcelain-`, `bench-`, `playground-`, `effect-` |
 | `tests/<module>.test.js` | a module's tests, prefixed the same way |
 | `entries/` | what each bundle exports |
 | `examples/` | the example apps and their tests |
@@ -461,8 +489,8 @@ bundles of `dist/` (`files`), and what it is imported by is `exports`:
 - **Imports.** `tests/imports.test.js` holds the table of what each module imports, and holds
   to it the [Module reference](#module-reference) and the "Imports" sentence of each module's
   doc: a new import is added in the three. No module imports a utility or an extra, and nothing
-  before `src/porcelain/` imports porcelain: the playground, which comes after it, is written
-  as an app and does. Tests may use any earlier module, any extra and
+  before `src/porcelain/` imports porcelain: the bench and the playground, which come after
+  it, are written as apps and do. Tests may use any earlier module, any extra and
   the porcelain. The tables are about what runs: a `.d.ts` may name a type from any module.
 - **Types.** `tests/declarations.test.js` checks that each `.js` exports exactly what its
   `.d.ts` declares and that classes have the declared members, and set the declared fields. `tests/usage.test.ts` checks
@@ -769,9 +797,14 @@ In reading order.
 | Extra | What it is | Imports |
 |---|---|---|
 | [`extra/seeded`](docs/extra-seeded.md) | `Seeded`: a clock, ids and numbers that are the same every run | none |
-| [`extra/driver`](docs/extra-driver.md) | `Driver`: a host and what it is given, joined for a test. Nothing runs later, time passes when told, asks are held until answered, events are fired through the tree, and what goes wrong is kept. `DrivenHost`, `HeldAskTask`, `nameOfAsk` | `message`, `node`, `path`, `record`, `tasks`, `extra/checks`, `extra/host`, `extra/lint`, `extra/seeded` |
-| [`extra/pbt`](docs/extra-pbt.md) | `Arbitraries`, `MessageCommand`, `componentPaths`, `PropertyBroken`: values, instances and messages made from what the components say they take (fast-check is passed in); `neverBreaks`, `isDeterministic` | `message`, `path`, `record`, `extra/component`, `extra/describe`, `extra/driver`, `extra/sync-plain` |
-| [`extra/story`](docs/extra-story.md) | `Story`, `Book`, `StoryRun`, `ActResult`; `Act`: `Sends`, `Applies`, `Fires`, `Answers`, `Elapses`, `Inside`, `Shows`, `ShowsNo`, `Holds`, `Receives`, `Asks`: where something starts and what is done to it, as data, run in a test | `node`, `path`, `util/find`, `extra/driver` |
+| [`extra/choice`](docs/extra-choice.md) | `Choices`: what a run chose, as a list of numbers, from a seed or from a list. `trial` (many runs, the first failure made simple), `mustHold`, `shrink`, `every` (every way a body can choose), `Discard`, `Failure` | `extra/seeded` |
+| [`extra/values`](docs/extra-values.md) | `Values`: a value of a type and an instance of a spec, made from choices as the components say what they take; `"small"` to go through every one, `"wide"` at random | `extra/choice`, `extra/component` |
+| [`extra/vocabulary`](docs/extra-vocabulary.md) | `Vocabulary`, `Kind`: classes said once (a name, the type of each field) go to plain data and back, and to a component that shows and edits them and back. `isA`, `listOf`, `orNull`, `DATA` | `component`, `record`, `extra/component`, `extra/schema`, `extra/sync-plain` |
+| [`extra/environment`](docs/extra-environment.md) | `Memory`, `Tree`, `Dom`, `Browser`: what a run is shown on, as one level; `LEVELS`, `reaches` | none |
+| [`extra/driver`](docs/extra-driver.md) | `Driver`: a host and what it is given, joined for a test. Nothing runs later, time passes when told, asks are held until answered, events are fired through the tree, and what goes wrong is kept. `signature()` tells its state from another. `DrivenHost`, `HeldAskTask`, `nameOfAsk` | `message`, `node`, `path`, `record`, `tasks`, `extra/component`, `extra/checks`, `extra/environment`, `extra/host`, `extra/lint`, `extra/seeded` |
+| [`extra/story`](docs/extra-story.md) | `Story`, `Book`, `Names`, `Run`, `Session`, `ActResult`: where something starts, what is done to it and what holds of it, as data. Actions (`Sends`, `Applies`, `Fires`, `Answers`, `Elapses`), claims (`Shows`, `ShowsNo`, `Has`, `Queries`, `Holds`, `Changes`, `Receives`, `Asks`, `Arrives`) and rules over a run (`Always`, `Never`, `LeadsTo`, `OnlyAfter`, `CanAlways`, `Agrees`, `Handled`, `EndsClean`) | `message`, `node`, `path`, `record`, `target/drag`, `util/find`, `extra/driver`, `extra/environment`, `extra/host`, `extra/schema`, `extra/sync-plain`, `extra/vocabulary` |
+| [`extra/moves`](docs/extra-moves.md) | What can be done next from where a driver is, chosen with choices: `Messages`, `Events` (on what is shown), `Answering`, `Time`, `Weighted`, `When`, `NamedMove`; `movesAt`, `componentPaths` | `message`, `node`, `path`, `record`, `util/find`, `extra/describe`, `extra/schema`, `extra/story`, `extra/vocabulary` |
+| [`extra/explore`](docs/extra-explore.md) | `check(book)` and `Explorer`: a book's rules tried on runs nobody wrote, at random (the first failure made simple), every way (the nearest failure first) and from anywhere; `Exploration`, `Coverage`, `Report`, `VOCABULARY` | `record`, `extra/choice`, `extra/environment`, `extra/host`, `extra/moves`, `extra/schema`, `extra/story`, `extra/values`, `extra/vocabulary` |
 
 **Caches**
 
@@ -795,7 +828,7 @@ No porcelain name collides with a module's or an extra's.
 | [`porcelain/path`](docs/porcelain-path.md) | `path`, `abstractPath`, `index`, `key`, `selectedItem` | `path` |
 | [`porcelain/schema`](docs/porcelain-schema.md) | `Schema`: `Schema.String`, `Schema.Array(of)`, `Schema.Int.check(Schema.isGreaterThan(0))`, `Schema.Component("Name")`, ... | `extra/schema`, `extra/component`, `extra/interface` |
 | [`porcelain/app`](docs/porcelain-app.md) | `app`: a host and a DOM target, joined, with both caches on unless `cache: false`, and `stop()`; `answer(ask, handler)`: who answers an ask, said in the scope the root was made in | `ask`, `record`, `target/dom`, `extra/host`, `extra/tree-cache`, `extra/lowering`, `porcelain/component` |
-| [`porcelain/story`](docs/porcelain-story.md) | `story`, `book`; `byRole`, `byLabel`, `byText`, ..., `within`, `nth`; `sends`, `clicks`, `types`, `presses`, `checks`, `answers(ask).ok(value)`, `shows`, `holds`, `receives`, ... | `message`, `path`, `util/find`, `extra/story` |
+| [`porcelain/story`](docs/porcelain-story.md) | `story`, `book`, `start`; `byRole`, `byLabel`, `byText`, ..., `within`, `nth`; `sends`, `clicks`, `types`, `presses`, `checks`, `answers(ask).ok(value)`, `shows`, `has`, `holds`, `receives`, ...; `always`, `never`, `leadsTo`, `onlyAfter`, `canAlways`, `agrees`; `anyMessage`, `anyEvent`, `weighted`, `when`; `sourceOf` | `message`, `path`, `target/drag`, `util/find`, `extra/story`, `extra/moves` |
 
 ### Playground
 
@@ -804,11 +837,14 @@ an app is.
 
 | Module | What it is | Imports |
 |---|---|---|
-| [`playground/app-element`](docs/playground-app-element.md) | `defineAppElement`, `AppPlace`, `APP_WANTED`: `<tutuca-app>`, a place in a page that asks for an app; `placeElementIn`: what an element that shows an app in its own shadow root is made from | none |
+| [`bench/app-element`](docs/bench-app-element.md) | `defineAppElement`, `AppPlace`, `APP_WANTED`: `<tutuca-app>`, a place in a page that asks for an app; `placeElementIn`: what an element that shows an app in its own shadow root is made from | none |
+| [`bench/example`](docs/bench-example.md) | `Example`, `exampleOf`, `APP_TITLE`: what an example says, shown in a place, linted and its stories run | `record`, `component`, `extra/environment`, `extra/lint`, `extra/sync-versions`, `extra/to-html`, `porcelain/app`, `porcelain/component` |
+| [`bench/subject`](docs/bench-subject.md) | `Subject`, `Given`, `runSaid`, `issueSaid`: an example live on one driver, its acts stepped through, what is done by hand recorded as acts, its book checked and explored; all of it said as data | `record`, `message`, `deliver`, `extra/environment`, `extra/story`, `extra/explore`, `extra/to-html`, `porcelain/app`, `porcelain/story`, `bench/example` |
+| [`bench/ui`](docs/bench-ui.md) | `benchSpec`, `storyRunSpec`, `storybookSpec`, `benchSpecs`, `benchScope`, `BenchAsk`, `BENCH_TABS`, `benchStyles`, `placeStyles`: a bench as components, whose state is what a subject says and which asks for what is done to it | `component`, `porcelain/component`, `porcelain/message`, `porcelain/tags`, `porcelain/schema` |
+| [`bench/element`](docs/bench-element.md) | `defineBenchElements`, `Stage`, `TICK`: `<tutuca-bench>` and `<tutuca-storybook>`, a bench in a page | `target/dom`, `extra/environment`, `extra/lowering`, `extra/tree-cache`, `porcelain/app`, `porcelain/component`, `porcelain/message`, `porcelain/path`, `bench/app-element`, `bench/example`, `bench/subject`, `bench/ui` |
 | [`playground/sources`](docs/playground-sources.md) | `loadSources`, `linkSources`, `Sources`, `Linked`: the files a module is made of, and the same files as modules to import after an edit | none |
-| [`playground/example`](docs/playground-example.md) | `Example`, `exampleOf`, `APP_TITLE`: what an example says, shown in a place, linted and its stories run | `record`, `component`, `extra/lint`, `extra/sync-versions`, `extra/to-html`, `porcelain/app`, `porcelain/component` |
-| [`playground/ui`](docs/playground-ui.md) | `playgroundSpec`, `storyRunSpec`, `playgroundSpecs`, `playgroundStyles`, `storySaid`, `issueSaid`: what a playground shows around its editor, as components | `porcelain/component`, `porcelain/message`, `porcelain/tags`, `porcelain/schema` |
-| [`playground/element`](docs/playground-element.md) | `definePlaygroundElement`, `TextareaEditor`: `<tutuca-playground>`, an editor beside the app its source gives | `porcelain/app`, `porcelain/message`, `porcelain/path`, `playground/app-element`, `playground/sources`, `playground/example`, `playground/ui` |
+| [`playground/ui`](docs/playground-ui.md) | `playgroundSpec`, `playgroundSpecs`, `playgroundStyles`: the files of an example beside a bench, as components | `porcelain/component`, `porcelain/message`, `porcelain/schema`, `bench/ui` |
+| [`playground/element`](docs/playground-element.md) | `definePlaygroundElement`, `TextareaEditor`: `<tutuca-playground>`, an editor beside a bench with what its source says on it | `porcelain/app`, `porcelain/message`, `porcelain/path`, `bench/app-element`, `bench/example`, `bench/ui`, `bench/element`, `playground/sources`, `playground/ui` |
 
 ### Effect
 

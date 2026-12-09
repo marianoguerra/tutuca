@@ -146,7 +146,7 @@ attrs that mean something to a DOM target.
 
 - `input({ focused: true })`: after a display, the element that has it is given the focus,
   unless it has it already. What has the focus is asked of the container's root, so a
-  container in a shadow root ([`playground/app-element`](playground-app-element.md)) is told
+  container in a shadow root ([`bench/app-element`](bench-app-element.md)) is told
   of its own.
 - `li({ key: todo.id })`: which element it is among those beside it. From one display to the
   next an element with the same key is moved, not rewritten, so it keeps its focus, caret and

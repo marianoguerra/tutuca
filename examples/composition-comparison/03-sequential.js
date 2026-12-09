@@ -97,16 +97,45 @@ const makeRoot = () =>
 		second: counterSpec.make({ label: "second", by: 0 }),
 	});
 
-import { book, byRole, byText, clicks, holds, nth, shows, story } from "../../dist/tutuca.test.js";
+import {
+	always,
+	book,
+	byRole,
+	byText,
+	changes,
+	clicks,
+	has,
+	holds,
+	nth,
+	shows,
+	story,
+} from "../../dist/tutuca.test.js";
 
 const plus = (index) => nth(byRole("button", "+"), index);
 const minus = (index) => nth(byRole("button", "-"), index);
-const holdsTheStep = holds(
-	"the step follows the first",
-	(root) => brokenInvariants(root).length === 0,
-);
 
 export const pairBook = book("Pair", {
+	// What sequential means, of any run: the pair's invariant is never broken, and the second
+	// moves by what the first was at when it was clicked.
+	rules: [
+		always(holds("the step follows the first", (root) => brokenInvariants(root).length === 0)),
+		always(
+			changes(
+				"the second moves by what the first was at, or stays",
+				(before, after) =>
+					after.second.count === before.second.count ||
+					(after.first.count === before.first.count &&
+						Math.abs(after.second.count - before.second.count) === Math.abs(before.first.count)),
+			),
+		),
+	],
+	// Exploring stops where the first is far enough to tell a step from another.
+	bounds: holds(
+		"the first is within two of zero, and the second within four",
+		(root) => Math.abs(root.first.count) <= 2 && Math.abs(root.second.count) <= 4,
+	),
+	// Every message is handled by some run: `setStep` too, which the pair applies.
+	cover: "messages",
 	stories: [
 		story("the second counts by what the first is at", {
 			make: makeRoot,
@@ -114,9 +143,8 @@ export const pairBook = book("Pair", {
 				clicks(plus(0)),
 				clicks(plus(0)),
 				clicks(plus(1)),
-				holds("the second is at two", (root) => root.second.count === 2),
+				has({ second: { count: 2, by: 2 } }),
 				shows(byText("by 2")),
-				holdsTheStep,
 			],
 		}),
 		story("the second's own clicks don't change its step", {
@@ -128,18 +156,12 @@ export const pairBook = book("Pair", {
 				clicks(plus(1)),
 				clicks(minus(1)),
 				clicks(plus(1)),
-				holds("the second is at three", (root) => root.second.count === 3),
-				holdsTheStep,
+				has({ second: { count: 3, by: 3 } }),
 			],
 		}),
 		story("below zero, the second counts backwards", {
 			make: makeRoot,
-			acts: [
-				clicks(minus(0)),
-				clicks(plus(1)),
-				holds("the second is at minus one", (root) => root.second.count === -1),
-				holdsTheStep,
-			],
+			acts: [clicks(minus(0)), clicks(plus(1)), has({ second: { count: -1, by: -1 } })],
 		}),
 	],
 });

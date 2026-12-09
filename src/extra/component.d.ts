@@ -102,6 +102,7 @@ export declare class ContractError extends Error {
 // and the signatures of the two).
 export interface HandlerWatcher {
 	handled?(path: Path, before: unknown, after: unknown, applied: readonly number[]): void;
+	applied?(specName: string, messageName: string): void;
 	broken?(error: ContractError, path: Path): void;
 	mismatch?(path: Path, messageName: string | null, expected: string, taken: string): void;
 }

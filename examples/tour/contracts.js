@@ -51,9 +51,40 @@ export const jarSpec = component({
 
 const makeRoot = () => jarSpec.make({ cookies: 4 });
 
-import { book, byRole, byText, clicks, holds, shows, story } from "../../dist/tutuca.test.js";
+import {
+	always,
+	book,
+	byRole,
+	byText,
+	clicks,
+	holds,
+	move,
+	shows,
+	story,
+} from "../../dist/tutuca.test.js";
+
+// What each button does to how many there are.
+const BUTTONS = { "Take 1": -1, "Take 3": -3, "Bake 2": 2 };
 
 export const jarBook = book("Jar", {
+	// The invariant, said of every run.
+	rules: [
+		always(
+			holds("it has some or none, and they fit", (jar) => jar.cookies >= 0 && jar.cookies <= FITS),
+		),
+	],
+	// A click its contract refuses is a problem, which a run fails on: exploring clicks what
+	// the jar allows.
+	moves: [
+		move("a click the jar allows", ({ root }, choices) => {
+			const left = (button) => root.cookies + BUTTONS[button];
+			const allowed = Object.keys(BUTTONS).filter(
+				(button) => left(button) >= 0 && left(button) <= FITS,
+			);
+			return clicks(byRole("button", choices.of(allowed)));
+		}),
+	],
+	cover: "messages",
 	stories: [
 		story("cookies are taken and baked", {
 			make: makeRoot,
@@ -62,7 +93,6 @@ export const jarBook = book("Jar", {
 				shows(byText("1 cookies")),
 				clicks(byRole("button", "Bake 2")),
 				shows(byText("3 cookies")),
-				holds("it fits", (jar) => jar.cookies <= FITS),
 			],
 		}),
 		story("it is baked full", {

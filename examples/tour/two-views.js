@@ -66,10 +66,13 @@ const makeRoot = () =>
 	});
 
 import {
+	always,
 	book,
+	byAttr,
 	byRole,
 	byText,
 	clicks,
+	holds,
 	nth,
 	shows,
 	showsNo,
@@ -77,7 +80,19 @@ import {
 	types,
 } from "../../dist/tutuca.test.js";
 
+// How each view shows a note's text: as it is read, and as what its box holds.
+const shownIn = { main: byText, edit: (text) => byAttr("value", text) };
+
 export const folderBook = book("Folder", {
+	// Whichever view the folder names, it says what the notes hold.
+	rules: [
+		always(
+			holds("each note is shown, in the view of the mode", (root, driver) =>
+				root.notes.every((note) => shownIn[root.mode](note.text).all(driver.tree).length > 0),
+			),
+		),
+	],
+	cover: "messages",
 	stories: [
 		story("the notes are read, then edited, then read again", {
 			make: makeRoot,

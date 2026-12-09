@@ -61,11 +61,47 @@ const makeRoot = () =>
 		second: counterSpec.make({ label: "second" }),
 	});
 
-import { book, byRole, byText, clicks, holds, nth, shows, story } from "../../dist/tutuca.test.js";
+import {
+	always,
+	book,
+	byRole,
+	byText,
+	changes,
+	clicks,
+	has,
+	holds,
+	nth,
+	shows,
+	story,
+} from "../../dist/tutuca.test.js";
 
 const plus = (index) => nth(byRole("button", "+"), index);
+const minus = (index) => nth(byRole("button", "-"), index);
 
 export const pairBook = book("Pair", {
+	// What parallel means: whatever is clicked, one counter moves and the other is as it was.
+	rules: [
+		always(
+			changes(
+				"a click changes one counter and leaves the other",
+				(before, after) =>
+					(after.first.count !== before.first.count) !==
+					(after.second.count !== before.second.count),
+			),
+		),
+		always(
+			holds(
+				"the sum is of what both are at",
+				(root) => root.sum === root.first.count + root.second.count,
+			),
+		),
+	],
+	// Exploring stops two from zero: further counts tell nothing new.
+	bounds: holds(
+		"each counter is within two of zero",
+		(root) => Math.abs(root.first.count) <= 2 && Math.abs(root.second.count) <= 2,
+	),
+	cover: "messages",
 	stories: [
 		story("each counts on its own", {
 			make: makeRoot,
@@ -73,13 +109,16 @@ export const pairBook = book("Pair", {
 				clicks(plus(0)),
 				clicks(plus(0)),
 				clicks(plus(1)),
-				holds("first is at two", (root) => root.first.count === 2),
-				holds("second is at one", (root) => root.second.count === 1),
+				has({ first: { count: 2 }, second: { count: 1 } }),
 			],
 		}),
 		story("the pair reads what they hold", {
 			make: makeRoot,
 			acts: [clicks(plus(0)), clicks(plus(1)), clicks(plus(1)), shows(byText("sum: 3"))],
+		}),
+		story("counting down, the sum goes below zero", {
+			make: makeRoot,
+			acts: [clicks(minus(0)), clicks(minus(1)), shows(byText("sum: -2"))],
 		}),
 	],
 });

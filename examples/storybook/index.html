@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Tutuca storybook</title>
+		<link rel="stylesheet" href="../site.css" />
+		<style>
+			.tool {
+				height: 100vh;
+			}
+			main {
+				display: flex;
+				flex-direction: column;
+			}
+			tutuca-storybook {
+				flex: 1;
+				min-height: 0;
+				--bench-height: 100%;
+			}
+		</style>
+	</head>
+	<body class="tool">
+		<header class="nav">
+			<a class="brand" href="../../">Tutuca</a>
+			<span class="here">Storybook</span>
+			<nav class="links" aria-label="Site">
+				<a class="hide-narrow" href="../">Examples</a>
+				<a href="https://github.com/marianoguerra/tutuca">GitHub</a>
+			</nav>
+		</header>
+		<main>
+			<!-- The books are the links: each a module that says an example. -->
+			<tutuca-storybook>
+				<a href="../counters/stories.js">Counters</a>
+				<a href="../app/stories.js">Todos</a>
+				<a href="../app/app-stories.js">App</a>
+				<a href="../kanban/stories.js">Kanban</a>
+				<a href="../drawing/stories.js">Drawing</a>
+				<a href="../tour/counter.js">Tour: a component</a>
+				<a href="../tour/swap.js">Tour: a component becomes another</a>
+				<a href="../tour/counters.js">Tour: components in a component</a>
+				<a href="../tour/todos.js">Tour: events as messages</a>
+				<a href="../tour/reply.js">Tour: a reply</a>
+				<a href="../tour/board.js">Tour: drag and drop</a>
+				<a href="../tour/search.js">Tour: an ask</a>
+				<a href="../tour/group.js">Tour: a task group</a>
+				<a href="../tour/two-views.js">Tour: two views of one component</a>
+				<a href="../tour/contracts.js">Tour: contracts and invariants</a>
+				<a href="../composition-comparison/01-counter.js">Composition: a counter</a>
+				<a href="../composition-comparison/02-parallel.js">Composition: in parallel</a>
+				<a href="../composition-comparison/03-sequential.js">Composition: in sequence</a>
+				<a href="../composition-comparison/04-multiplicity.js">Composition: many</a>
+			</tutuca-storybook>
+		</main>
+		<script type="module" src="./main.js"></script>
+	</body>
+</html>

@@ -4,6 +4,7 @@ import { Ask } from "../src/ask.js";
 import { ComponentScope } from "../src/component.js";
 import { Issue } from "../src/extra/checks.js";
 import { DrivenHost, Driver, HeldAskTask } from "../src/extra/driver.js";
+import { Tree } from "../src/extra/environment.js";
 import { Transition } from "../src/extra/host.js";
 import { LintIssue } from "../src/extra/lint.js";
 import { Seeded } from "../src/extra/seeded.js";
@@ -129,7 +130,8 @@ const makeCart = () => {
 	return scope.make(cartSpec, { items: [itemSpec.make({ title: "milk", count: 2 })] });
 };
 const makeTarget = () => defineViews(new TextTarget(), [itemSpec, cartSpec]);
-const drive = (options = {}) => new Driver(makeCart(), { target: makeTarget(), ...options });
+const drive = (options = {}) =>
+	new Driver(makeCart(), { environment: new Tree(makeTarget), ...options });
 
 test("with no target: messages are sent and run, pure ones applied, queries read", () => {
 	const driver = new Driver(makeCart());
@@ -305,7 +307,9 @@ test("problems: a task that failed, what the checks found, and lint's errors", (
 	const badSpec = component({ name: "Bad", model: Schema.Struct({ kind: Schema.String }) }).make({
 		renders: { text: div({ class: field("kind"), on: { click: send("gone") } }) },
 	});
-	const linted = new Driver(badSpec.make(), { target: defineViews(new TextTarget(), [badSpec]) });
+	const linted = new Driver(badSpec.make(), {
+		environment: new Tree(() => defineViews(new TextTarget(), [badSpec])),
+	});
 	assert.equal(linted.lint.length, 2);
 	assert.deepEqual(linted.problems.map(String), [
 		"error unknown-handler Bad.main > div > [on:click] > Send(gone): Bad doesn't handle gone",

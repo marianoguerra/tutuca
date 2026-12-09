@@ -46,7 +46,7 @@ serve path="":
     @echo "http://127.0.0.1:{{port}}/{{path}}"
     npm run --silent serve -- -p {{port}}
 
-# Serve and print the URL of one example: playground, compare, counters, margaui, app, drawing or kanban.
+# Serve and print the URL of one example: playground, storybook, compare, counters, margaui, app, drawing or kanban.
 example name="app": dist (serve "examples/" + name + "/")
 
 # Run an example in the terminal: `just tui counters`, `just tui app`, `just tui kanban` or `just tui app --sync local`.

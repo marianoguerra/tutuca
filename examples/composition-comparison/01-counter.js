@@ -36,9 +36,40 @@ export const counterSpec = component({
 		),
 });
 
-import { book, byRole, byText, clicks, shows, story } from "../../dist/tutuca.test.js";
+import {
+	always,
+	book,
+	byRole,
+	byText,
+	canAlways,
+	changes,
+	clicks,
+	has,
+	holds,
+	shows,
+	story,
+} from "../../dist/tutuca.test.js";
 
 export const counterBook = book("Counter", {
+	// What holds of a counter whatever is clicked, and of every counter the other three files hold.
+	rules: [
+		always(
+			changes(
+				"a click moves the count by one step, and nothing else",
+				(before, after) =>
+					Math.abs(after.count - before.count) === Math.abs(after.by) &&
+					after.by === before.by &&
+					after.label === before.label,
+			),
+		),
+		canAlways(has({ count: 0 })),
+	],
+	// Exploring stops three steps from zero: further counts tell nothing new.
+	bounds: holds(
+		"the count is within three steps of zero",
+		(root) => Math.abs(root.count) <= 3 * Math.abs(root.by),
+	),
+	cover: "messages",
 	stories: [
 		story("starts at zero, with its label", {
 			make: () => counterSpec.make({ label: "counter" }),

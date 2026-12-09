@@ -50,10 +50,15 @@ const DEV = ["src/extra/checks.js", "src/extra/check-cache.js", "src/extra/path-
 const LINT = ["src/extra/lint.js"];
 // What an app is tested with.
 const TEST = [
+	"src/extra/choice.js",
 	"src/extra/driver.js",
+	"src/extra/environment.js",
+	"src/extra/explore.js",
+	"src/extra/moves.js",
 	"src/extra/story.js",
-	"src/extra/pbt.js",
 	"src/extra/seeded.js",
+	"src/extra/values.js",
+	"src/extra/vocabulary.js",
 	"src/util/find.js",
 	"src/porcelain/story.js",
 ];
@@ -78,8 +83,8 @@ test("the full exports the core's and what an app runs with, an extra's over a m
 	await assertExports(full, "entries/tutuca.full.js", modules);
 });
 
-test("the playground exports every name of every module of src/playground/, and no other", async () => {
-	const modules = modulesIn(["src/playground"]);
+test("the playground exports every name of every module of src/bench/ and src/playground/, and no other", async () => {
+	const modules = modulesIn(["src/bench", "src/playground"]);
 	await assertExports(playground, "entries/tutuca.playground.js", modules);
 });
 
@@ -102,7 +107,7 @@ test("every module of src/ is exported by an entry, but what a target stands on"
 	const exported = new Set([
 		...modulesIn(["src", "src/target/dom.js", "src/target/tui.js", DRAG, MD, ...REST]),
 		...[...DEV, ...LINT, ...TEST],
-		...modulesIn(["src/playground", "src/effect"]),
+		...modulesIn(["src/bench", "src/playground", "src/effect"]),
 	]);
 	const all = readdirSync(join(root, "src"), { recursive: true })
 		.filter((name) => name.endsWith(".js"))
@@ -128,8 +133,10 @@ test("a bundle has one target that takes input in it, what it stands on, and mar
 		"src/target/md.js",
 		"src/target/tui.js",
 	]);
-	for (const bundle of ["tutuca.dev", "tutuca.lint", "tutuca.test"])
+	for (const bundle of ["tutuca.dev", "tutuca.lint"])
 		assert.deepEqual(targetsIn(bundle), [], `${bundle} has a target in it`);
+	// A story writes down what a drop carries, a `Drag`: that, and no target.
+	assert.deepEqual(targetsIn("tutuca.test"), ["src/target/drag.js"]);
 	// A playground shows on a page: its target is the DOM's, from the chunk the full one has.
 	assert.deepEqual(targetsIn("tutuca.playground"), ofTheDom);
 	// So does an app written with Effect, which porcelain/app makes.
@@ -141,17 +148,17 @@ test("what an app runs with has nothing it is looked at, linted or tested with",
 		assert.deepEqual(has(bundle, [...DEV, ...LINT, ...TEST]), [], `${bundle} has these in it`);
 });
 
-test("the core has no utility, extra, porcelain or playground in it", () => {
+test("the core has no utility, extra, porcelain, bench or playground in it", () => {
 	const others = bundled["tutuca.core"].filter((module) =>
-		/^src\/(util|extra|porcelain|playground)\//.test(module),
+		/^src\/(util|extra|porcelain|bench|playground)\//.test(module),
 	);
 	assert.deepEqual(others, []);
 });
 
-test("only the playground's bundle has the playground in it", () => {
+test("only the playground's bundle has the bench and the playground in it", () => {
 	for (const bundle of Object.keys(bundled).filter((name) => name !== "tutuca.playground"))
 		assert.deepEqual(
-			bundled[bundle].filter((module) => module.startsWith("src/playground/")),
+			bundled[bundle].filter((module) => /^src\/(bench|playground)\//.test(module)),
 			[],
 			`${bundle} has the playground in it`,
 		);

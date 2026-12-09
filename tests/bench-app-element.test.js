@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 // biome-ignore lint/correctness/noUnresolvedImports: jsdom uses conditional exports that Node resolves.
 import { JSDOM } from "jsdom";
-import { APP_WANTED, AppPlace, defineAppElement } from "../src/playground/app-element.js";
+import { APP_WANTED, AppPlace, defineAppElement } from "../src/bench/app-element.js";
 import { app } from "../src/porcelain/app.js";
 import { component } from "../src/porcelain/component.js";
 import { Schema } from "../src/porcelain/schema.js";

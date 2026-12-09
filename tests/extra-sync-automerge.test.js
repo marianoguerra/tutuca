@@ -1,19 +1,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as A from "@automerge/automerge";
-import fc from "fast-check";
 import { ComponentScope, ComponentType } from "../src/component.js";
-import { Arbitraries } from "../src/extra/pbt.js";
-import { LiteralsType, NullOrType } from "../src/extra/schema.js";
+import { Choices } from "../src/extra/choice.js";
+import { componentPaths } from "../src/extra/moves.js";
+import { LiteralsType, MaxLength, NullOrType, StringType as Text } from "../src/extra/schema.js";
 import { loadRoot, StorageEngine, Sync } from "../src/extra/sync.js";
 import { AutomergeEngine, DocHandle, DocPlain } from "../src/extra/sync-automerge.js";
 import { TextOp } from "../src/extra/sync-ops.js";
 import { Levels, Plain } from "../src/extra/sync-plain.js";
+import { Values } from "../src/extra/values.js";
 import { Host } from "../src/host.js";
 import { Message } from "../src/message.js";
 import { IndexStep, Path } from "../src/path.js";
 import { component } from "../src/porcelain/component.js";
 import { Schema } from "../src/porcelain/schema.js";
+import { infoOf } from "../src/record.js";
 import { ArrayType, BooleanType, RecordType, StringType } from "../src/schema.js";
 
 const todoSpec = component({
@@ -334,50 +336,63 @@ test("a DocHandle takes a peer's changes as it takes its document", async () => 
 	assert.deepEqual(b.failed, []);
 });
 
-// What the peers may do, for the convergence property: each message with its args.
-const peerArbitraries = (scope) =>
-	new Arbitraries({
-		fc,
-		scope,
-		messageArgs: {
-			Todo: {
-				rename: fc.record({ title: fc.string({ maxLength: 6 }) }),
-				move: fc.record({ status: fc.constantFrom("todo", "doing", "done") }),
-			},
-			List: {
-				add: fc.record({ title: fc.string({ maxLength: 6 }) }),
-				remove: fc.record({ index: fc.nat({ max: 3 }) }),
-				tag: fc.record({ key: fc.constantFrom("a", "b"), value: fc.string({ maxLength: 4 }) }),
-				type: fc.record({ text: fc.string({ maxLength: 4 }) }),
-			},
-		},
-	});
+// What the peers may do, for the convergence property: each message with what makes its args
+// from choices.
+const text = (values, choices, most) =>
+	values.value(new Text({ checks: [new MaxLength(most)] }), choices);
+const SENDABLE = [
+	["Todo", "rename", (values, choices) => ({ title: text(values, choices, 6) })],
+	["Todo", "move", (_values, choices) => ({ status: choices.of(["todo", "doing", "done"]) })],
+	["List", "add", (values, choices) => ({ title: text(values, choices, 6) })],
+	["List", "remove", (_values, choices) => ({ index: choices.int(0, 3) })],
+	[
+		"List",
+		"tag",
+		(values, choices) => ({ key: choices.of(["a", "b"]), value: text(values, choices, 4) }),
+	],
+	["List", "type", (values, choices) => ({ text: text(values, choices, 4) })],
+];
+// Where a message to the nth component of a spec goes in a root: null when it has none.
+const pathIn = (root, specName, n) => {
+	const paths = componentPaths(root).filter(([, held]) => infoOf(held).specName === specName);
+	return paths.length === 0 ? null : paths[n % paths.length][0];
+};
 
 test("whatever two peers do, and whenever they merge, they end the same", async () => {
-	const A0 = peerArbitraries(scopeOf());
-	const step = fc.oneof(
-		fc.record({ peer: fc.constantFrom(0, 1), command: A0.command() }),
-		fc.constant({ merge: true }),
-	);
+	const values = new Values({ scope: scopeOf() });
 	const shared = new Plain("shared", levels);
-	await fc.assert(
-		fc.asyncProperty(fc.array(step, { maxLength: 12 }), async (steps) => {
-			const { a, b } = await pair();
-			const peers = [a, b];
-			for (const s of steps) {
-				if (s.merge) {
-					exchange(a, b);
-					continue;
-				}
-				const sent = s.command.sendIn(peers[s.peer].host.root);
-				if (sent !== null) peers[s.peer].send(sent.path, sent.message.name, sent.message.args);
+	for (let run = 0; run < 60; run += 1) {
+		const choices = Choices.random(11000 + run);
+		const steps = [];
+		for (let left = choices.int(0, 12); left > 0; left -= 1) {
+			if (choices.pick(5) === 0) {
+				steps.push({ merge: true });
+				continue;
 			}
-			exchange(a, b);
-			assert.deepEqual(a.failed, []);
-			assert.deepEqual(b.failed, []);
-			assert.deepEqual(shared.project(a.host.root), shared.project(b.host.root));
-			assert.deepEqual(shared.project(a.host.root), new DocPlain(A).of(a.handle.doc()));
-		}),
-		{ numRuns: 60, seed: 11 },
-	);
+			const [spec, name, args] = choices.of(SENDABLE);
+			steps.push({
+				peer: choices.pick(2),
+				spec,
+				name,
+				n: choices.pick(100),
+				args: args(values, choices),
+			});
+		}
+		const { a, b } = await pair();
+		const peers = [a, b];
+		for (const s of steps) {
+			if (s.merge) {
+				exchange(a, b);
+				continue;
+			}
+			const path = pathIn(peers[s.peer].host.root, s.spec, s.n);
+			if (path !== null) peers[s.peer].send(path, s.name, s.args);
+		}
+		exchange(a, b);
+		const said = `run ${run}: ${JSON.stringify(steps)}`;
+		assert.deepEqual(a.failed, [], said);
+		assert.deepEqual(b.failed, [], said);
+		assert.deepEqual(shared.project(a.host.root), shared.project(b.host.root), said);
+		assert.deepEqual(shared.project(a.host.root), new DocPlain(A).of(a.handle.doc()), said);
+	}
 });

@@ -19,11 +19,15 @@ const PATIENCE = 4000;
 
 const JobMsg = messages({ run: {}, giveUp: {} });
 
+const fail = (draft) => {
+	draft.state = "failed";
+};
+
 export const jobSpec = component({
 	name: "Job",
 	model: Schema.Struct({
 		name: Schema.String,
-		state: Schema.Literals(["waiting", "working", "done", "given up"]),
+		state: Schema.Literals(["waiting", "working", "done", "failed", "given up"]),
 	}),
 	messages: JobMsg,
 }).make({
@@ -41,6 +45,9 @@ export const jobSpec = component({
 			ok: (draft) => {
 				draft.state = "done";
 			},
+			// Work that fails, or that nobody does, is over too: its job waits for nothing more.
+			error: fail,
+			unhandled: fail,
 		},
 	},
 	view: (h, m) => h.li(h.span(m.name), h.span({ class: "state" }, m.state)),
@@ -140,6 +147,7 @@ const makeRoot = () => {
 };
 
 import {
+	always,
 	answers,
 	asks,
 	book,
@@ -148,16 +156,33 @@ import {
 	clicks,
 	elapses,
 	holds,
+	leadsTo,
 	shows,
 	story,
 } from "../../dist/tutuca.test.js";
 
+// How many jobs are working.
+const working = (root) => root.jobs.filter((job) => job.state === "working").length;
 const outcomeIs = (outcome) =>
 	holds(`it came out ${outcome}`, (root) => root.outcome.startsWith(outcome));
 
 // The stories hold the ask, and answer it themselves.
 export const batchBook = book("Batch", {
 	hold: [work],
+	rules: [
+		// With every answer, stopped or at its time limit.
+		leadsTo(
+			holds("a group is under way", (root) => root.isRunning),
+			holds("it has settled", (root) => root.isIdle),
+		),
+		always(
+			holds(
+				"a job works only in a group, which waits for as many as work",
+				(root) => working(root) === (root.isRunning ? root.open : 0),
+			),
+		),
+	],
+	cover: "messages",
 	stories: [
 		story("starts with every job waiting", {
 			make: makeRoot,

@@ -1,7 +1,7 @@
 # extra/driver
 
 A host and what it is given, joined for a test. Imports `message`, `node`, `path`, `record`,
-`tasks`, `extra/checks`, `extra/host`, `extra/lint` and `extra/seeded`.
+`tasks`, `extra/component`, `extra/checks`, `extra/environment`, `extra/host`, `extra/lint` and `extra/seeded`.
 
 A test of a component needs a host, the time, someone to answer its asks, something to show
 it, and a way to tell what went wrong. A **`Driver`** is all of them, set so that a test says
@@ -17,12 +17,14 @@ what happens and when:
   and lint's errors are in `driver.problems`.
 
 ```js
-const driver = new Driver(root, { target, seeded, on, hold });
+const driver = new Driver(root, { environment, seeded, on, hold });
 ```
 
-- `target`: what shows the root, with its views defined. With none, nothing is shown: messages
-  are sent and the root is read. With one, the root is shown at the start and after each
-  change, and its views are linted (`extra/lint`).
+- `environment`: what the root is shown on (`extra/environment`). In `Memory`, which it is
+  when none is given, nothing is shown: messages are sent and the root is read. With a `Tree`
+  or more, the root is shown on the target it gives, at the start and after each change, and
+  its views are linted (`extra/lint`). `driver.level` is its level and `driver.target` the
+  target.
 - `seeded`: a `Seeded`; one starting at 0 when none is given.
 - `on`: the host's own handlers.
 - `hold`: the asks (or their names) the driver holds instead of handing them to whoever
@@ -40,13 +42,14 @@ const driver = new Driver(root, { target, seeded, on, hold });
 | `driver.received` | the messages that reached the host: what the root notified and nobody stopped, the replies to what the host sent |
 | `driver.problems` | what went wrong, in order |
 | `driver.records`, `driver.lint` | every `Transition` and `HostEvent`; every issue lint found, warnings too |
+| `driver.signature()` | where it is, as a text: the root as plain data, what is asked and what waits for time. Two drivers in the same state say the same: keys are in order, an id the seeded gave is told by where it first appears, and a timer by the time left |
 | `driver.stop()` | the end: nothing more is checked or run |
 
 ```js
 import { Driver } from "./extra/driver.js";
 import { ByPlaceholder, ByRole, ByText } from "./util/find.js";
 
-const driver = new Driver(makeCart(), { target, hold: [placeOrder] });
+const driver = new Driver(makeCart(), { environment: new Tree(makeTarget), hold: [placeOrder] });
 
 driver.fire(new ByPlaceholder("Add one"), "keydown", { key: "Enter", value: "eggs" });
 driver.fire(new ByRole("button", { name: "Order" }), "click");

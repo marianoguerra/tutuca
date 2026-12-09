@@ -127,6 +127,20 @@ const ALLOWED = {
 	"extra/host": ["component", "deliver", "host", "queue", "task-group", "tasks", "extra/component"],
 	// What a host is given to read the world with, the same every time: for tests.
 	"extra/seeded": [],
+	// What a run chose, as a list of numbers: tried at random, every way, and again.
+	"extra/choice": ["extra/seeded"],
+	// Values made from choices, as the components say what they take.
+	"extra/values": ["extra/choice", "extra/component"],
+	// Classes that go to plain data and back, and to components and back.
+	"extra/vocabulary": [
+		"component",
+		"record",
+		"extra/component",
+		"extra/schema",
+		"extra/sync-plain",
+	],
+	// What a run is shown on, as one level.
+	"extra/environment": [],
 	// A host and what it is given, joined for a test.
 	"extra/driver": [
 		"message",
@@ -134,23 +148,52 @@ const ALLOWED = {
 		"path",
 		"record",
 		"tasks",
+		"extra/component",
 		"extra/checks",
+		"extra/environment",
 		"extra/host",
 		"extra/lint",
 		"extra/seeded",
 	],
-	// Properties tried on many values, made from what the components say they take.
-	"extra/pbt": [
+	// Where something starts, what is done to it and what holds of it, as data: run in a test.
+	"extra/story": [
 		"message",
+		"node",
 		"path",
 		"record",
-		"extra/component",
-		"extra/describe",
+		"target/drag",
+		"util/find",
 		"extra/driver",
+		"extra/environment",
+		"extra/host",
+		"extra/schema",
 		"extra/sync-plain",
+		"extra/vocabulary",
 	],
-	// Where something starts and what is done to it, as data: run in a test.
-	"extra/story": ["node", "path", "util/find", "extra/driver"],
+	// What can be done next from where a driver is, chosen with choices.
+	"extra/moves": [
+		"message",
+		"node",
+		"path",
+		"record",
+		"util/find",
+		"extra/describe",
+		"extra/schema",
+		"extra/story",
+		"extra/vocabulary",
+	],
+	// A book's rules, tried on runs nobody wrote: at random, and every way.
+	"extra/explore": [
+		"record",
+		"extra/choice",
+		"extra/environment",
+		"extra/host",
+		"extra/moves",
+		"extra/schema",
+		"extra/story",
+		"extra/values",
+		"extra/vocabulary",
+	],
 	// Trees kept from one render to the next, and a check that what is kept is right.
 	"extra/tree-cache": ["record", "target"],
 	"extra/check-cache": ["target"],
@@ -198,33 +241,67 @@ const ALLOWED = {
 		"extra/lowering",
 		"porcelain/component",
 	],
-	"porcelain/story": ["message", "path", "util/find", "extra/story"],
-	// The playground, in src/playground/: a page that shows an app and its source. It is the
-	// one layer written as an app, so what is after porcelain may import it.
-	"playground/app-element": [],
-	"playground/sources": [],
-	"playground/example": [
+	"porcelain/story": ["message", "path", "target/drag", "util/find", "extra/story", "extra/moves"],
+	// The bench, in src/bench/: components that host an example live, with what is known of it
+	// around it. It and the playground are the layers written as apps, so what is after
+	// porcelain may import them.
+	"bench/app-element": [],
+	"bench/example": [
 		"record",
 		"component",
+		"extra/environment",
 		"extra/lint",
 		"extra/sync-versions",
 		"extra/to-html",
 		"porcelain/app",
 		"porcelain/component",
 	],
-	"playground/ui": [
+	"bench/subject": [
+		"record",
+		"message",
+		"deliver",
+		"extra/environment",
+		"extra/story",
+		"extra/explore",
+		"extra/to-html",
+		"porcelain/app",
+		"porcelain/story",
+		"bench/example",
+	],
+	"bench/ui": [
+		"component",
 		"porcelain/component",
 		"porcelain/message",
 		"porcelain/tags",
 		"porcelain/schema",
 	],
+	"bench/element": [
+		"target/dom",
+		"extra/environment",
+		"extra/lowering",
+		"extra/tree-cache",
+		"porcelain/app",
+		"porcelain/component",
+		"porcelain/message",
+		"porcelain/path",
+		"bench/app-element",
+		"bench/example",
+		"bench/subject",
+		"bench/ui",
+	],
+	// The playground, in src/playground/: a page that shows an example and its source: the
+	// bench, and an editor beside it.
+	"playground/sources": [],
+	"playground/ui": ["porcelain/component", "porcelain/message", "porcelain/schema", "bench/ui"],
 	"playground/element": [
 		"porcelain/app",
 		"porcelain/message",
 		"porcelain/path",
-		"playground/app-element",
+		"bench/app-element",
+		"bench/example",
+		"bench/ui",
+		"bench/element",
 		"playground/sources",
-		"playground/example",
 		"playground/ui",
 	],
 	// Effect's schemas and services, over the porcelain: in src/effect/. It is the one layer
@@ -243,7 +320,8 @@ const ALLOWED = {
 	"effect/app": ["effect", "record", "porcelain/app"],
 };
 // What only tests may import, besides the modules introduced before theirs.
-const TEST_ONLY = ["jsdom", "@automerge/automerge", "fast-check"];
+// And what the bench's tests put on a bench: an example of their own (tests/bench-jar.js).
+const TEST_ONLY = ["jsdom", "@automerge/automerge", "./bench-jar.js"];
 // Test files not named after the module they test.
 const TESTED_BY = {
 	routes: "host",
@@ -279,9 +357,14 @@ const TESTED_BY = {
 	"extra-path-tree": "extra/path-tree",
 	"extra-host": "extra/host",
 	"extra-seeded": "extra/seeded",
+	"extra-choice": "extra/choice",
+	"extra-values": "extra/values",
+	"extra-vocabulary": "extra/vocabulary",
+	"extra-environment": "extra/environment",
 	"extra-driver": "extra/driver",
-	"extra-pbt": "extra/pbt",
 	"extra-story": "extra/story",
+	"extra-moves": "extra/moves",
+	"extra-explore": "extra/explore",
 	"extra-tree-cache": "extra/tree-cache",
 	"extra-check-cache": "extra/check-cache",
 	"extra-lowering": "extra/lowering",
@@ -293,9 +376,12 @@ const TESTED_BY = {
 	"porcelain-schema": "porcelain/schema",
 	"porcelain-app": "porcelain/app",
 	"porcelain-story": "porcelain/story",
-	"playground-app-element": "playground/app-element",
+	"bench-app-element": "bench/app-element",
+	"bench-example": "bench/example",
+	"bench-subject": "bench/subject",
+	"bench-ui": "bench/ui",
+	"bench-element": "bench/element",
 	"playground-sources": "playground/sources",
-	"playground-example": "playground/example",
 	"playground-ui": "playground/ui",
 	"playground-element": "playground/element",
 	"effect-schema": "effect/schema",
@@ -307,7 +393,7 @@ const TESTED_BY = {
 const ABOUT_ALL = ["imports.test.js", "declarations.test.js", "entries.test.js"];
 
 // The folders of src/ that hold modules of their own: "<folder>/<name>".
-const FOLDERS = ["target", "util", "extra", "porcelain", "playground", "effect"];
+const FOLDERS = ["target", "util", "extra", "porcelain", "bench", "playground", "effect"];
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = join(here, "..", "src");

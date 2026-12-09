@@ -4,6 +4,8 @@ import { Path } from "../path.js";
 import { infoOf } from "../record.js";
 import { AskTask, PendingAsk } from "../tasks.js";
 import { Checks } from "./checks.js";
+import { watch } from "./component.js";
+import { Memory } from "./environment.js";
 import { Host, Transition } from "./host.js";
 import { lint } from "./lint.js";
 import { Seeded } from "./seeded.js";
@@ -35,17 +37,55 @@ export class DrivenHost extends Host {
 // What an ask is called, said as the Ask or as its name.
 export const nameOfAsk = (ask) => (typeof ask === "string" ? ask : ask.name);
 
+// The ids a Seeded gives: told from any other text, so that two states that differ only in
+// which ids were given are found to be the same.
+const SEEDED_ID = /^00000000-0000-4000-8000-\d{12}$/;
+
+// A value as plain data, the same for what is the same: a component with its spec's name and
+// every field, an object with its keys in order, and each id a Seeded gave named by where it
+// first appears.
+const canonical = (value, ids) => {
+	if (typeof value === "string" && SEEDED_ID.test(value)) {
+		if (!ids.has(value)) ids.set(value, `#${ids.size + 1}`);
+		return ids.get(value);
+	}
+	if (value === undefined) return null;
+	if (value === null || typeof value !== "object") return value;
+	if (Array.isArray(value)) return value.map((item) => canonical(item, ids));
+	const info = infoOf(value);
+	if (info !== undefined) {
+		const plain = { $: info.spec.name };
+		for (const field of Object.keys(info.spec.fields)) plain[field] = canonical(value[field], ids);
+		return plain;
+	}
+	if (typeof value.toJSON === "function") return canonical(value.toJSON(), ids);
+	const plain = {};
+	for (const key of Object.keys(value).sort()) plain[key] = canonical(value[key], ids);
+	if (![Object.prototype, null].includes(Object.getPrototypeOf(value)))
+		plain.$ = value.constructor?.name ?? "?";
+	return plain;
+};
+
 // A host and what it is given, joined for a test. Nothing runs later and nothing is read
 // from the world: tasks run when the driver says, time passes when it is told to, and what
-// goes out (asks it holds, what reaches the host) stays to be looked at. With a target it
-// shows the root after each change, and events are fired through the tree it shows.
+// goes out (asks it holds, what reaches the host) stays to be looked at. With an environment
+// that shows (`extra/environment`), it shows the root after each change, and events are fired
+// through the tree it shows.
 export class Driver {
-	constructor(root, { target = null, seeded = new Seeded(), on = {}, hold = [] } = {}) {
+	constructor(
+		root,
+		{ environment = new Memory(), seeded = new Seeded(), on = {}, hold = [] } = {},
+	) {
+		const target = environment.target();
 		this.seeded = seeded;
+		this.environment = environment;
+		this.level = environment.level;
 		this.target = target;
 		this.timers = []; // What waits for time to pass: when it is due, and what to call.
 		this.records = []; // Every Transition and HostEvent, as the host reported them.
 		this.problems = []; // Failed transitions, the checks' issues, and lint's errors.
+		// The pure messages handlers applied to what they hold: `{ spec, name }` each.
+		this.applied = [];
 		this.host = new DrivenHost(root, {
 			on,
 			...seeded.given,
@@ -57,6 +97,9 @@ export class Driver {
 		this.host.listen((record) => {
 			this.records.push(record);
 			if (record.isProblem) this.problems.push(record);
+		});
+		this.unwatch = watch(this.host, {
+			applied: (spec, name) => this.applied.push({ spec, name }),
 		});
 		this.checks = new Checks(this.host, { on: { issue: (issue) => this.problems.push(issue) } });
 		// What lint found in the target's views: its errors are problems.
@@ -78,6 +121,22 @@ export class Driver {
 	get tree() {
 		if (this.target === null) throw new Error("This driver has no target: nothing is shown");
 		return this.target.tree;
+	}
+	// The state, as text that is the same for two drivers in the same state: the root, the asks
+	// that wait, and how long each timer has left. The clock itself and which ids were given
+	// are left out, so that two ways to the same place are found to lead there.
+	signature() {
+		const ids = new Map();
+		const now = this.seeded.now();
+		return JSON.stringify({
+			root: canonical(this.root, ids),
+			asked: this.asked.map(({ ask, args, path }) => ({
+				ask,
+				args: canonical(args, ids),
+				path: String(path),
+			})),
+			timers: this.timers.map((timer) => timer.due - now).sort((a, b) => a - b),
+		});
 	}
 	// The messages that reached the host: what the root notified and nobody stopped, and the
 	// replies to what the host sent. Whether the host handles them or not.
@@ -170,6 +229,7 @@ export class Driver {
 	}
 	// The end of it: nothing more is checked, run or shown.
 	stop() {
+		this.unwatch();
 		this.checks.detach();
 		this.host.stop();
 	}

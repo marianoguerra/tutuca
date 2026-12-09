@@ -4,6 +4,34 @@
 
 ### Changed
 
+- **Stories, properties and exploration are one design**, and everything in it is data. A
+  run is acts taken on a driver; an act is an action or a claim; a rule is said of a whole run;
+  a book holds stories, rules and what could be done next. A run somebody wrote, one made at
+  random, one of every run there is and one made again differ only in who chose its actions.
+  - `extra/story` is rewritten. A story says where it starts (`start`: a `NamedStart` or a
+    `Makes`) in place of `make`, and holds no function: what has to be one is a name in its
+    book's `Names` (`starts`, `checks`, `views`, `moves`, `on`, `target`, `scope`). `StoryRun`
+    is `Run`. A result is `"ok"`, `"failed"`, `"error"` (it couldn't be told) or `"skipped"`.
+  - `porcelain/story` reads as before: `story(title, { make, acts })` and `holds(label, fn)`
+    put their functions in the book's names. A book's `target` and `on` are in its names
+    (`book.names.target`).
+  - A `Driver` takes an `environment` in place of a `target` (`new Tree(makeTarget)`,
+    `new Dom(window, makeTarget)`), and so does a run: `story.run({ environment })`.
+  - `sends`, `applies` and `answers` say their args in a run's lines.
+- **The playground is a bench and a source editor.** `playgroundSpec` holds the files, why the
+  source failed and a `bench`; its tabs, `titles`, `shown`, `stories`, `issues` and the
+  messages `showTab`, `showStory` and `carried` are the bench's (`ran` takes nothing).
+  `storyRunSpec` and `placeStyles` are `bench/ui`'s, `storySaid` is `bench/subject`'s
+  `runSaid`, and `issueSaid` is there too. `<tutuca-playground tab>` names a panel of the bench
+  (`stage` in place of `app`), and the place is named `stage N`. `element.live` and
+  `element.left` are gone: `element.stage` has the subject. A story is no longer kept where it
+  was left when another is picked; what was done by hand is still carried across a run.
+- **`playground/example` and `playground/app-element` are `bench/example` and
+  `bench/app-element`.** The bundle exports the same names.
+- **`extra/pbt` is gone, and fast-check with it.** `Arbitraries` is `Values` (`extra/values`),
+  `MessageCommand` is the `Messages` move (`extra/moves`), `neverBreaks` is
+  `explorer.anywhere(spec)` and `isDeterministic` the `agrees()` rule.
+
 - **The site, the playground and the examples have one look**: black on white (white on black
   in dark mode), set in Geist and Geist Mono (`dist/fonts/`, from `@fontsource-variable`), with
   thin rules and small radii. The pages share `examples/site.css`; the margaui examples share
@@ -16,11 +44,60 @@
 
 ### Added
 
+- **A bench: an example hosted live, in a page or in memory** (`src/bench/`, in
+  `tutuca.playground.js`).
+  - `bench/subject`: a `Subject` is an example on one driver. A story's acts are taken one at
+    a time, forwards and back; what is done by hand (an event on what is shown, a message, an
+    answer, time let through) is an act too, so a session reads and is kept as a story. Its
+    book is checked and explored beside it. `perform(op, args)` does any of it by name and
+    answers with `said()`, all of it as plain data: an agent drives it with no browser.
+  - `bench/ui`: `benchSpec`, a component whose state is what the subject says, and which asks
+    (`BenchAsk`) for what is done. Panels: Stage, Stories, State, Records, Explore, Lint, each
+    there when what it shows is. `storybookSpec` is a bench over many books.
+  - `bench/element`: `<tutuca-bench src>` and `<tutuca-storybook>` (a link per book), and
+    `Stage`, which joins a subject to a bench in a window. On a page the run is shown by a
+    `DomTarget`, events on it are recorded as acts, and time passes with the world's.
+  - `examples/storybook/`: the books of every example.
+- **Every example's book says rules, and what it covers.** The tour (in its three ways), the
+  composition comparison, the todos, the kanban and the drawing each have rules that hold of
+  any run, `cover: "messages"`, and bounds or moves where exploring needs them. The app's
+  by-hand test is a book (`appBook` in `examples/app/stories.js`), run in a tree and on a
+  page; what a story can't say stays by hand.
+- A watcher of a host is told `applied(specName, messageName)` for each pure message a
+  handler applies, and a `Driver` keeps them (`driver.applied`).
+
+- **`check(book, { explore })`** (`extra/explore`): a book's stories run, and its rules tried
+  on runs nobody wrote: at random (the first failure made as simple as can be), every way (the
+  nearest failure first, each state reached once) and from anywhere a component may be (with
+  whether a story leads to where it failed). What is found is a run that reads as a story:
+  `sourceOf(run.asStory(title))` is its text. It needs no page, no browser and no test runner.
+- **Rules over a run** (`extra/story`): `always`, `never`, `leadsTo(from, to, { steps } or
+  { ms })`, `onlyAfter`, `canAlways`, `agrees(other, view)`, `handled`, `endsClean`. A story's
+  `expect` is a rule it is to break.
+- **Claims of state**: `has(expected, path)`, `queries(name, expected)`, `arrives(name, path)`,
+  `changes(label, check)`.
+- **Moves** (`extra/moves`): what can be done next, from what is shown (`anyEvent`), from what
+  the components say they take (`anyMessage`), `anyAnswer`, `anyTimer`, `weighted`, `when`.
+- **Coverage**: which messages were handled and which fields changed over a check; a book that
+  says `cover: "messages"` or `"fields"` is broken while something is missing.
+- **Environments** (`extra/environment`): `Memory`, `Tree`, `Dom`, `Browser`, one level. An act
+  says the least it needs; what needs more is left out, saying so, and nothing fails for want
+  of one.
+- **`extra/vocabulary`**: classes said once go to plain data and back, and to components that
+  show and edit them and back. `VOCABULARY` (`extra/explore`) is that of stories, books, moves,
+  runs and reports.
+- **`extra/choice`** and **`extra/values`**: a run as a list of numbers (`Choices`, `trial`,
+  `shrink`, `every`), and values of the components' types made from them.
 - **`placeStyles`** (`tutuca/playground`): what every app a playground shows starts from, before
   its example's own styles: buttons, inputs and selects as the page has them. The tour's
   examples' styles now say only how each is laid out.
 
 ### Fixed
+
+- Coverage counts a pure message a handler applies to what it holds (`apply(draft.part,
+  "bump")`): it was said never handled.
+- The tour's task group: a job whose work failed, or that nobody answered, stayed working for
+  ever while its group settled. It is `failed` now. Exploring found it.
 
 - **A playground given `--playground-height: 100%` fills its element.** The container between
   the element and the playground had no height, so it grew with the editor's text instead, and

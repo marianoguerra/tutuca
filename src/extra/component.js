@@ -22,6 +22,8 @@ import { AskUse, Use } from "./uses.js";
 // - `handled(path, before, after, applied)`: what a handler did, by where the component was,
 //   the root before and after, and the ids of the components a pure message was applied to
 //   (`apply`) while it ran. It is how it is known whose change a change was.
+// - `applied(specName, messageName)`: a pure message a handler applied to a component of
+//   that spec while it ran, whether or not it changed anything.
 // - `broken(error, path)`: a delivered message that broke its contract. With no one to tell,
 //   it is thrown.
 // - `mismatch(path, messageName, expected, taken)`: a delivered message that was made
@@ -48,10 +50,13 @@ const toldOf = (host, what) =>
 // none outside a handler. Each handler has its own, said with what it did, so what one that
 // changed nothing applied is never taken for another's.
 let appliedNow = null;
+// Which message each of them was, by the list of ids it is told with: `[specName, messageName]`.
+const messagesApplied = new WeakMap();
 // What `run` gives, and the ids of the components it applied a pure message to.
 const handling = (run) => {
 	const outer = appliedNow;
 	const applied = [];
+	messagesApplied.set(applied, []);
 	appliedNow = applied;
 	try {
 		return [run(), applied];
@@ -63,6 +68,9 @@ const handling = (run) => {
 // Says what a handler did: what a kind of handler does once it ran. It gives the root after,
 // to return.
 export const tellHandled = (host, path, before, after, applied = []) => {
+	for (const told of toldOf(host, "applied"))
+		for (const [specName, messageName] of messagesApplied.get(applied) ?? [])
+			told(specName, messageName);
 	if (after !== before)
 		for (const told of toldOf(host, "handled")) told(path, before, after, applied);
 	return after;
@@ -547,7 +555,10 @@ export const apply = (component, messageName, args = {}) => {
 	if (typeof handler.applyTo !== "function")
 		throw new ContractError(spec.name, messageName, ["not-pure"]);
 	const after = handler.applyTo(component, args);
-	appliedNow?.push(infoOf(component).id);
+	if (appliedNow !== null) {
+		appliedNow.push(infoOf(component).id);
+		messagesApplied.get(appliedNow).push([spec.name, messageName]);
+	}
 	if (isDraft(after) || after === component) return after;
 	const broken = brokenInvariants(after).map((invariantName) => `invariant:${invariantName}`);
 	if (broken.length > 0) throw new ContractError(spec.name, messageName, broken);

@@ -82,12 +82,15 @@ const makeRoot = () =>
 	});
 
 import {
+	always,
 	book,
 	byPlaceholder,
 	byRole,
 	byText,
+	changes,
 	checks,
 	clicks,
+	has,
 	holds,
 	presses,
 	shows,
@@ -98,6 +101,21 @@ import {
 const box = byPlaceholder("What needs to be done?");
 
 export const todosBook = book("Todos", {
+	// What holds of any run, written or not: exploring types, checks and clicks at random.
+	rules: [
+		always(
+			holds("no todo is blank", (root) => root.todos.every((todo) => todo.text.trim() !== "")),
+		),
+		always(
+			changes("a todo is added one at a time, and none is lost", (before, after) =>
+				[0, 1].includes(after.todos.length - before.todos.length),
+			),
+		),
+	],
+	// Exploring stops where there are more todos than tell anything new.
+	bounds: holds("there are three todos at most", (root) => root.todos.length <= 3),
+	// Every message a todo and the list take is handled by some run.
+	cover: "messages",
 	stories: [
 		story("what is typed is added with Enter, and the box is emptied", {
 			make: makeRoot,
@@ -120,7 +138,7 @@ export const todosBook = book("Todos", {
 				shows(byText("1 left of 2")),
 				clicks(byRole("button", "Finish all")),
 				shows(byText("0 left of 2")),
-				holds("every todo is done", (root) => root.todos.every((todo) => todo.done)),
+				has({ todos: [{ done: true }, { done: true }] }),
 			],
 		}),
 	],

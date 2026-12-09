@@ -7,6 +7,7 @@ import type { Target } from "../target.js";
 import { AskTask, type PendingAsk } from "../tasks.js";
 import type { Found, Locator } from "../util/find.js";
 import { Checks, type Issue } from "./checks.js";
+import type { Environment, Level } from "./environment.js";
 import { Host, type HostEvent, type HostRecord, type Transition } from "./host.js";
 import type { LintIssue } from "./lint.js";
 import { Seeded } from "./seeded.js";
@@ -31,8 +32,9 @@ export type Asked = Ask | string;
 // What an ask is called.
 export declare const nameOfAsk: (ask: Asked) => string;
 export interface DriverOptions {
-	// What shows the root: none, and nothing is shown and no event can be fired.
-	target?: Target | null;
+	// What the root is shown on: in memory when none is said, where nothing is shown and no
+	// event can be fired.
+	environment?: Environment;
 	seeded?: Seeded;
 	// The host's own handlers.
 	on?: HostHandlers;
@@ -48,16 +50,23 @@ export type Fired = Record<string, unknown>;
 // from the world.
 export declare class Driver<R = unknown> {
 	seeded: Seeded;
+	environment: Environment;
+	level: Level;
 	target: Target | null;
 	timers: { due: number; callback: () => void }[];
 	records: HostRecord[];
+	// The pure messages handlers applied to what they hold.
+	applied: { spec: string; name: string }[];
+	unwatch: () => void;
 	problems: Problem[];
 	host: DrivenHost<R>;
 	checks: Checks;
 	lint: LintIssue[];
-	constructor(root: R, { target, seeded, on, hold }?: DriverOptions);
+	constructor(root: R, { environment, seeded, on, hold }?: DriverOptions);
 	get root(): R;
 	get tree(): TreeNode;
+	// The state, as text that is the same for two drivers in the same state.
+	signature(): string;
 	// The messages that reached the host.
 	get received(): Message[];
 	// The asks waiting for the test to answer them.

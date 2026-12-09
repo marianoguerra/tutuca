@@ -30,10 +30,33 @@ export const counterView = new Element("div", { class: "counter" }, {}, [
 	new Element("button", {}, { click: new Send("inc") }, ["+"]),
 ]);
 
-import { book, byRole, byText, clicks, shows, story } from "../../dist/tutuca.test.js";
+import {
+	always,
+	book,
+	byRole,
+	byText,
+	changes,
+	clicks,
+	holds,
+	shows,
+	story,
+} from "../../dist/tutuca.test.js";
 
 // Where it starts and what is done to it, as data: the Stories tab runs these.
 export const counterBook = book("Counter", {
+	// What holds of any run, written or not: exploring clicks at random and is held to it.
+	rules: [
+		always(
+			changes(
+				"a click moves the count by one",
+				(before, after) => Math.abs(after.count - before.count) === 1,
+			),
+		),
+	],
+	// Exploring stops where a count further from zero tells nothing new.
+	bounds: holds("the count is within three of zero", (root) => Math.abs(root.count) <= 3),
+	// Every message it takes is handled by some run.
+	cover: "messages",
 	stories: [
 		story("starts at zero", {
 			make: () => counterSpec.make(),

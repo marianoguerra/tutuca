@@ -1,5 +1,6 @@
-import type { PlaceElement, ShownApp } from "./app-element.js";
-import type { Example, Left } from "./example.js";
+import type { PlaceElement, ShownApp } from "../bench/app-element.js";
+import type { Stage } from "../bench/element.js";
+import type { Example } from "../bench/example.js";
 import type { FetchText, Linked, Sources } from "./sources.js";
 // What a playground edits its files with.
 export interface Editor {
@@ -47,10 +48,11 @@ export interface PlaygroundElement extends PlaceElement {
 	editor: Editor | null;
 	sources: Sources | null;
 	linked: Linked | null;
-	example: Example | null;
-	// The app in the place, and where each story was left, by its title.
-	live: { title: string; example: Example; app: ShownApp } | null;
-	left: Map<string, Left>;
+	// What has the example on it and shows it, and the example on it now.
+	stage: Stage | null;
+	readonly example: Example | null;
+	// Whether the next run goes on from where this one was left.
+	carries: boolean;
 	// What is being fetched and run.
 	ready: Promise<void>;
 	// Shows its own app and loads what `src` says: what joining a page does.
