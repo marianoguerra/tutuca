@@ -13,6 +13,11 @@
   counted on a message running between another and what it caused sees them in the new
   order. `TaskQueue` has `caused`, `hasCaused` and `runCaused()` (`docs/queue.md`).
 
+### Added
+
+- **`examples/composition-comparison/`**: Ty Overby's composition challenges
+  (https://tyoverby.com/composition-comparison/) solved in tutuca, one file each.
+
 ## 2.0.0-beta.2
 
 ### Added
