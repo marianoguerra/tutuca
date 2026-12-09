@@ -1,6 +1,6 @@
 {
 	"name": "tutuca",
-	"version": "2.0.0-beta.3",
+	"version": "2.0.0-beta.4",
 	"description": "A framework for live component systems",
 	"type": "module",
 	"license": "MIT",
