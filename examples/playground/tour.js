@@ -15,12 +15,13 @@ export const EXAMPLES = [
 ];
 
 // Fills a <select> with the examples and shows the one the address names, now and as it
-// changes: the first, when it names none of them. `show(name)` is the page's.
-export const pickExample = (select, show) => {
-	for (const [name, title] of EXAMPLES) select.append(new Option(title, name));
+// changes: the first, when it names none of them. `show(name)` is the page's. The examples are
+// the tour's, unless the page has others.
+export const pickExample = (select, show, examples = EXAMPLES) => {
+	for (const [name, title] of examples) select.append(new Option(title, name));
 	const shown = () => {
 		const name = location.hash.slice(1);
-		select.value = EXAMPLES.some(([example]) => example === name) ? name : EXAMPLES[0][0];
+		select.value = examples.some(([example]) => example === name) ? name : examples[0][0];
 		return show(select.value);
 	};
 	select.addEventListener("change", () => {

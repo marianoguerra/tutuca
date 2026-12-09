@@ -8,7 +8,7 @@ import { testExample } from "../run-stories.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const files = readdirSync(here).filter(
-	(name) => name.endsWith(".js") && !name.endsWith(".test.js"),
+	(name) => name.endsWith(".js") && !name.endsWith(".test.js") && name !== "main.js",
 );
 
 for (const file of files) testExample(test, file, await import(join(here, file)));
