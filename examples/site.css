@@ -1,0 +1,248 @@
+/* The look of every page of the site: the landing page, the examples' index, the playground and
+   the pages that show playgrounds, and the examples that aren't styled by margaui. Black on
+   white, or white on black as the system prefers, set in Geist (dist/fonts/, copied there by
+   scripts/dist.js). A playground and the apps in it are in shadow roots: they read the custom
+   properties below, which reach in, and have their own rules (src/playground/ui.js). */
+
+@import url("fonts.css");
+
+:root {
+	color-scheme: light dark;
+	--font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	--font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	--bg: light-dark(#ffffff, #0a0a0a);
+	--fg: light-dark(#171717, #ededed);
+	--muted: light-dark(#666666, #a1a1a1);
+	--line: light-dark(#ebebeb, #262626);
+	--line-strong: light-dark(#d4d4d4, #3d3d3d);
+	--subtle: light-dark(#fafafa, #111111);
+	--hover: light-dark(#f2f2f2, #1a1a1a);
+	--bad: light-dark(#d93036, #ff6166);
+	--good: light-dark(#297a3a, #62c073);
+	--radius: 6px;
+}
+
+* {
+	box-sizing: border-box;
+}
+html {
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	text-rendering: optimizeLegibility;
+}
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--fg);
+	font: 15px / 1.6 var(--font-sans);
+}
+
+a {
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
+	text-decoration-color: var(--line-strong);
+	transition: text-decoration-color 0.15s;
+}
+a:hover {
+	text-decoration-color: currentColor;
+}
+
+code,
+kbd,
+pre {
+	font-family: var(--font-mono);
+}
+:where(p, li, dd, td) > code,
+kbd {
+	font-size: 0.85em;
+	padding: 0.1em 0.35em;
+	border: 1px solid var(--line);
+	border-radius: 4px;
+	background: var(--subtle);
+}
+kbd {
+	border-bottom-width: 2px;
+}
+
+/* Controls, as the apps in a playground have them too. */
+button,
+input,
+select,
+textarea {
+	font: inherit;
+	color: inherit;
+}
+button,
+select {
+	cursor: pointer;
+	background: var(--bg);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius);
+	padding: 0.3rem 0.75rem;
+	transition:
+		background 0.15s,
+		border-color 0.15s;
+}
+button:hover,
+select:hover {
+	background: var(--hover);
+}
+button:disabled {
+	cursor: default;
+	opacity: 0.5;
+}
+input:not([type="checkbox"], [type="radio"]),
+textarea {
+	background: var(--bg);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius);
+	padding: 0.3rem 0.6rem;
+}
+input[type="checkbox"],
+input[type="radio"] {
+	accent-color: var(--fg);
+}
+:focus-visible {
+	outline: 2px solid var(--fg);
+	outline-offset: 2px;
+}
+
+/* The foot of a page: the site's places, and what it is. */
+footer.site {
+	margin-top: 6rem;
+	padding: 2rem 0 3rem;
+	border-top: 1px solid var(--line);
+	color: var(--muted);
+	font-size: 0.875rem;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1.5rem;
+}
+footer.site .end {
+	margin-left: auto;
+}
+
+/* The bar at the top of a page: where it is, and the site's other places. */
+.nav {
+	position: sticky;
+	top: 0;
+	z-index: 10;
+	display: flex;
+	align-items: center;
+	gap: 1.25rem;
+	height: 3.5rem;
+	padding: 0 1.5rem;
+	border-bottom: 1px solid var(--line);
+	background: color-mix(in srgb, var(--bg) 85%, transparent);
+	backdrop-filter: saturate(180%) blur(8px);
+}
+.nav a,
+footer.site a {
+	text-decoration: none;
+	color: var(--muted);
+	font-size: 0.9rem;
+	transition: color 0.15s;
+}
+.nav a:hover,
+.nav a[aria-current],
+footer.site a:hover {
+	color: var(--fg);
+}
+.nav .brand {
+	color: var(--fg);
+	font-weight: 600;
+	font-size: 1rem;
+	letter-spacing: -0.02em;
+}
+.nav .here {
+	color: var(--fg);
+	font-weight: 500;
+	font-size: 0.9rem;
+}
+.nav .here::before {
+	content: "/";
+	margin-right: 1.25rem;
+	color: var(--line-strong);
+	font-weight: 300;
+}
+.nav .links {
+	display: flex;
+	gap: 1.25rem;
+	margin-left: auto;
+}
+.nav label {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	color: var(--muted);
+	font-size: 0.9rem;
+}
+.nav select {
+	color: var(--fg);
+	padding: 0.2rem 0.5rem;
+}
+
+/* A button that leads somewhere: the main one filled. */
+.button {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	height: 2.5rem;
+	padding: 0 1rem;
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius);
+	background: var(--bg);
+	color: var(--fg);
+	font-weight: 500;
+	font-size: 0.9rem;
+	text-decoration: none;
+	transition: background 0.15s;
+}
+.button:hover {
+	background: var(--hover);
+}
+.button.primary {
+	background: var(--fg);
+	border-color: var(--fg);
+	color: var(--bg);
+}
+.button.primary:hover {
+	background: color-mix(in srgb, var(--fg) 85%, var(--bg));
+}
+
+.muted {
+	color: var(--muted);
+}
+
+/* A page that is a playground, or a few: the bar, a line about it, then the playgrounds. */
+.tool {
+	display: flex;
+	flex-direction: column;
+	min-height: 100vh;
+}
+.tool .about {
+	margin: 0;
+	padding: 1rem 1.5rem 0;
+	max-width: 60rem;
+	color: var(--muted);
+}
+.tool main {
+	flex: 1;
+	min-height: 0;
+	padding: 1rem 1.5rem 1.5rem;
+}
+
+@media (max-width: 640px) {
+	.nav {
+		padding: 0 1rem;
+		gap: 0.9rem;
+	}
+	.nav .links {
+		gap: 0.9rem;
+	}
+	.nav .hide-narrow {
+		display: none;
+	}
+}

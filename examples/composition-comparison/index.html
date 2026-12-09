@@ -4,53 +4,30 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>Tutuca, composition comparison</title>
+		<link rel="stylesheet" href="../site.css" />
 		<style>
-			:root {
-				color-scheme: light dark;
-			}
-			body {
-				margin: 0;
-				font: 14px/1.4 system-ui, sans-serif;
-				background: light-dark(#fffff8, #000000);
-				color: light-dark(#111, #ddd);
-			}
-			header {
-				display: flex;
-				flex-wrap: wrap;
-				gap: 0.75rem;
-				align-items: center;
-				padding: 0.5rem 0.75rem;
-			}
-			h1 {
-				font-size: 1rem;
-				margin: 0;
-			}
-			select {
-				font: inherit;
-			}
-			header p {
-				margin: 0;
-				opacity: 0.75;
-			}
-			main {
-				padding: 0 0.75rem 0.75rem;
-			}
 			tutuca-playground {
 				--playground-height: 36rem;
 			}
 		</style>
 	</head>
-	<body>
-		<header>
-			<h1><a href="../../">Tutuca</a>, composition comparison</h1>
+	<body class="tool">
+		<header class="nav">
+			<a class="brand" href="../../">Tutuca</a>
+			<span class="here">Composition comparison</span>
 			<label>Challenge <select id="example"></select></label>
-			<p>
-				Ty Overby's
-				<a href="https://tyoverby.com/composition-comparison/">composition challenges</a>
-				(<a href="https://github.com/TyOverby/composition-comparison">source</a>), solved in
-				tutuca. Each file's first comment says how, and what else was tried.
-			</p>
+			<nav class="links" aria-label="Site">
+				<a class="hide-narrow" href="../">Examples</a>
+				<a class="hide-narrow" href="../playground/">Playground</a>
+				<a href="https://github.com/marianoguerra/tutuca">GitHub</a>
+			</nav>
 		</header>
+		<p class="about">
+			Ty Overby's
+			<a href="https://tyoverby.com/composition-comparison/">composition challenges</a>
+			(<a href="https://github.com/TyOverby/composition-comparison">source</a>), solved in
+			tutuca. Each file's first comment says how, and what else was tried.
+		</p>
 		<main>
 			<tutuca-playground></tutuca-playground>
 		</main>

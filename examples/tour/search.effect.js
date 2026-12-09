@@ -139,7 +139,7 @@ export default {
 		return () => clearTimeout(timer);
 	},
 	styles: `
-		input { font: inherit; padding: 0.3rem 0.5rem; width: 100%; box-sizing: border-box; }
-		[role=status] { opacity: 0.7; }
+		input { width: 100%; }
+		[role=status] { opacity: 0.6; }
 	`,
 };

@@ -216,7 +216,7 @@ export default {
 		ul { list-style: none; padding: 0; }
 		li { display: flex; gap: 1rem; margin: 0.3rem 0; }
 		li span:first-child { min-width: 4rem; }
-		.state, [role=status] { opacity: 0.7; }
-		button { font: inherit; padding: 0.25rem 0.6rem; margin-right: 0.4rem; cursor: pointer; }
+		.state, [role=status] { opacity: 0.6; }
+		button { margin-right: 0.4rem; }
 	`,
 };

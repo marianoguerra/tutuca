@@ -4,195 +4,227 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>Tutuca examples</title>
+		<link rel="stylesheet" href="site.css" />
 		<style>
-			:root {
-				--paper: #fffff8;
-				--ink: #111;
-				--faint: #6b6b63;
-				--rule: #c9c9bd;
-				color-scheme: light dark;
+			.nav {
+				padding-inline: max(1.5rem, calc((100% - 61rem) / 2));
 			}
-			@media (prefers-color-scheme: dark) {
-				:root {
-					--paper: #000000;
-					--ink: #ddd;
-					--faint: #9a9a90;
-					--rule: #4a4a45;
-				}
-			}
-			* {
-				box-sizing: border-box;
-			}
-			html {
-				font-size: 15px;
-			}
-			body {
+			main {
+				max-width: 64rem;
 				margin: 0 auto;
-				padding: 0 1.5rem 4rem;
-				max-width: 46rem;
-				background: var(--paper);
-				color: var(--ink);
-				font-family:
-					"ET Book", "ETBembo", Palatino, "Palatino Linotype", "Palatino LT STD", "Book Antiqua",
-					Georgia, serif;
+				padding: 0 1.5rem;
 			}
 			h1 {
-				font-weight: 400;
-				font-size: 3.2rem;
-				line-height: 1;
-				margin: 4rem 0 1.5rem;
-			}
-			h2 {
-				font-weight: 400;
-				font-style: italic;
-				font-size: 2.2rem;
-				line-height: 1;
-				margin: 3rem 0 1rem;
-			}
-			p,
-			li,
-			dd,
-			dt {
-				font-size: 1.4rem;
-				line-height: 2rem;
-			}
-			p {
-				margin: 1rem 0;
+				font-size: 3rem;
+				font-weight: 700;
+				letter-spacing: -0.05em;
+				line-height: 1.1;
+				margin: 4.5rem 0 0.75rem;
 			}
 			.subtitle {
-				font-style: italic;
-				font-size: 1.8rem;
-				line-height: 1.25;
-				margin: 0 0 2rem;
+				font-size: 1.2rem;
+				color: var(--muted);
+				margin: 0 0 3rem;
 			}
-			.sync {
-				color: var(--faint);
+			.cards {
+				display: grid;
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+				gap: 1rem;
+			}
+			.card {
+				position: relative;
+				display: flex;
+				flex-direction: column;
+				padding: 1.25rem 1.5rem;
+				border: 1px solid var(--line);
+				border-radius: 8px;
+				transition: border-color 0.15s;
+			}
+			.card:hover {
+				border-color: var(--line-strong);
+			}
+			.card h2 {
+				font-size: 1.1rem;
+				font-weight: 600;
+				letter-spacing: -0.02em;
+				margin: 0 0 0.4rem;
+			}
+			.card h2 a {
+				text-decoration: none;
+			}
+			/* The whole card is the link to the example; its sync links stay above it. */
+			.card h2 a::after {
+				content: "";
+				position: absolute;
+				inset: 0;
+			}
+			.card p {
+				margin: 0 0 0.75rem;
+				color: var(--muted);
+				font-size: 0.925rem;
+			}
+			.card p a {
+				position: relative;
+			}
+			.card .sync {
+				margin: auto 0 0;
+				color: var(--line-strong);
+				font-family: var(--font-mono);
+				font-size: 0.8rem;
+			}
+			.card .sync a {
+				color: var(--muted);
+				text-decoration: none;
+				margin-left: 0.6rem;
+			}
+			.card .sync a:hover {
+				color: var(--fg);
+			}
+			h3 {
+				font-size: 1rem;
+				font-weight: 600;
+				margin: 4rem 0 0.5rem;
+			}
+			.about {
+				color: var(--muted);
+				max-width: 42rem;
+				margin: 0 0 1rem;
 			}
 			dl {
-				margin: 1.4rem 0;
+				display: grid;
+				grid-template-columns: max-content 1fr;
+				margin: 0;
+				border-top: 1px solid var(--line);
+			}
+			dt,
+			dd {
+				margin: 0;
+				padding: 0.6rem 0;
+				border-bottom: 1px solid var(--line);
+				font-size: 0.925rem;
 			}
 			dt {
-				font-style: italic;
+				font-family: var(--font-mono);
+				padding-right: 2rem;
 			}
 			dd {
-				margin: 0 0 0.8rem 1.4rem;
+				color: var(--muted);
 			}
-			a {
-				color: var(--ink);
-				text-decoration: underline;
-				text-decoration-thickness: 1px;
-				text-underline-offset: 0.15em;
-				text-decoration-color: var(--faint);
-			}
-			a:hover {
-				text-decoration-color: var(--ink);
-			}
-			footer {
-				margin-top: 4rem;
-				padding-top: 1rem;
-				border-top: 1px solid var(--rule);
+			@media (max-width: 760px) {
+				.cards {
+					grid-template-columns: minmax(0, 1fr);
+				}
 			}
 		</style>
 	</head>
 	<body>
-		<article>
-			<h1><a href="../">Tutuca</a> examples</h1>
+		<header class="nav">
+			<a class="brand" href="../">Tutuca</a>
+			<span class="here">Examples</span>
+			<nav class="links" aria-label="Site">
+				<a class="hide-narrow" href="playground/">Playground</a>
+				<a class="hide-narrow" href="../README.md">Docs</a>
+				<a href="https://github.com/marianoguerra/tutuca">GitHub</a>
+			</nav>
+		</header>
+		<main>
+			<h1>Examples</h1>
 			<p class="subtitle">The example apps, and the ways each can be opened synced.</p>
 
-			<section>
-				<p>
-					The examples of an app open keeping nothing by sync. Each can also be opened synced, and
-					a bar in a corner of its page switches between the ways:
-				</p>
-				<dl>
-					<dt>local</dt>
-					<dd>Kept in this browser's storage</dd>
-					<dt>tabs</dt>
-					<dd>The same in every tab of this browser, the first change winning</dd>
-					<dt>automerge</dt>
-					<dd>The same in every tab, through an Automerge document, concurrent changes merging</dd>
-					<dt>relay</dt>
-					<dd>
-						As automerge, through the Automerge community's public relay, so other browsers on the
-						same address join in
-					</dd>
-				</dl>
-			</section>
+			<div class="cards">
+				<article class="card">
+					<h2><a href="playground/">Playground</a></h2>
+					<p>The examples of the landing page, each beside its source in an editor, with its stories as they ran and what lint finds</p>
+				</article>
+				<article class="card">
+					<h2><a href="compare/">Three ways</a></h2>
+					<p>The same examples side by side, written with the core alone, with the extras, and with Effect</p>
+				</article>
+				<article class="card">
+					<h2><a href="composition-comparison/">Composition comparison</a></h2>
+					<p>
+						Ty Overby's
+						<a href="https://tyoverby.com/composition-comparison/">composition challenges</a>,
+						solved in tutuca: a counter, two in parallel, one stepping by another, and as many
+						as a counter says
+					</p>
+				</article>
+				<article class="card">
+					<h2><a href="counters/">Counters</a></h2>
+					<p>A list of counters: each can be changed or removed, and the list adds more</p>
+					<p class="sync">
+						sync <a href="counters/?sync=local">local</a>
+						<a href="counters/?sync=tabs">tabs</a>
+						<a href="counters/?sync=automerge">automerge</a>
+						<a href="counters/?sync=relay">relay</a>
+					</p>
+				</article>
+				<article class="card">
+					<h2><a href="margaui/">Counters with margaui</a></h2>
+					<p>The same counters with other views, styled by the CSS margaui generates for the class names in them</p>
+					<p class="sync">
+						sync <a href="margaui/?sync=local">local</a>
+						<a href="margaui/?sync=tabs">tabs</a>
+						<a href="margaui/?sync=automerge">automerge</a>
+						<a href="margaui/?sync=relay">relay</a>
+					</p>
+				</article>
+				<article class="card">
+					<h2><a href="app/">The app</a></h2>
+					<p>Tabs holding the counters, TodoMVC, a picker that becomes any other example, two shops in two scopes, searches that ask as you type, a filtered, sorted and paged list of books, a JSON viewer and editor, and a tracker</p>
+					<p class="sync">
+						sync <a href="app/?sync=local">local</a>
+						<a href="app/?sync=tabs">tabs</a>
+						<a href="app/?sync=automerge">automerge</a>
+						<a href="app/?sync=relay">relay</a>
+					</p>
+				</article>
+				<article class="card">
+					<h2><a href="drawing/">A sketchpad</a></h2>
+					<p>Shapes drawn with the pointer, moved, layered, restyled, undone and redone, and saved as an SVG file</p>
+					<p class="sync">
+						sync <a href="drawing/?sync=local">local</a>
+						<a href="drawing/?sync=tabs">tabs</a>
+						<a href="drawing/?sync=automerge">automerge</a>
+						<a href="drawing/?sync=relay">relay</a>
+					</p>
+				</article>
+				<article class="card">
+					<h2><a href="kanban/">A kanban board</a></h2>
+					<p>Lists and cards, with composers, renaming in place and drag and drop</p>
+					<p class="sync">
+						sync <a href="kanban/?sync=local">local</a>
+						<a href="kanban/?sync=tabs">tabs</a>
+						<a href="kanban/?sync=automerge">automerge</a>
+						<a href="kanban/?sync=relay">relay</a>
+					</p>
+				</article>
+			</div>
 
-			<section>
-				<h2><a href="playground/">Playground</a></h2>
-				<p>The examples of the landing page, each beside its source in an editor, with its stories as they ran and what lint finds</p>
-			</section>
-			<section>
-				<h2><a href="compare/">Three ways</a></h2>
-				<p>The same examples side by side, written with the core alone, with the extras, and with Effect</p>
-			</section>
-			<section>
-				<h2><a href="composition-comparison/">Composition comparison</a></h2>
-				<p>
-					Ty Overby's
-					<a href="https://tyoverby.com/composition-comparison/">composition challenges</a>,
-					solved in tutuca: a counter, two in parallel, one stepping by another, and as many
-					as a counter says
-				</p>
-			</section>
-			<section>
-				<h2><a href="counters/">Counters</a></h2>
-				<p>A list of counters: each can be changed or removed, and the list adds more</p>
-				<p class="sync">
-					Synced: <a href="counters/?sync=local">local</a> ·
-					<a href="counters/?sync=tabs">tabs</a> ·
-					<a href="counters/?sync=automerge">automerge</a> ·
-					<a href="counters/?sync=relay">relay</a>
-				</p>
-			</section>
-			<section>
-				<h2><a href="margaui/">Counters with margaui</a></h2>
-				<p>The same counters with other views, styled by the CSS margaui generates for the class names in them</p>
-				<p class="sync">
-					Synced: <a href="margaui/?sync=local">local</a> ·
-					<a href="margaui/?sync=tabs">tabs</a> ·
-					<a href="margaui/?sync=automerge">automerge</a> ·
-					<a href="margaui/?sync=relay">relay</a>
-				</p>
-			</section>
-			<section>
-				<h2><a href="app/">The app</a></h2>
-				<p>Tabs holding the counters, TodoMVC, a picker that becomes any other example, two shops in two scopes, searches that ask as you type, a filtered, sorted and paged list of books, a JSON viewer and editor, and a tracker</p>
-				<p class="sync">
-					Synced: <a href="app/?sync=local">local</a> ·
-					<a href="app/?sync=tabs">tabs</a> ·
-					<a href="app/?sync=automerge">automerge</a> ·
-					<a href="app/?sync=relay">relay</a>
-				</p>
-			</section>
-			<section>
-				<h2><a href="drawing/">A sketchpad</a></h2>
-				<p>Shapes drawn with the pointer, moved, layered, restyled, undone and redone, and saved as an SVG file</p>
-				<p class="sync">
-					Synced: <a href="drawing/?sync=local">local</a> ·
-					<a href="drawing/?sync=tabs">tabs</a> ·
-					<a href="drawing/?sync=automerge">automerge</a> ·
-					<a href="drawing/?sync=relay">relay</a>
-				</p>
-			</section>
-			<section>
-				<h2><a href="kanban/">A kanban board</a></h2>
-				<p>Lists and cards, with composers, renaming in place and drag and drop</p>
-				<p class="sync">
-					Synced: <a href="kanban/?sync=local">local</a> ·
-					<a href="kanban/?sync=tabs">tabs</a> ·
-					<a href="kanban/?sync=automerge">automerge</a> ·
-					<a href="kanban/?sync=relay">relay</a>
-				</p>
-			</section>
+			<h3>Synced</h3>
+			<p class="about">
+				The examples of an app open keeping nothing by sync. Each can also be opened synced, and
+				a bar in a corner of its page switches between the ways:
+			</p>
+			<dl>
+				<dt>local</dt>
+				<dd>Kept in this browser's storage</dd>
+				<dt>tabs</dt>
+				<dd>The same in every tab of this browser, the first change winning</dd>
+				<dt>automerge</dt>
+				<dd>The same in every tab, through an Automerge document, concurrent changes merging</dd>
+				<dt>relay</dt>
+				<dd>
+					As automerge, through the Automerge community's public relay, so other browsers on the
+					same address join in
+				</dd>
+			</dl>
 
-			<footer>
-				<p>
-					<a href="../">Tutuca</a> · <a href="../README.md">README</a> ·
-					<a href="https://github.com/marianoguerra/tutuca/tree/main/examples">Source</a>
-				</p>
+			<footer class="site">
+				<a href="../">Tutuca</a>
+				<a href="../README.md">README</a>
+				<a href="https://github.com/marianoguerra/tutuca/tree/main/examples">Source</a>
 			</footer>
-		</article>
+		</main>
 	</body>
 </html>

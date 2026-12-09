@@ -108,6 +108,5 @@ export default {
 		ul { list-style: none; padding: 0; }
 		li { display: flex; gap: 0.5rem; align-items: center; margin: 0.4rem 0; }
 		span, input { flex: 1; }
-		button, input { font: inherit; padding: 0.25rem 0.5rem; }
 	`,
 };

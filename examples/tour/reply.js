@@ -103,7 +103,6 @@ export default {
 	book: tableBook,
 	styles: `
 		ul { list-style: none; padding: 0; display: flex; gap: 0.5rem; }
-		button { font: inherit; padding: 0.25rem 0.6rem; cursor: pointer; }
-		.die { width: 2.6rem; height: 2.6rem; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+		.die { width: 2.75rem; height: 2.75rem; padding: 0; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
 	`,
 };

@@ -131,10 +131,9 @@ export default {
 	book: countersBook,
 	styles: `
 		ul { list-style: none; padding: 0; }
-		.counter { display: flex; gap: 0.5rem; align-items: center; margin: 0.4rem 0; }
+		.counter { display: flex; gap: 0.5rem; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid var(--line-strong, color-mix(in srgb, currentColor 22%, transparent)); }
 		.count { min-width: 3ch; text-align: center; font-variant-numeric: tabular-nums; }
-		.negative .count { color: light-dark(#b3261e, #f2b8b5); }
-		.remove { margin-left: 1rem; }
-		button { font: inherit; cursor: pointer; }
+		.negative .count { color: var(--bad, light-dark(#d93036, #ff6166)); }
+		.remove { margin-left: auto; }
 	`,
 };

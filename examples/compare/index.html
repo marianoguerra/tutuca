@@ -4,39 +4,12 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>Tutuca, three ways</title>
+		<link rel="stylesheet" href="../site.css" />
 		<style>
-			:root {
-				color-scheme: light dark;
-			}
-			body {
-				margin: 0;
-				font: 14px/1.4 system-ui, sans-serif;
-				background: light-dark(#fffff8, #000000);
-				color: light-dark(#111, #ddd);
-			}
-			header {
-				display: flex;
-				flex-wrap: wrap;
-				gap: 0.75rem;
-				align-items: center;
-				padding: 0.5rem 0.75rem;
-			}
-			h1 {
-				font-size: 1rem;
-				margin: 0;
-			}
-			select {
-				font: inherit;
-			}
-			header p {
-				margin: 0;
-				opacity: 0.75;
-			}
 			main {
 				display: grid;
 				grid-template-columns: repeat(3, minmax(0, 1fr));
-				gap: 0.75rem;
-				padding: 0 0.75rem 0.75rem;
+				gap: 1.25rem;
 			}
 			@media (max-width: 1100px) {
 				main {
@@ -44,23 +17,34 @@
 				}
 			}
 			section {
+				display: flex;
+				flex-direction: column;
 				min-width: 0;
 			}
 			h2 {
-				font-size: 0.95rem;
-				margin: 0 0 0.2rem;
+				display: flex;
+				flex-wrap: wrap;
+				align-items: baseline;
+				gap: 0.5rem;
+				font-size: 1rem;
+				font-weight: 600;
+				letter-spacing: -0.01em;
+				margin: 0 0 0.25rem;
 			}
-			h2 code {
-				font-weight: normal;
-				opacity: 0.75;
+			h2 code,
+			.lines {
+				font-size: 0.8rem;
+				font-weight: 400;
+				color: var(--muted);
 			}
 			section p {
-				margin: 0 0 0.5rem;
-				min-height: 2.8em;
-				opacity: 0.8;
+				flex: 1;
+				margin: 0 0 0.75rem;
+				color: var(--muted);
+				font-size: 0.9rem;
 			}
 			tutuca-playground {
-				--playground-height: 30rem;
+				--playground-height: 32rem;
 			}
 		</style>
 		<!-- What an example written with Effect imports as "effect". -->
@@ -68,12 +52,20 @@
 			{ "imports": { "effect": "../../dist/effect.js" } }
 		</script>
 	</head>
-	<body>
-		<header>
-			<h1><a href="../../">Tutuca</a>, three ways</h1>
+	<body class="tool">
+		<header class="nav">
+			<a class="brand" href="../../">Tutuca</a>
+			<span class="here">Three ways</span>
 			<label>Example <select id="example"></select></label>
-			<p>Each example of the tour, written with the core, with the extras, and with Effect.</p>
+			<nav class="links" aria-label="Site">
+				<a class="hide-narrow" href="../">Examples</a>
+				<a class="hide-narrow" href="../playground/">Playground</a>
+				<a href="https://github.com/marianoguerra/tutuca">GitHub</a>
+			</nav>
 		</header>
+		<p class="about">
+			Each example of the tour, written with the core, with the extras, and with Effect.
+		</p>
 		<main>
 			<section>
 				<h2>Core <code>tutuca.core.js</code> <span class="lines" data-way="core"></span></h2>

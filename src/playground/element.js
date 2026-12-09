@@ -10,7 +10,14 @@ import { path } from "../porcelain/path.js";
 import { APP_WANTED, defineAppElement, placeElementIn } from "./app-element.js";
 import { exampleOf } from "./example.js";
 import { linkSources, loadSources } from "./sources.js";
-import { issueSaid, playgroundSpec, playgroundSpecs, playgroundStyles, storySaid } from "./ui.js";
+import {
+	issueSaid,
+	placeStyles,
+	playgroundSpec,
+	playgroundSpecs,
+	playgroundStyles,
+	storySaid,
+} from "./ui.js";
 
 // What a playground edits its files with: an `element` to put in the page, the text of each
 // file by name (`setText`, `textOf`), which one is being edited (`show`), `clear` to drop
@@ -24,7 +31,8 @@ export class TextareaEditor {
 		this.element.setAttribute("aria-label", "Source");
 		this.element.style.cssText =
 			"border:0;outline:0;resize:none;padding:0.6rem;tab-size:2;white-space:pre;" +
-			"background:transparent;color:inherit;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace";
+			"background:transparent;color:inherit;" +
+			"font:12.5px/1.6 var(--font-mono,ui-monospace,Menlo,Consolas,monospace)";
 		this.texts = new Map(); // The text of each file that isn't the one shown.
 		this.shown = null;
 		this.onRun = () => {};
@@ -154,6 +162,8 @@ export const definePlaygroundElement = (
 			this.keep();
 			const title = ui.host.root.shown;
 			const { root, changes } = example.start(title, this.left.get(title) ?? null);
+			// The controls as the page has them, before what the example says of its own.
+			place.addStyles(placeStyles);
 			this.live = { title, example, app: example.show(place, { title, root }) };
 			if (changes.length > 0) this.tell("carried", { changes });
 		}

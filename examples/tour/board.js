@@ -121,12 +121,12 @@ export default {
 	specs: [listSpec, boardSpec],
 	book: boardBook,
 	styles: `
-		.board { display: flex; gap: 0.8rem; align-items: flex-start; }
-		.list { flex: 1; padding: 0.5rem; border: 1px dashed color-mix(in srgb, currentColor 35%, transparent); border-radius: 6px; }
-		.list[data-draggingover] { border-style: solid; }
-		h3 { margin: 0 0 0.4rem; font: inherit; font-weight: 600; }
+		.board { display: flex; gap: 0.75rem; align-items: flex-start; }
+		.list { flex: 1; padding: 0.75rem; border: 1px dashed var(--line-strong, color-mix(in srgb, currentColor 22%, transparent)); border-radius: 8px; }
+		.list[data-draggingover] { border-style: solid; border-color: currentColor; }
+		h3 { margin: 0 0 0.5rem; font: inherit; font-weight: 600; }
 		ul { list-style: none; margin: 0; padding: 0; min-height: 2rem; }
-		li { padding: 0.35rem 0.5rem; margin: 0.3rem 0; cursor: grab; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 4px; }
+		li { padding: 0.4rem 0.6rem; margin: 0.4rem 0; cursor: grab; border: 1px solid var(--line-strong, color-mix(in srgb, currentColor 22%, transparent)); border-radius: 6px; }
 		li[data-dragging] { opacity: 0.4; }
 	`,
 };

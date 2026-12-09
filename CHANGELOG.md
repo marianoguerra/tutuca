@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **The site, the playground and the examples have one look**: black on white (white on black
+  in dark mode), set in Geist and Geist Mono (`dist/fonts/`, from `@fontsource-variable`), with
+  thin rules and small radii. The pages share `examples/site.css`; the margaui examples share
+  `examples/margaui-theme.css`, a black and white theme over margaui's light one. The
+  playground's editor highlights in shades of grey and follows the page's scheme by itself
+  (`@codemirror/theme-one-dark` is no longer a dev dependency).
+- **A playground reads the page's custom properties** (`--fg`, `--bg`, `--muted`, `--line`,
+  `--line-strong`, `--subtle`, `--hover`, `--bad`, `--good`, `--font-sans`, `--font-mono`),
+  falling back to the page's text colour and scheme when it sets none.
+
+### Added
+
+- **`placeStyles`** (`tutuca/playground`): what every app a playground shows starts from, before
+  its example's own styles: buttons, inputs and selects as the page has them. The tour's
+  examples' styles now say only how each is laid out.
+
+### Fixed
+
+- **A playground given `--playground-height: 100%` fills its element.** The container between
+  the element and the playground had no height, so it grew with the editor's text instead, and
+  the playground page's Run bar was below the window.
+
 ## 2.0.0-beta.4
 
 ### Fixed

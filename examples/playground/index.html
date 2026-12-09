@@ -4,50 +4,31 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>Tutuca playground</title>
+		<link rel="stylesheet" href="../site.css" />
 		<style>
-			:root {
-				color-scheme: light dark;
-			}
-			html,
-			body {
-				height: 100%;
-			}
-			body {
-				margin: 0;
-				display: flex;
-				flex-direction: column;
-				font: 14px/1.4 system-ui, sans-serif;
-				background: light-dark(#fffff8, #000000);
-				color: light-dark(#111, #ddd);
-			}
-			header {
-				display: flex;
-				gap: 0.75rem;
-				align-items: center;
-				padding: 0.5rem 0.75rem;
-			}
-			h1 {
-				font-size: 1rem;
-				margin: 0;
-			}
-			select {
-				font: inherit;
+			.tool {
+				height: 100vh;
 			}
 			main {
-				flex: 1;
-				min-height: 0;
-				padding: 0 0.75rem 0.75rem;
+				display: flex;
+				flex-direction: column;
 			}
 			tutuca-playground {
-				height: 100%;
+				flex: 1;
+				min-height: 0;
 				--playground-height: 100%;
 			}
 		</style>
 	</head>
-	<body>
-		<header>
-			<h1><a href="../../">Tutuca</a> playground</h1>
+	<body class="tool">
+		<header class="nav">
+			<a class="brand" href="../../">Tutuca</a>
+			<span class="here">Playground</span>
 			<label>Example <select id="example"></select></label>
+			<nav class="links" aria-label="Site">
+				<a class="hide-narrow" href="../">Examples</a>
+				<a href="https://github.com/marianoguerra/tutuca">GitHub</a>
+			</nav>
 		</header>
 		<main><tutuca-playground></tutuca-playground></main>
 		<script type="module" src="./main.js"></script>

@@ -288,7 +288,7 @@ export const defineTodoViews = (target) => {
 			{ class: "todoapp flex flex-col gap-2" },
 			header(
 				{ class: "header flex flex-col gap-2" },
-				h1({ class: "text-center text-5xl font-extralight text-error/70" }, "todos"),
+				h1({ class: "text-center text-5xl font-extralight text-base-content/30" }, "todos"),
 				input({
 					class: "new-todo input w-full",
 					placeholder: "What needs to be done?",

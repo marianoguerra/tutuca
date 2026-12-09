@@ -92,7 +92,7 @@ export default {
 		.counter { display: flex; gap: 0.6rem; align-items: center; margin: 0.4rem 0; }
 		.label { min-width: 6ch; }
 		.count { min-width: 3ch; text-align: center; font-variant-numeric: tabular-nums; }
-		.sum { color: GrayText; }
-		button { font: inherit; width: 2rem; cursor: pointer; }
+		.sum { opacity: 0.6; }
+		button { width: 2rem; padding: 0.3rem 0; }
 	`,
 };

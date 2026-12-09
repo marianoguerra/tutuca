@@ -25,3 +25,5 @@ export declare const playgroundSpec: ComponentSpec;
 export declare const playgroundSpecs: ComponentSpec[];
 // How it looks, as the text of a stylesheet.
 export declare const playgroundStyles: string;
+// What each app it shows starts from, before its example's own styles: its controls.
+export declare const placeStyles: string;

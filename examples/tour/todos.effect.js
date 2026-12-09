@@ -133,10 +133,9 @@ export default {
 	specs: [todoSpec, todosSpec],
 	book: todosBook,
 	styles: `
-		input:not([type]), button { font: inherit; padding: 0.3rem 0.5rem; }
 		ul { list-style: none; padding: 0; }
 		.todo { margin: 0.3rem 0; }
 		.done span { text-decoration: line-through; opacity: 0.6; }
-		.left { opacity: 0.7; }
+		.left { opacity: 0.6; }
 	`,
 };

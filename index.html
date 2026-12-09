@@ -8,158 +8,134 @@
 			name="description"
 			content="Tutuca is a framework for live component systems."
 		/>
+		<link rel="stylesheet" href="examples/site.css" />
 		<style>
-			:root {
-				--paper: #fffff8;
-				--ink: #111;
-				--faint: #6b6b63;
-				--rule: #c9c9bd;
-				--link: #111;
-				color-scheme: light dark;
+			.nav {
+				padding-inline: max(1.5rem, calc((100% - 61rem) / 2));
 			}
-			@media (prefers-color-scheme: dark) {
-				:root {
-					--paper: #000000;
-					--ink: #ddd;
-					--faint: #9a9a90;
-					--rule: #4a4a45;
-					--link: #ddd;
-				}
-			}
-			* {
-				box-sizing: border-box;
-			}
-			html {
-				font-size: 15px;
-			}
-			body {
+			main {
+				max-width: 64rem;
 				margin: 0 auto;
-				padding: 0 0 4rem 12.5%;
-				width: 87.5%;
-				max-width: 1400px;
-				background: var(--paper);
-				color: var(--ink);
-				font-family:
-					"ET Book", "ETBembo", Palatino, "Palatino Linotype", "Palatino LT STD", "Book Antiqua",
-					Georgia, serif;
+				padding: 0 1.5rem;
+			}
+			.hero {
+				padding: 6rem 0 4rem;
 			}
 			h1 {
-				font-weight: 400;
-				font-size: 3.2rem;
+				font-size: 4.5rem;
+				font-weight: 700;
+				letter-spacing: -0.06em;
 				line-height: 1;
-				margin: 4rem 0 1.5rem;
+				margin: 0 0 1.25rem;
 			}
 			.subtitle {
-				font-style: italic;
-				font-size: 1.8rem;
-				line-height: 1.25;
-				margin: 0 0 3rem;
+				font-size: 1.5rem;
+				letter-spacing: -0.02em;
+				line-height: 1.3;
+				color: var(--muted);
+				margin: 0 0 2rem;
 			}
-			.epigraph {
-				margin: 0 0 2.2rem;
-				padding-left: 1.4rem;
-				box-sizing: border-box;
+			.actions {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.75rem;
+				align-items: center;
 			}
-			.epigraph + section {
-				margin-top: 3rem;
+			.install {
+				font-family: var(--font-mono);
+				font-size: 0.85rem;
+				color: var(--muted);
+				margin-left: 0.5rem;
+			}
+			.install::before {
+				content: "$ ";
+				color: var(--line-strong);
+			}
+			section {
+				padding-top: 4.5rem;
 			}
 			h2 {
-				font-weight: 400;
-				font-style: italic;
-				font-size: 2.2rem;
-				line-height: 1;
-				margin: 3.5rem 0 1.4rem;
+				font-size: 2rem;
+				font-weight: 600;
+				letter-spacing: -0.04em;
+				line-height: 1.2;
+				margin: 0 0 1.25rem;
 			}
-			:where(section > p, section > ul, h1, h2, .subtitle, .epigraph, footer) {
-				width: 55%;
+			section > p,
+			section > ul {
+				max-width: 42rem;
+				font-size: 1.05rem;
+				line-height: 1.7;
 			}
-			p,
+			section > p {
+				margin: 0 0 0.85rem;
+			}
+			section > ul {
+				padding-left: 1.25rem;
+				margin: 0 0 0.85rem;
+			}
 			li {
-				font-size: 1.4rem;
-				line-height: 2rem;
+				margin: 0.3rem 0;
 			}
-			p {
-				margin: 1.4rem 0;
+			li::marker {
+				color: var(--muted);
 			}
-			ul {
-				padding-left: 1.4rem;
-				margin: 1.4rem 0;
+			.epigraphs {
+				display: grid;
+				grid-template-columns: repeat(3, minmax(0, 1fr));
+				border: 1px solid var(--line);
+				border-radius: 8px;
+				margin: 0 0 2rem;
 			}
-			a {
-				color: var(--link);
-				text-decoration: underline;
-				text-decoration-thickness: 1px;
-				text-underline-offset: 0.15em;
-				text-decoration-color: var(--faint);
+			.epigraph {
+				display: flex;
+				flex-direction: column;
+				margin: 0;
+				padding: 1.5rem;
 			}
-			a:hover {
-				text-decoration-color: var(--ink);
+			.epigraph + .epigraph {
+				border-left: 1px solid var(--line);
 			}
-			code {
-				font-family: Consolas, "Liberation Mono", Menlo, Courier, monospace;
-				font-size: 0.87rem;
+			.epigraph p {
+				margin: 0 0 0.6rem;
+				font-size: 0.95rem;
 				line-height: 1.55;
 			}
-			p code,
-			li code {
-				font-size: 0.8em;
+			.epigraph footer {
+				margin-top: auto;
+				padding-top: 0.6rem;
+				font-size: 0.85rem;
+				color: var(--muted);
+			}
+			/* The tour: each step's lines are a caption to its playground. */
+			.step > p {
+				color: var(--muted);
+				margin: 0 0 0.35rem;
 			}
 			tutuca-playground {
 				display: block;
-				clear: both;
-				width: 90%;
-				margin: 1.8rem 0;
-				--playground-height: 26rem;
-			}
-			kbd {
-				font-family: Consolas, "Liberation Mono", Menlo, Courier, monospace;
-				font-size: 0.8em;
-			}
-			footer {
-				margin-top: 4rem;
-				padding-top: 1rem;
-				border-top: 1px solid var(--rule);
-			}
-			footer p {
-				font-size: 1.1rem;
-				line-height: 1.6rem;
-				color: var(--faint);
-				margin: 0.4rem 0;
-			}
-			/* An epigraph's own, after the ones they are over. */
-			.epigraph p {
-				font-style: italic;
-				margin: 0 0 0.4rem;
-			}
-			.epigraph footer {
-				width: auto;
-				margin: 0.6rem 0 0;
-				padding: 0;
-				border: 0;
-				font-size: 1.1rem;
-				line-height: 1.6rem;
-				color: var(--faint);
+				margin: 1.75rem 0 0.5rem;
+				--playground-height: 28rem;
 			}
 			@media (max-width: 760px) {
-				body {
-					width: 100%;
-					padding: 0 16px 3rem;
-				}
-				:where(section > p, section > ul, h1, h2, .subtitle, .epigraph, footer) {
-					width: 100%;
+				.hero {
+					padding: 3.5rem 0 2.5rem;
 				}
 				h1 {
-					font-size: 2.6rem;
-					margin-top: 2.5rem;
+					font-size: 3rem;
 				}
 				.subtitle {
-					font-size: 1.5rem;
+					font-size: 1.25rem;
 				}
 				h2 {
-					font-size: 1.9rem;
+					font-size: 1.6rem;
 				}
-				tutuca-playground {
-					width: 100%;
+				.epigraphs {
+					grid-template-columns: minmax(0, 1fr);
+				}
+				.epigraph + .epigraph {
+					border-left: 0;
+					border-top: 1px solid var(--line);
 				}
 			}
 		</style>
@@ -170,12 +146,27 @@
 		<script type="module" src="examples/playground/boot.js"></script>
 	</head>
 	<body>
-		<article>
-			<h1>Tutuca</h1>
-			<p class="subtitle">
-				A framework for live component systems.
-			</p>
+		<header class="nav">
+			<a class="brand" href="./">Tutuca</a>
+			<nav class="links" aria-label="Site">
+				<a href="examples/">Examples</a>
+				<a href="examples/playground/">Playground</a>
+				<a class="hide-narrow" href="README.md">Docs</a>
+				<a href="https://github.com/marianoguerra/tutuca">GitHub</a>
+			</nav>
+		</header>
+		<main>
+			<div class="hero">
+				<h1>Tutuca</h1>
+				<p class="subtitle">A framework for live component systems.</p>
+				<div class="actions">
+					<a class="button primary" href="examples/playground/">Open the playground</a>
+					<a class="button" href="examples/">See the examples</a>
+					<code class="install">npm i tutuca</code>
+				</div>
+			</div>
 
+			<div class="epigraphs">
 			<blockquote class="epigraph">
 				<p>Write components that do one thing and do it well.</p>
 				<p>Write components to work together.</p>
@@ -184,7 +175,6 @@
 				</p>
 				<footer>Inspired by <a href="https://en.wikipedia.org/wiki/Unix_philosophy#Origin">Peter Salus</a></footer>
 			</blockquote>
-
 			<blockquote class="epigraph">
 				<p>
 					Components to me means only messaging, local retention and protection and hiding of
@@ -192,7 +182,6 @@
 				</p>
 				<footer>Inspired by <a href="https://userpage.fu-berlin.de/~ram/pub/pub_jf47ht81Ht/doc_kay_oop_en">Alan Kay</a></footer>
 			</blockquote>
-
 			<blockquote class="epigraph">
 				<p>
 					The problem with current components is they’ve got all this implicit environment that
@@ -201,6 +190,7 @@
 				</p>
 				<footer>Inspired by <a href="https://www.johndcook.com/blog/2011/07/19/you-wanted-banana/">Joe Armstrong</a></footer>
 			</blockquote>
+			</div>
 
 			<section>
 				<h2>The Core Model</h2>
@@ -336,7 +326,7 @@
 				</p>
 			</section>
 
-			<section>
+			<section class="step">
 				<h2>A component</h2>
 				<p>A counter has one field, two messages and a view</p>
 				<p>Each handler updates the count</p>
@@ -347,7 +337,7 @@
 				<tutuca-playground src="examples/tour/counter.js"></tutuca-playground>
 			</section>
 
-			<section>
+			<section class="step">
 				<h2>A component becomes another</h2>
 				<p>A card and a form are two types of component</p>
 				<p>
@@ -358,7 +348,7 @@
 				<tutuca-playground src="examples/tour/swap.js"></tutuca-playground>
 			</section>
 
-			<section>
+			<section class="step">
 				<h2>Components in a component</h2>
 				<p>A list holds counters and displays each with the counter's own view</p>
 				<p>
@@ -368,7 +358,7 @@
 				<tutuca-playground src="examples/tour/counters.js"></tutuca-playground>
 			</section>
 
-			<section>
+			<section class="step">
 				<h2>Events as messages</h2>
 				<p>
 					What is typed or checked arrives as the arguments of a message
@@ -381,7 +371,7 @@
 				<tutuca-playground src="examples/tour/todos.js"></tutuca-playground>
 			</section>
 
-			<section>
+			<section class="step">
 				<h2>A reply</h2>
 				<p>
 					<em>Roll all</em> sends a message to each die with SendAt, each die replies with what it
@@ -392,7 +382,7 @@
 				<tutuca-playground src="examples/tour/reply.js"></tutuca-playground>
 			</section>
 
-			<section>
+			<section class="step">
 				<h2>Drag and drop</h2>
 				<p>A drop is an interaction like any other</p>
 				<p>
@@ -405,7 +395,7 @@
 				<tutuca-playground src="examples/tour/board.js"></tutuca-playground>
 			</section>
 
-			<section>
+			<section class="step">
 				<h2>An ask</h2>
 				<p>The search asks as you type and the scope it was made in answers</p>
 				<p>The answer comes back by how it went: ok, error or timeout</p>
@@ -417,7 +407,7 @@
 				<tutuca-playground src="examples/tour/search.js"></tutuca-playground>
 			</section>
 
-			<section>
+			<section class="step">
 				<h2>A task group</h2>
 				<p>
 					<em>Run all</em> sends one watched message, it and every message and ask derived from it
@@ -432,7 +422,7 @@
 				<tutuca-playground src="examples/tour/group.js"></tutuca-playground>
 			</section>
 
-			<section>
+			<section class="step">
 				<h2>Two views of one component</h2>
 				<p>A note has two views, one to read and one to edit</p>
 				<p>The folder pushes one into the view stack and each note below is displayed with it</p>
@@ -440,7 +430,7 @@
 				<tutuca-playground src="examples/tour/two-views.js"></tutuca-playground>
 			</section>
 
-			<section>
+			<section class="step">
 				<h2>Contracts and invariants</h2>
 				<p>
 					A component can say what its messages take, what must hold before a handler runs and
@@ -457,7 +447,7 @@
 				<tutuca-playground src="examples/tour/contracts.effect.js"></tutuca-playground>
 			</section>
 
-			<section>
+			<section class="step">
 				<h2>Stories</h2>
 				<p>
 					A story says where a component starts, what is done to it and what it then shows
@@ -470,13 +460,14 @@
 				<tutuca-playground src="examples/tour/counter.js" tab="stories"></tutuca-playground>
 			</section>
 
-			<footer>
-				<p>
-					<a href="README.md">README</a> · <a href="examples/">Examples</a> ·
-					<a href="examples/playground/">Playground</a> · <a href="examples/compare/">Compare</a>
-				</p>
-				<p>Tutuca. MIT licensed.</p>
+			<footer class="site">
+				<a href="README.md">README</a>
+				<a href="examples/">Examples</a>
+				<a href="examples/playground/">Playground</a>
+				<a href="examples/compare/">Compare</a>
+				<a href="https://github.com/marianoguerra/tutuca">GitHub</a>
+				<span class="end">Tutuca. MIT licensed.</span>
 			</footer>
-		</article>
+		</main>
 	</body>
 </html>

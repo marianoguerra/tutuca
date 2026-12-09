@@ -4,22 +4,36 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>Tutuca: counters</title>
+		<link rel="stylesheet" href="../site.css" />
 		<style>
-			body {
-				font-family: system-ui, sans-serif;
-				max-width: 30rem;
-				margin: 2rem auto;
-				padding: 0 1rem;
+			#app {
+				max-width: 28rem;
+				margin: 4rem auto;
+				padding: 1.5rem;
+				border: 1px solid var(--line);
+				border-radius: 8px;
+			}
+			h1 {
+				font-size: 1.5rem;
+				font-weight: 600;
+				letter-spacing: -0.03em;
+				margin: 0 0 0.25rem;
+			}
+			.total {
+				margin: 0 0 1rem;
+				color: var(--muted);
 			}
 			ul {
 				list-style: none;
 				padding: 0;
+				margin: 0 0 1rem;
 			}
 			.counter {
 				display: flex;
 				gap: 0.5rem;
 				align-items: center;
-				margin: 0.5rem 0;
+				padding: 0.5rem 0;
+				border-bottom: 1px solid var(--line);
 			}
 			.count {
 				min-width: 3rem;
@@ -27,14 +41,26 @@
 				font-variant-numeric: tabular-nums;
 			}
 			.negative .count {
-				color: #b00020;
+				color: var(--bad);
 			}
 			.remove {
 				margin-left: auto;
 			}
+			.add {
+				background: var(--fg);
+				border-color: var(--fg);
+				color: var(--bg);
+			}
 		</style>
 	</head>
 	<body>
+		<header class="nav">
+			<a class="brand" href="../../">Tutuca</a>
+			<span class="here">Counters</span>
+			<nav class="links" aria-label="Site">
+				<a href="../">Examples</a>
+			</nav>
+		</header>
 		<div id="app"></div>
 		<script type="module" src="./main.js"></script>
 	</body>

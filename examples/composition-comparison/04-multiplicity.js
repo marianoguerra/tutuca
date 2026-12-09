@@ -141,6 +141,6 @@ export default {
 		.label { min-width: 8ch; }
 		.count { min-width: 3ch; text-align: center; font-variant-numeric: tabular-nums; }
 		.others { margin-left: 1.5rem; }
-		button { font: inherit; width: 2rem; cursor: pointer; }
+		button { width: 2rem; padding: 0.3rem 0; }
 	`,
 };

@@ -164,9 +164,10 @@ export const showSyncBar = (window, mode) => {
 	const bar = document.createElement("nav");
 	bar.setAttribute("aria-label", "Sync");
 	bar.style.cssText =
-		"position:fixed;right:8px;bottom:8px;z-index:9999;display:flex;gap:6px;align-items:center;" +
-		"padding:4px 8px;border-radius:6px;font:12px system-ui,sans-serif;" +
-		"background:rgba(0,0,0,.72);color:#fff";
+		"position:fixed;right:12px;bottom:12px;z-index:9999;display:flex;gap:10px;align-items:center;" +
+		"padding:6px 12px;border-radius:8px;border:1px solid #333;" +
+		"font:12px/1.4 var(--font-mono,ui-monospace,Menlo,Consolas,monospace);" +
+		"background:#0a0a0a;color:#ededed;box-shadow:0 4px 12px rgba(0,0,0,.15)";
 	const label = document.createElement("span");
 	label.textContent = "sync:";
 	bar.append(label);
@@ -179,7 +180,7 @@ export const showSyncBar = (window, mode) => {
 		link.href = url.href;
 		link.textContent = each ?? "none";
 		link.title = each === null ? "nothing is kept" : SYNC_MODES[each];
-		link.style.cssText = `color:#fff;${each === mode ? "font-weight:bold;text-decoration:underline" : "opacity:.7;text-decoration:none"}`;
+		link.style.cssText = `color:#fff;text-decoration:none;${each === mode ? "font-weight:600" : "opacity:.55"}`;
 		if (each === mode) link.setAttribute("aria-current", "true");
 		bar.append(link);
 	}

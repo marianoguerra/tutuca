@@ -107,7 +107,6 @@ export default {
 	specs: [noteSpec, folderSpec],
 	book: folderBook,
 	styles: `
-		button, input { font: inherit; padding: 0.25rem 0.5rem; }
 		ul { padding-left: 1.2rem; }
 		li { margin: 0.3rem 0; }
 	`,

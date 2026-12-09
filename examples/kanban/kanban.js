@@ -479,13 +479,10 @@ const listView = section(
 );
 
 const boardView = div(
-	{
-		class: "flex h-full flex-col",
-		style: "background:linear-gradient(135deg,#0c66e4 0%,#6e5dc6 100%)",
-	},
+	{ class: "flex h-full flex-col bg-base-200" },
 	header(
-		{ class: "flex items-center gap-2 bg-black/20 px-4 py-2 text-white" },
-		h1({ class: "text-lg font-bold" }, field("title")),
+		{ class: "flex items-center gap-2 border-b border-base-300 bg-base-100 px-4 py-3" },
+		h1({ class: "text-lg font-semibold tracking-tight" }, field("title")),
 	),
 	div(
 		{ class: "flex flex-1 items-start gap-3 overflow-x-auto p-3" },
@@ -507,7 +504,7 @@ const boardView = div(
 				{ class: "w-72 shrink-0" },
 				button(
 					{
-						class: "btn w-full justify-start border-0 bg-white/25 text-white hover:bg-white/40",
+						class: "btn btn-ghost w-full justify-start border-dashed border-base-300",
 						"on:click": send("startAddList"),
 					},
 					"+ Add another list",

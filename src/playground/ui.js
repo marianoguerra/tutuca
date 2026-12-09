@@ -309,55 +309,114 @@ export const playgroundSpec = component({
 // The components of the playground: what its app is given the views of.
 export const playgroundSpecs = [storyRunSpec, playgroundSpec];
 
-// How it looks. It takes the colours of the page it is in (the text's, and the page's own
-// scheme, light or dark), so it says none but for what failed and what passed.
+// How it looks. It takes the colours and the faces of the page it is in, from the custom
+// properties a page may set (--fg, --bg, --muted, --line, --line-strong, --subtle, --hover,
+// --bad, --good, --font-sans, --font-mono: examples/site.css sets them all), and when the page
+// sets none, from its text and its scheme, light or dark.
 export const playgroundStyles = `
-:host { display: block; container-type: inline-size; font: 14px/1.4 system-ui, sans-serif; }
+:host {
+	display: block; container-type: inline-size;
+	font: 14px/1.5 var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+/* What the app is shown in: as tall as the element, so a --playground-height of 100% fills it. */
+:host > div { height: 100%; }
 .playground {
-	--line: color-mix(in srgb, currentColor 22%, transparent);
-	--bad: light-dark(#b3261e, #f2b8b5);
-	--good: light-dark(#1e6b3a, #8fd6a8);
+	--pg-fg: var(--fg, CanvasText);
+	--pg-bg: var(--bg, Canvas);
+	--pg-muted: var(--muted, color-mix(in srgb, currentColor 60%, transparent));
+	--pg-line: var(--line, color-mix(in srgb, currentColor 12%, transparent));
+	--pg-strong: var(--line-strong, color-mix(in srgb, currentColor 22%, transparent));
+	--pg-subtle: var(--subtle, color-mix(in srgb, currentColor 3%, transparent));
+	--pg-hover: var(--hover, color-mix(in srgb, currentColor 7%, transparent));
+	--pg-bad: var(--bad, light-dark(#d93036, #ff6166));
+	--pg-good: var(--good, light-dark(#297a3a, #62c073));
+	--pg-mono: var(--font-mono, ui-monospace, Menlo, Consolas, monospace);
 	display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-	height: var(--playground-height, 24rem); border: 1px solid var(--line);
+	height: var(--playground-height, 24rem); overflow: hidden;
+	border: 1px solid var(--pg-line); border-radius: 8px; background: var(--pg-bg);
 }
 .playground.collapsed { grid-template-columns: minmax(0, 1fr); }
 .code, .shown { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.code { border-right: 1px solid var(--line); }
-nav, .bar { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; padding: 0.3rem; }
-nav { border-bottom: 1px solid var(--line); }
-.bar { border-top: 1px solid var(--line); }
-button {
-	font: inherit; color: inherit; background: none; cursor: pointer;
-	border: 1px solid transparent; border-radius: 3px; padding: 0.15rem 0.55rem;
+.code { border-right: 1px solid var(--pg-line); }
+nav {
+	display: flex; align-items: stretch; gap: 0.25rem; min-height: 2.5rem; padding: 0 0.5rem;
+	overflow-x: auto; border-bottom: 1px solid var(--pg-line); background: var(--pg-subtle);
 }
-button:hover { border-color: var(--line); }
-.file.open, .tab.current, .run { border-color: currentColor; }
+.bar {
+	display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding: 0.5rem;
+	border-top: 1px solid var(--pg-line);
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+nav button {
+	border: 0; border-radius: 0; background: none; padding: 0 0.6rem; white-space: nowrap;
+	color: var(--pg-muted); box-shadow: inset 0 -2px 0 transparent; transition: color 0.15s;
+}
+nav button:hover, .file.open, .tab.current { color: var(--pg-fg); }
+.file.open, .tab.current { box-shadow: inset 0 -2px 0 var(--pg-fg); }
+.file { font: 12.5px/1 var(--pg-mono); }
 .toggle { margin-right: auto; }
-.hint, .none, .skipped { opacity: 0.6; }
-.hint { margin-left: auto; font-size: 0.85em; }
+.bar button {
+	border: 1px solid var(--pg-strong); border-radius: 6px; background: var(--pg-bg);
+	padding: 0.2rem 0.75rem; font-weight: 500; transition: background 0.15s;
+}
+.bar button:hover { background: var(--pg-hover); }
+.bar .run { background: var(--pg-fg); border-color: var(--pg-fg); color: var(--pg-bg); }
+.bar .run:hover { background: color-mix(in srgb, var(--pg-fg) 85%, var(--pg-bg)); }
+:focus-visible { outline: 2px solid var(--pg-fg); outline-offset: -2px; }
+.hint, .none, .skipped, .carried, .why { color: var(--pg-muted); }
+.hint { margin-left: auto; font-size: 12px; }
 .editor { flex: 1; min-height: 0; overflow: auto; display: flex; }
 ::slotted(*) { flex: 1; min-width: 0; }
-.panel { flex: 1; min-height: 0; overflow: auto; padding: 0.8rem; }
+.panel { flex: 1; min-height: 0; overflow: auto; padding: 1rem 1.25rem; }
 .failure {
-	margin: 0; padding: 0.5rem 0.8rem; max-height: 40%; overflow: auto; white-space: pre-wrap;
-	color: var(--bad); border-bottom: 1px solid var(--line); font: 12px/1.4 ui-monospace, monospace;
+	margin: 0; padding: 0.6rem 1rem; max-height: 40%; overflow: auto; white-space: pre-wrap;
+	color: var(--pg-bad); background: color-mix(in srgb, var(--pg-bad) 6%, transparent);
+	border-bottom: 1px solid var(--pg-line); font: 12px/1.5 var(--pg-mono);
 }
-h3 { margin: 0 0 0.3rem; font: inherit; font-weight: 600; }
-ul { margin: 0 0 1rem; padding: 0; list-style: none; }
-li { padding: 0.1rem 0 0.1rem 1.2rem; }
-.why { display: block; }
-select { font: inherit; color: inherit; background: none; max-width: 100%; margin: 0 0 0.8rem; }
-.carried { font-size: 0.85em; opacity: 0.75; }
+.story { padding: 0 0 0.9rem; margin: 0 0 0.9rem; border-bottom: 1px solid var(--pg-line); }
+.story:last-child { border-bottom: 0; margin-bottom: 0; }
+h3 { margin: 0 0 0.4rem; font: inherit; font-weight: 600; }
+ul { margin: 0; padding: 0; list-style: none; }
+li { padding: 0.15rem 0 0.15rem 1.2rem; }
+.why { display: block; font-size: 13px; }
+select {
+	font: inherit; color: inherit; background: var(--pg-bg); max-width: 100%; margin: 0 0 1rem;
+	border: 1px solid var(--pg-strong); border-radius: 6px; padding: 0.2rem 0.5rem; cursor: pointer;
+}
+.carried { font-size: 13px; margin: 0 0 1rem; }
 .carried li { padding-left: 0; }
-.story.ok h3 { color: var(--good); }
-.story.failed h3, .failed, .error .place { color: var(--bad); }
-.place { display: block; font: 12px/1.4 ui-monospace, monospace; }
+.story.ok h3 { color: var(--pg-good); }
+.story.failed h3, .failed, .error .place { color: var(--pg-bad); }
+.lint li { padding: 0.4rem 0; border-bottom: 1px solid var(--pg-line); }
+.place { display: block; font: 12px/1.5 var(--pg-mono); color: var(--pg-muted); }
 @container (max-width: 640px) {
 	.playground { grid-template-columns: minmax(0, 1fr); height: auto; }
-	.code { border-right: none; border-bottom: 1px solid var(--line); }
+	.code { border-right: none; border-bottom: 1px solid var(--pg-line); }
 	.editor { height: var(--playground-height, 24rem); flex: none; }
 	.panel { min-height: 8rem; }
 }
+`;
+
+// What every app the playground shows starts from, before its example's own styles: its
+// controls as the page's (examples/site.css), so an example's styles say only how it is laid out.
+export const placeStyles = `
+:host { display: block; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, select {
+	cursor: pointer; background: var(--bg, transparent); padding: 0.3rem 0.75rem;
+	border: 1px solid var(--line-strong, color-mix(in srgb, currentColor 22%, transparent));
+	border-radius: var(--radius, 6px); transition: background 0.15s;
+}
+button:hover, select:hover { background: var(--hover, color-mix(in srgb, currentColor 7%, transparent)); }
+button:disabled { cursor: default; opacity: 0.5; }
+input:not([type="checkbox"], [type="radio"]), textarea {
+	background: var(--bg, transparent); padding: 0.3rem 0.6rem;
+	border: 1px solid var(--line-strong, color-mix(in srgb, currentColor 22%, transparent));
+	border-radius: var(--radius, 6px);
+}
+input[type="checkbox"], input[type="radio"] { accent-color: var(--fg, currentColor); }
+:focus-visible { outline: 2px solid var(--fg, currentColor); outline-offset: 2px; }
+h1, h2, h3 { font-weight: 600; letter-spacing: -0.02em; }
 `;

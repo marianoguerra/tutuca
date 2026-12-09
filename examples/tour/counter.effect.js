@@ -56,7 +56,7 @@ export default {
 	book: counterBook,
 	styles: `
 		.counter { display: flex; gap: 0.75rem; align-items: center; font-size: 1.5rem; }
-		.count { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
-		button { font: inherit; width: 2.2rem; height: 2.2rem; cursor: pointer; }
+		.count { min-width: 2ch; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+		button { width: 2.5rem; height: 2.5rem; padding: 0; }
 	`,
 };

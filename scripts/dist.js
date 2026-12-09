@@ -35,7 +35,8 @@
 // examples give a playground (examples/playground), which is given its editor and has none.
 // And dist/effect.js, Effect for the examples written with it, which a page names "effect" in
 // an import map. And dist/margaui.js with dist/margaui-light.css, the components and the theme
-// the margaui examples' pages load. All four are written from node_modules each time: nothing
+// the margaui examples' pages load. And dist/fonts/, Geist and Geist Mono, the faces every page
+// of the site is set in (examples/site.css). All are written from node_modules each time: nothing
 // of them is kept in the repository. Every build is independent of the others: they run at once.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -228,9 +229,9 @@ const buildCodemirror = async () => {
 				'export { Compartment, EditorState } from "@codemirror/state";',
 				'export { keymap } from "@codemirror/view";',
 				'export { indentWithTab } from "@codemirror/commands";',
-				'export { indentUnit } from "@codemirror/language";',
+				'export { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language";',
+				'export { tags } from "@lezer/highlight";',
 				'export { javascript } from "@codemirror/lang-javascript";',
-				'export { oneDark } from "@codemirror/theme-one-dark";',
 			].join("\n"),
 			resolveDir: ".",
 			sourcefile: "codemirror-entry.js",
@@ -243,7 +244,7 @@ const buildCodemirror = async () => {
 		minify: true,
 		legalComments: "none",
 		banner: {
-			js: `/*! codemirror ${versionOf("codemirror")}, @codemirror/lang-javascript ${versionOf("@codemirror/lang-javascript")}, @codemirror/theme-one-dark ${versionOf("@codemirror/theme-one-dark")} (MIT, Marijn Haverbeke and others), for the examples. Bundled by scripts/dist.js. */`,
+			js: `/*! codemirror ${versionOf("codemirror")}, @codemirror/lang-javascript ${versionOf("@codemirror/lang-javascript")} (MIT, Marijn Haverbeke and others), for the examples. Bundled by scripts/dist.js. */`,
 		},
 		logLevel: "warning",
 	});
@@ -286,6 +287,22 @@ const copyMargaui = () => {
 	);
 };
 
+// Geist and Geist Mono for the pages of the site, as variable fonts: the latin subsets, and
+// their license (SIL OFL 1.1) beside them.
+const copyFonts = () => {
+	mkdirSync("dist/fonts", { recursive: true });
+	const from = "node_modules/@fontsource-variable";
+	const files = [
+		["geist", "geist-latin-wght-normal.woff2"],
+		["geist", "geist-latin-wght-italic.woff2"],
+		["geist-mono", "geist-mono-latin-wght-normal.woff2"],
+	];
+	for (const [pkg, file] of files)
+		copyFileSync(`${from}/${pkg}/files/${file}`, `dist/fonts/${file}`);
+	copyFileSync(`${from}/geist/LICENSE`, "dist/fonts/LICENSE");
+	console.log(`dist/fonts/: Geist ${versionOf("@fontsource-variable/geist")}, for the site`);
+};
+
 await Promise.all([
 	buildTutuca(false),
 	buildTutuca(true),
@@ -293,5 +310,6 @@ await Promise.all([
 	buildCodemirror(),
 	buildEffect(),
 	copyMargaui(),
+	copyFonts(),
 	writeTypes(),
 ]);

@@ -81,7 +81,7 @@ export default {
 	specs: [jarSpec],
 	book: jarBook,
 	styles: `
-		.cookies { font-size: 1.4rem; margin: 0 0 0.6rem; }
-		button { font: inherit; padding: 0.3rem 0.6rem; margin-right: 0.4rem; cursor: pointer; }
+		.cookies { font-size: 1.4rem; margin: 0 0 0.75rem; }
+		button { margin-right: 0.4rem; }
 	`,
 };
