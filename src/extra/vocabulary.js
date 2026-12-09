@@ -194,11 +194,25 @@ export class Vocabulary {
 		return scope;
 	}
 	// Something of the vocabulary as a component, which shows it and by which it is edited.
-	toComponent(value) {
-		return hydrate(this.said(value), this.scope);
+	// `scope` is where a component it holds that isn't of the vocabulary is made (the card a
+	// message carries), as `read` takes it.
+	toComponent(value, { scope = null } = {}) {
+		return this.shown(this.said(value), scope);
+	}
+	shown(plain, scope) {
+		if (Array.isArray(plain)) return plain.map((item) => this.shown(item, scope));
+		if (plain === null || typeof plain !== "object") return plain;
+		if (typeof plain.$ === "string" && !this.kinds.has(plain.$)) {
+			if (scope === null) throw new Error(`A ${plain.$} is no kind, and no scope says what it is`);
+			return hydrate(plain, scope);
+		}
+		const values = {};
+		for (const [key, item] of Object.entries(plain))
+			if (key !== "$" || typeof plain.$ !== "string") values[key] = this.shown(item, scope);
+		return typeof plain.$ === "string" ? this.scope.remakeRef(plain.$, values) : values;
 	}
 	// What such a component says now, as what it is a component of.
-	fromComponent(component) {
-		return this.read(new Plain("none").project(component));
+	fromComponent(component, { scope = null } = {}) {
+		return this.read(new Plain("none").project(component), { scope });
 	}
 }

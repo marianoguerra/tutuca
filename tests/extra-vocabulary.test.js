@@ -165,6 +165,12 @@ test("a component held as data is written with its spec, and made again in a sco
 	const back = vocabulary.read(said, { scope });
 	assert.equal(infoOf(back.notes.item).spec, itemSpec);
 	assert.equal(back.notes.item.title, "tea");
+	// As a component it holds the item itself, made in the scope given, and reads back the same.
+	assert.throws(() => vocabulary.toComponent(holding), /A Item is no kind, and no scope says/);
+	const shown = vocabulary.toComponent(holding, { scope });
+	assert.equal(infoOf(shown).spec.name, "Group");
+	assert.equal(infoOf(shown.notes.item).spec, itemSpec);
+	assert.ok(vocabulary.same(vocabulary.fromComponent(shown, { scope }), holding));
 });
 
 test("each kind has a component: what it shows is edited, and read back", () => {

@@ -118,6 +118,8 @@ export const cartSpec = component({
 	}),
 	messages: { addLine: Asked, checkout: {} },
 	notifies: { cartCleared: {}, orderPlaced: { number: Schema.String } },
+	// The asks it uses: what each is asked with and answered with is held to what the ask says.
+	uses: { placeOrder: asks.placeOrder, now: asks.now },
 	queries: {
 		total: Schema.Number,
 		totalText: Schema.String,

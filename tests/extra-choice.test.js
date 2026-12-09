@@ -41,6 +41,7 @@ test("a list is run again: what is too high is the highest there is, and past it
 		runWith((c) => c.int(10, 20) + c.pick(3), [4, 2]),
 		{
 			choices: [4, 2],
+			marks: [],
 			value: 16,
 			error: null,
 			discarded: false,
@@ -156,4 +157,42 @@ test("every way a body can choose is gone through once, in the order of its choi
 		[...every(() => "one")].map(({ value }) => value),
 		["one"],
 	);
+});
+
+test("a run that says its parts is made simpler a part at a time", () => {
+	// Ten things done, each of a kind that chooses as much as it needs: taking a choice out
+	// of the middle of one leaves the rest to mean something else, taking the whole of it
+	// doesn't. It fails when a deposit of five or more is followed, at any distance, by a
+	// withdrawal of more than was put in.
+	const body = (choices) => {
+		let held = 0;
+		for (let step = 0; step < 10; step += 1) {
+			choices.mark();
+			const kind = choices.pick(4);
+			if (kind === 1) choices.pick(9) + choices.pick(9) + choices.pick(9);
+			if (kind === 2) held += choices.int(0, 9) >= 5 ? 5 : 0;
+			if (kind === 3 && choices.int(0, 9) > 6 && held >= 5) throw new Error("overdrawn");
+		}
+	};
+	const failure = trial(body, { seed: 3, runs: 500 });
+	assert.deepEqual(failure.choices, [2, 5, 3, 7]);
+	assert.ok(failure.run >= 0);
+	// The marks are where each part begins in what was taken.
+	const choices = Choices.replay([2, 5, 3, 7]);
+	assert.throws(() => body(choices), /overdrawn/);
+	assert.deepEqual(choices.marks, [0, 2]);
+	// Told the parts, it gets there in fewer tries than it has without them.
+	const fails = (list) => {
+		const tried = Choices.replay(list);
+		try {
+			body(tried);
+			return null;
+		} catch {
+			return Object.assign([...tried.taken], { marks: tried.marks });
+		}
+	};
+	const long = [1, 8, 8, 8, 2, 9, 1, 3, 3, 3, 0, 3, 9];
+	const first = Choices.replay(long);
+	assert.throws(() => body(first), /overdrawn/);
+	assert.deepEqual([...shrink(long, fails, { marks: first.marks })], [2, 5, 3, 7]);
 });

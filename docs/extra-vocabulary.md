@@ -40,7 +40,8 @@ vocabulary.read(said); // a Group again
   field that holds something of the vocabulary holds its component. Each takes `set`, `{ field,
   value }`. **`toComponent(thing)`** is the thing as that component and
   **`fromComponent(component)`** the thing it says now: what a page shows and edits is read
-  back as what it is.
+  back as what it is. Both take `{ scope }`, as `read` does: where a component the thing holds
+  that isn't of the vocabulary is made (the card a message carries).
 - `vocabulary.add(kind)` adds one, and `vocabulary.with(kinds)` is another with more.
 
 `$` is the key `extra/sync-plain` writes a component's spec under, so a component of a kind

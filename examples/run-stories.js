@@ -31,7 +31,8 @@ export const testExample = (test, name, module, { targets = {} } = {}) => {
 			const said = JSON.parse(JSON.stringify(VOCABULARY.said(book)));
 			const back = VOCABULARY.read(said, { scope: book.names.scope });
 			if (!VOCABULARY.same(back, book)) throw new Error("What was read isn't what was written");
-			const shown = VOCABULARY.fromComponent(VOCABULARY.toComponent(back));
+			const { scope } = book.names;
+			const shown = VOCABULARY.fromComponent(VOCABULARY.toComponent(back, { scope }), { scope });
 			if (!VOCABULARY.same(shown, book)) throw new Error("Its component says something else");
 		});
 		if (book.rules.length > 0 || book.moves.length > 0 || book.cover !== "none") {

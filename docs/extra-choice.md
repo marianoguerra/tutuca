@@ -32,13 +32,16 @@ failure.choices; // [1, 50]: one number, the lowest that is too high
 - **`trial(body, { seed, runs, tries })`** runs `body(choices)` `runs` times, each with numbers
   of its own. A body that throws has failed. It gives null when none did, and a **`Failure`**
   for the first that did, made as simple as `tries` runs can make it: its `choices`, the
-  `error` they give, and the `seed`.
+  `error` they give, the `seed`, and `run`, which of the runs failed first.
 - **`mustHold(body, options)`** is `trial`, throwing what was found.
-- **`shrink(list, fails, { tries })`** is how a list is made simple: parts of it are left
-  out, then each number is lowered. `fails(list)` gives the numbers the list really took when
-  it still fails, and null when it doesn't. **`isSimpler(a, b)`**: shorter, or as long and
+- **`shrink(list, fails, { tries, marks })`** is how a list is made simple: parts of it are
+  left out, then each number is lowered. `fails(list)` gives the numbers the list really took
+  when it still fails, and null when it doesn't. A body that chooses a different amount for
+  each thing it does says where each begins with **`choices.mark()`**: those parts are left
+  out whole first (`marks`, and the `marks` of what `fails` gives), since a number taken out
+  of the middle of one leaves the rest to mean something else. A walk marks each step. **`isSimpler(a, b)`**: shorter, or as long and
   lower where they first differ.
-- **`runWith(body, list)`** runs a body on a list: `{ choices, value, error, discarded }`.
+- **`runWith(body, list)`** runs a body on a list: `{ choices, marks, value, error, discarded }`.
 - **`every(body, { most })`** goes through every way a body can choose, in the order of its
   choices, and gives `{ choices, value }` for each: a generator, so that it can be stopped.
   What is chosen later may depend on what was chosen before.

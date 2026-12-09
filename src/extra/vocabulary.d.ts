@@ -53,6 +53,7 @@ export declare class Vocabulary {
 	same(a: unknown, b: unknown): boolean;
 	// The scope of its components: one spec for each kind.
 	get scope(): ComponentScope;
-	toComponent(value: unknown): unknown;
-	fromComponent(component: unknown): unknown;
+	toComponent(value: unknown, options?: { scope?: ComponentScope | null }): unknown;
+	shown(plain: unknown, scope: ComponentScope | null): unknown;
+	fromComponent(component: unknown, options?: { scope?: ComponentScope | null }): unknown;
 }

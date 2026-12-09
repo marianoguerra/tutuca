@@ -1,11 +1,13 @@
 // The app, as stories. Two books: the todos alone, with no tabs around them and no page under
-// them, held to rules and explored; and the whole app, joined as its main.js joins it, where
-// each story is what a test of it by hand would do and expect.
+// them; and the whole app, joined as its main.js joins it, where each story is what a test of
+// it by hand would do and expect. Both are held to rules and explored.
 
 import { ComponentScope, Drag, index, infoOf, path } from "../../dist/tutuca.full.js";
 import {
 	always,
 	answers,
+	anyEvent,
+	anyTimer,
 	applies,
 	arrives,
 	asks,
@@ -20,11 +22,14 @@ import {
 	changes,
 	checks,
 	clicks,
+	componentPaths,
 	elapses,
 	fires,
 	has,
 	holds,
 	inside,
+	leadsTo,
+	move,
 	nth,
 	presses,
 	queries,
@@ -34,13 +39,18 @@ import {
 	showsNo,
 	story,
 	types,
+	weighted,
+	when,
 	within,
 } from "../../dist/tutuca.test.js";
 import { counterListSpec } from "../counters/counters.js";
 import { defineAppViews, makeRoot, makeScopes, SAMPLE_JSON, SHOPS, todoAppPath } from "./app.js";
 import * as ask from "./asks.js";
 import { fixedAnswers, SAVED } from "./fixed.js";
+import { searchSpec } from "./search.js";
+import { cartSpec, shopSpec } from "./shop.js";
 import { defineTodoViews, todoAppSpec, todoSpec } from "./todos.js";
+import { trackerSpec } from "./tracker.js";
 
 // What a locator finds says these texts, in this order, and nothing more.
 const lists = (locator, ...texts) => [
@@ -319,6 +329,19 @@ const keyword = within(entry("keywords"), classed(/^json-row\b/));
 const jsonIs = (json) => queries("text", JSON.stringify(json, null, 2), { path: panel(6) });
 const jsonOf = (root) => JSON.parse(panel(6).getIn(root).text);
 const inputsOf = (pane) => within(pane, byTag("input"));
+const jsonText = classed(/^json-text\b/);
+// An item is added to the keywords, made of a type when one is said, moved up and removed:
+// its row's buttons are its own, whatever it is. `json` is what it is as JSON.
+const KEYWORDS = SAMPLE_JSON.keywords;
+const comesAndGoes = (type, json) => [
+	clicks(within(entry("keywords"), byRole("button", "+ item"))),
+	...(type === null ? [] : [clicks(within(nth(keyword, 3), byAttr("title", type)))]),
+	clicks(within(nth(keyword, 3), byAttr("title", "Move up"))),
+	arrives("moveItemUp", panel(6, "value", index("entries", 3), "value")),
+	jsonIs({ ...SAMPLE_JSON, keywords: [...KEYWORDS.slice(0, 2), json, KEYWORDS[2]] }),
+	clicks(within(nth(keyword, 2), byAttr("title", "Remove"))),
+	jsonIs(SAMPLE_JSON),
+];
 
 // The tracker: two sections, and water in both.
 const section = (at) => nth(classed(/^tracker-section\b/), at);
@@ -327,9 +350,120 @@ const thingTitle = classed(/^thing-title\b/);
 const thingCount = (title) => within(thing(title), classed(/^thing-count\b/));
 const sectionCounts = classed(/^section-counts\b/);
 
+// What the rules are said of: every component of a spec in the root, wherever it is. A shop
+// is in its tab, and wherever a picker became two of them.
+const every = (root, spec) =>
+	componentPaths(root)
+		.map(([, component]) => component)
+		.filter((component) => infoOf(component).isOf(spec));
+const sum = (numbers) => numbers.reduce((total, number) => total + number, 0);
+
+// An order was asked for and its answer hasn't come, in some shop; or in none.
+const isPlacing = (root) => every(root, cartSpec).some((cart) => cart.placing);
+const anOrderIsUnderWay = holds("an order is under way", isPlacing);
+const noOrderIsUnderWay = holds("no order is under way", (root) => !isPlacing(root));
+
+// What whoever searches would find: the teas and coffees that say the query.
+const DRINKS = ["Green tea", "Teacake", "Turkish coffee", "Espresso"];
+const found = (query) => ({
+	query,
+	matches: DRINKS.filter((drink) => drink.toLowerCase().includes(query.toLowerCase())),
+});
+
+// A search has the answer to what is typed, or nothing is typed: it doesn't wait, and it says
+// nothing went wrong.
+const isAnswered = (one) =>
+	!one.searching && (one.status === "" || one.status.startsWith("Nothing matches"));
+
+// A search that is shown is typed a query that finds something, or nothing at all: what is
+// typed at random seldom finds a drink.
+const aDrinkIsSearched = move("a drink is searched for", (driver, choices) => {
+	const shown = searchInput.all(driver.tree).length;
+	if (shown === 0) return null;
+	return types(nth(searchInput, choices.int(0, shown - 1)), choices.of(["te", "tea", "es", ""]));
+});
+// The first ask of a kind that waits is answered as a server would, or fails, or finds nobody
+// there to answer.
+const aServerAnswers = move("a server answers", (driver, choices) => {
+	if (driver.asked.length === 0) return null;
+	const name = choices.of([...new Set(driver.asked.map((one) => one.ask))]);
+	const { args } = driver.asked.find((one) => one.ask === name);
+	const outcome = choices.of(["ok", "error", "unhandled"]);
+	if (outcome === "unhandled") return answers(name).unhandled();
+	if (outcome === "error") return answers(name).error(new Error("Out of stock"));
+	return answers(name).ok(name === ask.search.name ? found(args.query) : { number: "A-1" });
+});
+
+// No more of anything than tells something new: what each component may hold, by its name.
+const SMALL = {
+	CounterList: (list) => list.counters.length <= 3,
+	TodoApp: (list) => list.todos.length <= 4,
+	SearchBoard: (held) => held.others.length <= 3,
+	CartLine: (held) => held.quantity <= 2,
+	Thing: (held) => held.count <= 3,
+	JsonArray: (list) => list.items.length <= 5,
+	JsonObject: (list) => list.entries.length <= 7,
+};
+
 export const appBook = book("App", {
 	// An order and a search wait until a story answers them, as they wait for a server.
 	hold: [ask.placeOrder, ask.search],
+	// What holds of the whole app whatever is done in it, in whatever order the answers come.
+	rules: [
+		// The cart's reply to a product, and the count the catalog forgets once an order is placed.
+		always(
+			holds("each product says how many of it the cart of its shop holds", (root) =>
+				every(root, shopSpec).every((one) =>
+					one.catalog.products.every((each) => {
+						const held = one.cart.lines.find((cartLine) => cartLine.productId === each.id);
+						return each.inCart === (held?.quantity ?? 0);
+					}),
+				),
+			),
+		),
+		// Placed, failed, or nobody there to place it.
+		leadsTo(anOrderIsUnderWay, noOrderIsUnderWay),
+		// An answer lands only on the search that asked, and only while it is for what is typed.
+		always(
+			holds("what a search lists matches the query it says, the one typed once answered", (root) =>
+				every(root, searchSpec).every(
+					(one) =>
+						one.matches.every((each) => found(one.matchesFor).matches.includes(each)) &&
+						(!isAnswered(one) || one.matchesFor === (one.query.trim() === "" ? "" : one.query)),
+				),
+			),
+		),
+		// A tap goes up through one section, however many show the thing.
+		always(
+			holds("the taps of a tracker's sections add up to what its things were logged", (root) =>
+				every(root, trackerSpec).every(
+					(one) =>
+						sum(one.sections.map((each) => each.taps)) ===
+						sum(one.things.map((each) => each.count)),
+				),
+			),
+		),
+	],
+	// Exploring does nothing else while an order is under way: whoever goes on clicking
+	// elsewhere never has it answered. Besides what can be done to what is shown, a search is
+	// typed something there is to find, what is asked is answered, and time passes, to a
+	// search's limit.
+	moves: [
+		weighted(
+			[6, when(noOrderIsUnderWay, anyEvent())],
+			[2, when(noOrderIsUnderWay, aDrinkIsSearched)],
+			[2, aServerAnswers],
+			[1, anyTimer()],
+		),
+	],
+	// Exploring stops where there is more of something than tells anything new.
+	bounds: holds("nothing holds more than tells something new", (root) =>
+		componentPaths(root).every(
+			([, component]) => SMALL[infoOf(component).spec.name]?.(component) ?? true,
+		),
+	),
+	// Every message a component of the app takes is handled by some run.
+	cover: "messages",
 	stories: [
 		app(
 			"it starts on the todos, and what was kept is there",
@@ -369,6 +503,57 @@ export const appBook = book("App", {
 			clicks(tab("Todos")),
 			...lists(todoTitle, "milk"),
 		]),
+		app("a counter counts down, and removes itself from the list", [
+			clicks(tab("Counters")),
+			clicks(within(nth(counter, 1), byRole("button", "-"))),
+			arrives("dec", panel(0, index("counters", 1))),
+			shows(byText("Total: 4")),
+			clicks(within(nth(counter, 0), byRole("button", "remove"))),
+			arrives("removeCounter", panel(0)),
+			shows(counter, { count: 1 }),
+			shows(byText("Total: 4")),
+		]),
+		app(
+			"in their tab the todos are edited where they are, as they are alone",
+			[
+				fires(byText("milk"), "dblclick"),
+				arrives("startEdit", panel(1, index("todos", 0))),
+				types(edit, " oat milk "),
+				presses(edit, "Enter"),
+				fires(byText("tea"), "dblclick"),
+				types(edit, "no tea"),
+				presses(edit, "Escape"),
+				fires(byText("eggs"), "dblclick"),
+				fires(edit, "blur", { value: "two eggs" }),
+				arrives("finishEdit", panel(1, index("todos", 1))),
+				showsNo(edit),
+				has(
+					{ todos: [{ title: "oat milk" }, { title: "two eggs" }, { title: "tea" }] },
+					todoAppPath,
+				),
+			],
+			{ todos: SAVED },
+		),
+		app(
+			"in their tab the todos are all marked, filtered, moved and cleared",
+			[
+				// What the page's address says is a message to the todos, where they are.
+				sends("setFilter", { filter: "active" }, todoAppPath),
+				...lists(todoTitle, "milk", "tea"),
+				sends("setFilter", { filter: "all" }, todoAppPath),
+				// What is dragged is said by where it is in the whole app.
+				fires(nth(todo, 0), "drop", { drag: new Drag(panel(1, index("todos", 2)), "todo", null) }),
+				arrives("moveTodo", todoAppPath),
+				...lists(todoTitle, "tea", "milk", "eggs"),
+				checks(toggleAll),
+				shows(byText("0 items left")),
+				checks(toggleAll, false),
+				checks(toggle(0)),
+				clicks(byRole("button", "Clear completed")),
+				has({ todos: [{ title: "milk" }, { title: "eggs" }] }, todoAppPath),
+			],
+			{ todos: SAVED },
+		),
 
 		app("the picker offers every example, and becomes the one that is picked", [
 			clicks(tab("Picker")),
@@ -486,6 +671,17 @@ export const appBook = book("App", {
 			),
 			hostGotNothing,
 		]),
+		app("with nobody to place it, an order says so and is no longer under way", [
+			clicks(tab("Shops")),
+			inside(shop(0), adds(0), clicks(checkout)),
+			answers(ask.placeOrder).unhandled(),
+			inside(
+				shop(0),
+				shows(classed(/^error\b/), { text: "Nobody here places orders" }),
+				...lists(line, "Tea × 1"),
+				shows(checkout, { text: "Checkout", attrs: { disabled: false } }),
+			),
+		]),
 
 		app("the pinned search is a default, and it asks where the board was made", [
 			clicks(tab("Search")),
@@ -590,6 +786,9 @@ export const appBook = book("App", {
 			...lists(bookTitle, "War and Peace", "Wuthering Heights"),
 			shows(summary, { text: "21–22 of 22" }),
 			shows(byRole("button", "›"), { attrs: { disabled: true } }),
+			clicks(byRole("button", "‹")),
+			shows(pageOn, { text: "4" }),
+			shows(nth(rank, 0), { text: "16" }),
 		]),
 		app("a row is where its book really is, whatever page it is on", [
 			clicks(tab("Books")),
@@ -642,6 +841,10 @@ export const appBook = book("App", {
 			showsNo(jsonPreview),
 			// Commas: after every row but the last.
 			...lists(within(keyword, classed(/^json-punct\b/)), ",", ",", ""),
+			// The text of it is shown while it is asked for.
+			shows(jsonText),
+			checks(within(classed(/^json-show-text\b/), byRole("checkbox")), false),
+			showsNo(jsonText),
 		]),
 		app("edit is pushed for the whole tree, through arrays and objects, to every depth", [
 			clicks(tab("JSON")),
@@ -703,11 +906,36 @@ export const appBook = book("App", {
 			clicks(nth(within(entry("author"), byAttr("title", "Remove")), 2)),
 			holds("the author is gone", (root) => !("author" in jsonOf(root))),
 		]),
+		app("an item moves up and is removed whatever it is, chosen or not", [
+			clicks(tab("JSON")),
+			clicks(byRole("button", "Edit")),
+			...comesAndGoes(null, null),
+			...comesAndGoes("null", null),
+			...comesAndGoes("bool", false),
+			...comesAndGoes("number", 0),
+			...comesAndGoes("array", []),
+			...comesAndGoes("object", {}),
+		]),
+		app("a key is typed where it is, and its entry moves up among the others", [
+			clicks(tab("JSON")),
+			clicks(byRole("button", "Edit")),
+			types(within(entry("version"), within(classed(/^json-key\b/), byTag("input"))), "edition"),
+			arrives("setKey", panel(6, "value", index("entries", 1))),
+			clicks(within(entry("version"), byAttr("title", "Move up"))),
+			arrives("moveItemUp", panel(6, "value")),
+			holds("the edition is the first key, and the name the second", (root) =>
+				Object.keys(jsonOf(root)).join().startsWith("edition,name,private"),
+			),
+			shows(entry("name", jsonPreview), { text: '"edition": 1' }),
+		]),
 		app("a collection closes to how many it holds", [
 			clicks(tab("JSON")),
 			clicks(within(entry("keywords"), byRole("button", "["))),
 			shows(within(entry("keywords"), byRole("button", "[…]"))),
 			shows(within(entry("keywords"), classed(/^json-summary\b/)), { text: "3 items" }),
+			// An object too, by its keys.
+			clicks(within(entry("author"), byRole("button", "{"))),
+			shows(within(entry("author"), classed(/^json-summary\b/)), { text: "2 keys" }),
 		]),
 
 		app("each section shows its things from what the tracker provides, against its own goal", [

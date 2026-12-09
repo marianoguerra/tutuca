@@ -223,6 +223,8 @@ export class Explorer {
 		try {
 			const values = this.valuesFor(session.driver, "wide");
 			for (let done = 0; done < steps && !this.isPastBounds(session); done += 1) {
+				// Each thing done is a part of the run: a failing one is made simpler a step at a time.
+				choices.mark();
 				const action = this.moves.next(session.driver, choices, values, this.names);
 				if (action === null) break;
 				const result = session.take(action);
@@ -263,7 +265,8 @@ export class Explorer {
 		);
 		if (failure !== null && !(failure.error instanceof Broke)) throw failure.error;
 		return new Exploration("random", {
-			runs: made,
+			// How many were made before one failed: making it simpler is no run of the trial's.
+			runs: failure === null ? made : failure.run + 1,
 			failure: failure === null ? null : this.replay(failure.choices, { steps }),
 		});
 	}
@@ -448,7 +451,7 @@ export class Explorer {
 			first.stop();
 		}
 		return new Exploration("anywhere", {
-			runs: made,
+			runs: failure.run + 1,
 			failure: found,
 			reachable: (started === null ? null : this.actsTo(started, { depth, states })) ?? false,
 		});

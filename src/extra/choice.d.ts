@@ -7,7 +7,11 @@ export declare class Choices {
 	next: (n: number) => number;
 	taken: number[];
 	sizes: number[];
+	// Where each part of the run begins in `taken`.
+	marks: number[];
 	constructor(next: (n: number) => number);
+	// What is chosen from here on is another part of the run.
+	mark(): void;
 	// Choices that follow from a seed.
 	static random(seed?: number): Choices;
 	// The choices of a list, in order: past its end every choice is the first.
@@ -23,19 +27,27 @@ export declare const isSimpler: (a: readonly number[], b: readonly number[]) => 
 // it failed, and null when it didn't.
 export declare const shrink: (
 	list: number[],
-	fails: (list: number[]) => number[] | null,
-	options?: { tries?: number },
+	// The choices it took when it failed, which may say where their parts begin (`marks`).
+	fails: (list: number[]) => (number[] & { marks?: number[] }) | null,
+	options?: { tries?: number; marks?: number[] },
 ) => number[];
 // What a trial found: the choices of the simplest run that failed, and what it threw.
 export declare class Failure {
 	choices: number[];
 	error: unknown;
 	seed: number | null;
-	constructor(choices: number[], error: unknown, options?: { seed?: number | null });
+	// Which run of the trial failed first, from 0.
+	run: number | null;
+	constructor(
+		choices: number[],
+		error: unknown,
+		options?: { seed?: number | null; run?: number | null },
+	);
 	toString(): string;
 }
 export interface Tried<T> {
 	choices: number[];
+	marks: number[];
 	value: T | undefined;
 	error: unknown;
 	discarded: boolean;

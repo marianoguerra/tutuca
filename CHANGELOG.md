@@ -62,7 +62,9 @@
   composition comparison, the todos, the kanban and the drawing each have rules that hold of
   any run, `cover: "messages"`, and bounds or moves where exploring needs them. The app's
   by-hand test is a book (`appBook` in `examples/app/stories.js`), run in a tree and on a
-  page; what a story can't say stays by hand.
+  page; what a story can't say stays by hand. The app's asks say what they take and give, and
+  its components say them in `uses`, so its book is explored too: four rules, moves that
+  search for a drink and answer as a server would, bounds, and every message covered.
 - A watcher of a host is told `applied(specName, messageName)` for each pure message a
   handler applies, and a `Driver` keeps them (`driver.applied`).
 
@@ -96,6 +98,13 @@
 
 - Coverage counts a pure message a handler applies to what it holds (`apply(draft.part,
   "bump")`): it was said never handled.
+- `vocabulary.toComponent` and `fromComponent` take `{ scope }`: something that holds a
+  component that isn't of the vocabulary (a message that carries a card) is shown and read
+  back, where it was refused.
+- A run found at random is made simpler a step at a time (`choices.mark()`, `shrink`'s
+  `marks`): taking numbers out of the middle of a step left the steps after it to mean
+  something else, so long runs stayed long. An exploration's `runs` no longer counts the runs
+  that made it simpler.
 - The tour's task group: a job whose work failed, or that nobody answered, stayed working for
   ever while its group settled. It is `failed` now. Exploring found it.
 

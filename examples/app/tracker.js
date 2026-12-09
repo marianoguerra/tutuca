@@ -40,6 +40,8 @@ export const thingSpec = component({
 	}),
 	messages: { log: {} },
 	notifies: { logged: Logged },
+	// The ask it uses: the time it is answered with is text.
+	uses: { now: asks.now },
 }).make({
 	on: {
 		log: (draft, _args, context) => {

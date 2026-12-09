@@ -23,6 +23,8 @@ export const pickerSpec = component({
 		error: Schema.String.annotate({ "tutuca/sync": "none" }),
 	}),
 	messages: { pick: { index: Schema.Int } },
+	// The ask it uses: what it is answered with is held to what the ask says comes of it.
+	uses: { makeExample },
 	queries: { isMaking: Schema.Boolean },
 }).make({
 	queries: {

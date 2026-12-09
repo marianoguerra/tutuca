@@ -46,6 +46,8 @@ export const searchSpec = component({
 	}),
 	messages: { type: { text: Schema.String }, remove: {} },
 	notifies: { removeSearch: {} },
+	// The ask it uses: what it is answered with is held to what the ask says comes of it.
+	uses: { search: asks.search },
 	queries: { hasMatches: Schema.Boolean, counts: Schema.String },
 }).make({
 	queries: {
