@@ -106,7 +106,8 @@ test("subscribers of the state hear each root, and nothing when nothing changed"
 test("a notification goes up one task per ancestor, nearest first", () => {
 	const host = new Host(makeBoard());
 	const second = infoOf(host.root.groups[0].counters[1]);
-	host.arrive(counterPath(0), new Message("remove"));
+	host.send(counterPath(0), new Message("remove"));
+	host.step();
 	// Asked for, not done: the hops wait, one for each component above and one for the host.
 	assert.deepEqual(counts(host), [10, 20]);
 	assert.equal(host.queue.size, 3);
@@ -120,6 +121,14 @@ test("a notification goes up one task per ancestor, nearest first", () => {
 	assert.equal(host.step(), false);
 });
 
+test("arrive delivers an event and all it caused, at once", () => {
+	const host = new Host(makeBoard());
+	host.arrive(counterPath(0), new Message("remove"));
+	assert.deepEqual(counts(host), [20]);
+	assert.equal(host.root.removed, 1);
+	assert.equal(host.queue.isEmpty, true);
+});
+
 test("sourceStep says which child a notification came from", () => {
 	const host = new Host(makeBoard());
 	host.arrive(counterPath(1), new Message("remove"));
@@ -130,8 +139,6 @@ test("sourceStep says which child a notification came from", () => {
 test("stopNotification() keeps a notification from going further up", () => {
 	const host = new Host(makeBoard());
 	host.arrive(counterPath(0), new Message("incAndTell"));
-	assert.equal(host.queue.size, 3);
-	host.turn();
 	assert.deepEqual(counts(host), [11, 20]);
 	assert.equal(host.root.groups[0].changes, 1);
 	assert.equal(host.root.changes, 0);
@@ -178,14 +185,15 @@ test("stopNotification() outside a notification's handler is an error", () => {
 	assert.throws(() => host.arrive(new Path(), new Message("go")));
 });
 
-test("what a handler asks for waits behind what was already waiting", () => {
+test("what a handler asks for runs before what was already waiting, which sees it done", () => {
 	const host = new Host(makeBoard());
 	host.send(counterPath(0), new Message("remove"));
-	host.send(counterPath(1), new Message("inc"));
-	host.step(); // remove: pushes its two hops behind the inc
-	host.step(); // inc, at index 1, still the counter that had 20
-	assert.deepEqual(counts(host), [10, 21]);
-	host.turn();
+	host.send(counterPath(0), new Message("inc"));
+	host.step(); // remove: its hops run before the inc
+	assert.equal(host.queue.hasCaused, true);
+	host.step(); // the group takes the counter out
+	assert.deepEqual(counts(host), [20]);
+	host.turn(); // the rest of the hops, then the inc, at index 0: the counter that had 20
 	assert.deepEqual(counts(host), [21]);
 });
 

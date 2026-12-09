@@ -59,12 +59,10 @@ test("an app is a host and a DOM target joined: shown, and what happens arrives"
 	assert.equal(container.querySelector("ul").innerHTML, "<li>a</li><li>b</li>");
 	const { MouseEvent } = document.defaultView;
 	container.querySelector("button").dispatchEvent(new MouseEvent("click", { bubbles: true }));
-	// The event is shown at once; what it caused waits for the turn that was asked for.
+	// The event and what it caused are done, and shown, at once: no turn is asked for.
 	assert.equal(container.querySelector("span").textContent, "1");
-	assert.deepEqual(host.root.marks, []);
-	assert.equal(turns.length, 1);
-	turns.shift()();
 	assert.deepEqual(host.root.marks, ["at 1"]);
+	assert.equal(turns.length, 0);
 	assert.deepEqual(records, [
 		"#1 send inc at ·: handled",
 		"#2 send mark at ·: handled",

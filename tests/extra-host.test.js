@@ -189,10 +189,11 @@ test("a notification: passed where nobody handles it, dropped once it is stopped
 	host.send(at(1), new Message("remove"));
 	host.turn();
 	assert.deepEqual(said(), [
+		// What a message caused runs before the next one: the remove waits for tell's hops.
 		"#1 send tell at .counters[1]: handled",
-		"#2 send remove at .counters[1]: handled",
 		"#3 notify told at ·: passed",
 		"#4 hostNotify told: handled",
+		"#2 send remove at .counters[1]: handled",
 		"#5 notify removed at ·: handled",
 		// The list stopped it: the hop to the host never ran.
 		"#6 hostNotify removed: dropped",
@@ -207,19 +208,20 @@ test("asks: asked, then its answer; unhandled when nobody answers", () => {
 	host.send(at(0), new Message("whoKnows"));
 	host.turn();
 	assert.deepEqual(said(), [
+		// An answer given at once is caused too: it comes before the next message.
 		"#1 send when at .counters[0]: handled",
-		"#2 send whoKnows at .counters[0]: handled",
 		"#3 ask now at .counters[0]: asked",
-		"#4 ask nobody at .counters[0]: unhandled",
-		"#5 answer now.ok at .counters[0]: handled",
+		"#4 answer now.ok at .counters[0]: handled",
+		"#2 send whoKnows at .counters[0]: handled",
+		"#5 ask nobody at .counters[0]: unhandled",
 		"#6 answer nobody.unhandled at .counters[0]: unhandled",
 		"settled (upTo: 6)",
 	]);
 	assert.deepEqual(
 		transitions().map((transition) => transition.cause),
-		[null, null, 1, 2, 3, 4],
+		[null, 1, 3, null, 2, 5],
 	);
-	assert.equal(transitions()[4].args, 42);
+	assert.equal(transitions()[2].args, 42);
 	assert.equal(host.root.counters[0].count, 42);
 });
 
@@ -259,19 +261,22 @@ test("an answer that comes later is caused by its ask", async () => {
 	assert.equal(transitions()[2].cause, 2);
 });
 
-test("stale and orphaned: an ask whose asker is no longer the one where it was", () => {
+test("stale and orphaned: an answer whose asker is no longer the one where it was", async () => {
 	// An ask whose asker was replaced by another, or is gone, by the time it is answered.
 	for (const [then, outcome] of [
 		["swap", "stale"],
 		["clear", "orphaned"],
 	]) {
-		const { host, said } = start();
-		host.send(at(0), new Message("when"));
+		const { host, said, answers } = start();
+		host.send(at(0), new Message("whenLater"));
 		host.send(new Path(), new Message(then));
 		host.turn();
-		assert.deepEqual(said().slice(2, 4), [
-			`#3 ask now at .counters[0]: ${outcome}`,
-			"settled (upTo: 3)",
+		answers[0](7);
+		await Promise.resolve();
+		host.turn();
+		assert.deepEqual(said().slice(4), [
+			`#4 answer later.ok at .counters[0]: ${outcome}`,
+			"settled (upTo: 4)",
 		]);
 	}
 });

@@ -655,13 +655,15 @@ A handler uses its `context`. Nothing happens while the handler runs: each call 
 - **What a handler reads of the world is given to the host:** `context.now()`,
   `context.uuid()`, `context.random()`. A test gives a host its own (`extra/seeded`) and gets
   the same run every time.
-- **Tasks run one at a time, in order.** A task that became pointless while it waited says so
-  (`shouldRun`) and is skipped.
+- **Tasks run one at a time, each with all it caused before the next.** What a handler asks
+  for runs before anything that was waiting when its message came, so a change and the
+  messages it causes to keep others in step are one change to whoever comes next. A task
+  that became pointless while it waited says so (`shouldRun`) and is skipped.
 - **A turn** is some waiting tasks run together, with something done once at the end. The same
   tasks give the same root in one turn or in many: what changes is how often the tree is
   shown.
 - **An event doesn't wait.** `host.arrive` delivers it at once, on the root as it is, and shows
-  the result before returning. What it caused waits its turn.
+  the result before returning, with all it caused done: the next event finds it so.
 - **A stopped host** gives up what waits, tells whoever answers its asks, and takes and runs
   nothing more.
 

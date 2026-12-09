@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.0.0-beta.3
+
+### Changed
+
+- **A message runs with all it caused before the next one.** What a handler asks for
+  (`notify`'s hops, `sendAt`, `reply`, an answer given at once) runs before anything that was
+  waiting when its message came; it used to wait behind it. `host.arrive` runs an event and
+  all it caused before it returns and shows the page, and a turn's `budget` never ends it
+  halfway through what a task caused. A component that keeps another in step by notifying it
+  is never seen out of step: not shown, not by the next event, not by an invariant. Code that
+  counted on a message running between another and what it caused sees them in the new
+  order. `TaskQueue` has `caused`, `hasCaused` and `runCaused()` (`docs/queue.md`).
+
 ## 2.0.0-beta.2
 
 ### Added

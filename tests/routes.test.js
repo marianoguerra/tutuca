@@ -417,13 +417,15 @@ test("a reply for a component that is no longer where it sent from isn't deliver
 	// Item 2 asks the box to have the first item pinged, as item 2's. The pong comes back to
 	// item 2, unless by then something else is there.
 	host.send(item(2), new Message("wantPing"));
-	while (!(host.queue.tasks[0] instanceof ReplyTask)) host.step();
+	// The pong is caused by the ping, which wantPing caused: it waits with what was caused.
+	const next = () => host.queue.caused[0] ?? host.queue.tasks[0];
+	while (!(next() instanceof ReplyTask)) assert.equal(host.step(), true);
 	host.state.update((root) =>
 		update(root, (draft) => {
 			draft.items.splice(2, 1);
 		}),
 	);
-	const reply = host.queue.tasks[0];
+	const reply = next();
 	assert.equal(reply.shouldRun, false);
 	host.turn();
 	assert.deepEqual(
@@ -486,15 +488,15 @@ test("the same tasks give the same root, in one turn or in many", () => {
 	assert.deepEqual(oneAtATime.counts, [2, 2, 2, 0]);
 	assert.deepEqual(allAtOnce.counts, oneAtATime.counts);
 	assert.deepEqual(someAtATime.counts, oneAtATime.counts);
-	// 7 sends and the 2 hops of the shout: 9 tasks.
-	assert.equal(oneAtATime.turns, 9);
+	// 7 sends; the 2 hops of the shout are caused by it, and run in its turn.
+	assert.equal(oneAtATime.turns, 7);
 	assert.equal(allAtOnce.turns, 1);
 	assert.equal(allAtOnce.afterTurns, 1);
-	assert.ok(someAtATime.turns > 1 && someAtATime.turns < 9);
+	assert.ok(someAtATime.turns > 1 && someAtATime.turns < 7);
 	assert.equal(someAtATime.afterTurns, someAtATime.turns);
 });
 
-test("arrive tells whoever listens after a turn at once; what it caused waits", () => {
+test("arrive tells whoever listens after a turn at once, with what it caused done", () => {
 	const { host, item, received } = start();
 	const seen = [];
 	const stop = host.afterTurn((root) => seen.push(root.items[0].n));
@@ -502,13 +504,11 @@ test("arrive tells whoever listens after a turn at once; what it caused waits", 
 	assert.deepEqual(seen, [1]);
 	host.arrive(item(0), new Message("shout"));
 	assert.deepEqual(seen, [1, 1]);
-	assert.deepEqual(received, []);
-	host.turn();
 	assert.deepEqual(received, ["heard shout"]);
-	assert.deepEqual(seen, [1, 1, 1]);
+	assert.equal(host.queue.isEmpty, true);
 	stop();
 	host.arrive(item(0), new Message("bump"));
-	assert.deepEqual(seen, [1, 1, 1]);
+	assert.deepEqual(seen, [1, 1]);
 });
 
 // Provided values and messages. A tracker holds the things; two sections show them, one of
@@ -833,15 +833,15 @@ test("cancel while its tasks wait: they are taken and not run", () => {
 	host.send(new Path(), new Message("start", { work: "work" }));
 	host.step(); // start
 	host.step(); // handOut: the two works wait
-	host.send(new Path(), new Message("giveUp"));
+	// A message would wait behind all the job caused; the host gives it up now.
+	assert.equal(host.cancelGroup(host.root.job), true);
 	host.turn();
-	// The works were ahead of giveUp and ran; what they caused was behind it.
 	assert.deepEqual(
 		host.root.workers.map((worker) => worker.done),
-		[1, 1],
+		[0, 0],
 	);
 	assert.equal(host.root.worked, 0);
-	assert.deepEqual(log(), ["job cancelled 7"]);
+	assert.deepEqual(log(), ["job cancelled 3"]);
 });
 
 test("a group opened and cancelled by the same handler does nothing", () => {

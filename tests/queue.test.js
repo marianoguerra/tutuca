@@ -32,24 +32,40 @@ test("one task per step, in the order pushed", () => {
 	assert.equal(queue.step(), false);
 });
 
-test("what a task pushes waits behind what was already waiting", () => {
+test("what a task pushes runs before what was already waiting", () => {
 	const log = [];
 	const queue = new TaskQueue();
 	queue.push(new LogTask(log, "a", queue, [new LogTask(log, "a1")]));
 	queue.push(new LogTask(log, "b"));
+	queue.step();
+	assert.equal(queue.hasCaused, true);
 	while (queue.step());
-	assert.deepEqual(log, ["a", "b", "a1"]);
+	assert.deepEqual(log, ["a", "a1", "b"]);
+	assert.equal(queue.hasCaused, false);
 });
 
-test("runNow runs ahead of everything waiting, and leaves it waiting", () => {
+test("what was caused runs first in, first out, and what it causes after it", () => {
+	const log = [];
+	const queue = new TaskQueue();
+	const a1 = new LogTask(log, "a1", queue, [new LogTask(log, "a1x")]);
+	queue.push(new LogTask(log, "a", queue, [a1, new LogTask(log, "a2")]));
+	queue.push(new LogTask(log, "b"));
+	while (queue.step());
+	assert.deepEqual(log, ["a", "a1", "a2", "a1x", "b"]);
+});
+
+test("runNow runs ahead of everything waiting; runCaused runs what it caused", () => {
 	const log = [];
 	const queue = new TaskQueue();
 	queue.push(new LogTask(log, "a"));
 	queue.runNow(new LogTask(log, "event", queue, [new LogTask(log, "after event")]));
 	assert.deepEqual(log, ["event"]);
 	assert.equal(queue.size, 2);
+	assert.equal(queue.runCaused(), 1);
+	assert.deepEqual(log, ["event", "after event"]);
+	assert.equal(queue.size, 1);
 	while (queue.step());
-	assert.deepEqual(log, ["event", "a", "after event"]);
+	assert.deepEqual(log, ["event", "after event", "a"]);
 });
 
 test("a task that shouldn't run any more is taken and not run", () => {
@@ -97,7 +113,7 @@ test("a task enters its group when pushed and leaves it once taken", () => {
 	assert.equal(group.open, 1);
 	assert.equal(group.isDone, false);
 	while (queue.step());
-	assert.deepEqual(log, ["a", "b", "a1"]);
+	assert.deepEqual(log, ["a", "a1", "b"]);
 	assert.equal(group.isDone, true);
 	assert.equal(group.tasks, 2);
 });

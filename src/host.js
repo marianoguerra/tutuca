@@ -69,10 +69,11 @@ export class Host {
 		if (this.isStopped) return;
 		const start = this.clock();
 		// What a task pushes while the turn goes on may run in this very turn: no need to ask
-		// for another until it is over and something is left.
+		// for another until it is over and something is left. The budget ends a turn only
+		// between a task from outside and the next: what one caused is never left for later.
 		this.isInTurn = true;
 		try {
-			while (this.step() && this.clock() - start < this.budget);
+			while (this.step() && (this.queue.hasCaused || this.clock() - start < this.budget));
 		} finally {
 			this.isInTurn = false;
 		}
@@ -109,8 +110,18 @@ export class Host {
 	arrive(path, message) {
 		if (this.isStopped) return;
 		const componentPath = componentPathAt(this.root, path);
-		this.queue.runNow(new SendTask(this, componentPath, message, this));
+		// The event and all it caused, now: what is shown after it, and the next event, see it
+		// done. What waited before it still waits.
+		const wasInTurn = this.isInTurn;
+		this.isInTurn = true;
+		try {
+			this.queue.runNow(new SendTask(this, componentPath, message, this));
+			this.queue.runCaused();
+		} finally {
+			this.isInTurn = wasInTurn;
+		}
 		this.callAfterTurn();
+		this.requestTurnIfNeeded();
 	}
 	change(change) {
 		if (this.isStopped) return;

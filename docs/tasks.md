@@ -19,7 +19,9 @@ run.
 ## The handler's context
 
 What a handler gets as its third argument. **Nothing it asks for happens while the handler
-runs**: each call adds tasks, pushed once the handler has returned.
+runs**: each call adds tasks, pushed once the handler has returned. They are caused by the
+message being handled, so they run, and what they cause, before anything that was waiting
+when it came (`queue`): no other message comes between a change and what it asked for.
 
 There are four ways to send, and each finds where to go by a different walk:
 

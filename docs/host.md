@@ -21,9 +21,10 @@ new Host(root, { on, requestTurn, clock, budget, wait, session, now, uuid, rando
 - **`host.cancelGroup(id)`**: gives up the group of that id, a component's or the host's; returns
   whether there was one. Its `settled` comes once the tasks of it that waited had their turn.
 - **`host.arrive(path, message)`**: a message to deliver now, on the root as it is, ahead of
-  everything waiting. This is what an event becomes: an input's value has to be settled before
-  the browser goes on. Whoever listens `afterTurn` is told at once. What the handler asks for
-  still waits its turn. The path is where the event happened, which may be an item of plain data
+  everything waiting, and then all it caused. This is what an event becomes: an input's value
+  has to be settled before the browser goes on, and the next event has to find what this one
+  caused done, not waiting behind it. Whoever listens `afterTurn` is told at once, once all of
+  it ran. What waited before it still waits. The path is where the event happened, which may be an item of plain data
   inside a component; the message goes to that component (`componentPathAt`).
 
 ## A change from outside
@@ -48,12 +49,13 @@ things that are outside the tree (the page title, a log, a server).
 
 ## Turns
 
-Tasks run one at a time, in order. A turn is some of them run together, with something done
-once at the end.
+Tasks run one at a time: each, then all it caused (`queue`), then the next from outside. A
+turn is some of them run together, with something done once at the end.
 
 - **`host.step()`**: runs one waiting task; returns whether there was one.
 - **`host.turn()`**: runs waiting tasks, at least one, until none waits or `budget` milliseconds
-  went by on `clock()`. Then calls the `afterTurn` callbacks once, and asks for another turn if
+  went by on `clock()`. The budget is looked at only once all a task caused ran: a turn never
+  ends, and nothing is shown, halfway through what a task caused. Then calls the `afterTurn` callbacks once, and asks for another turn if
   tasks are left.
 - **`host.afterTurn(callback)`**: `callback(root)` after each turn, and after each `arrive`.
   Returns a function that stops the calls.
@@ -95,7 +97,7 @@ const report = await new Promise((settled) => host.send(path, message, { settled
 ```
 
 However the tasks are split into turns, they run in the same order, so the root at the end is
-the same. A budget of 0 is one task per turn; 16 gives the page a chance to paint between turns.
+the same. A budget of 0 is one task from outside per turn, with all it caused; 16 gives the page a chance to paint between turns.
 What changes is how many times `afterTurn` is called, which is how many times the tree is shown.
 
 ## Example
@@ -114,12 +116,12 @@ host.afterTurn((root) => console.log(root.counters.map((counter) => counter.coun
 const first = new Path([new IndexStep("counters", 0)]);
 
 host.send(first, new Message("inc")); // waits
-host.arrive(first, new Message("remove")); // runs now; logs [0, 0]: nothing changed yet
-host.turn(); // the inc, then the notification's hops: logs [0] once
+host.arrive(first, new Message("remove")); // runs now, with the notification's hops: logs [0]
+host.turn(); // the inc, at index 0: the counter that was second. Logs [1]
 ```
 
-If the list's handler doesn't call `context.stopNotification()`, the notification goes on to the host and
-"one fewer" is logged in that same turn.
+If the list's handler doesn't call `context.stopNotification()`, the notification goes on to the
+host and "one fewer" is logged during the `arrive`, before it logs.
 
 Everything about messages is tested here with no view and no target: `host.test.js` and
 `routes.test.js`.
