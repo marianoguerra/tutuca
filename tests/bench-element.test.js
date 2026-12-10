@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 // biome-ignore lint/correctness/noUnresolvedImports: jsdom uses conditional exports that Node resolves.
 import { JSDOM } from "jsdom";
-import { defineBenchElements } from "../src/bench/element.js";
+import { defineBenchElements, pageTheme } from "../src/bench/element.js";
 import { jarModule } from "./bench-jar.js";
 
 // A page with the bench's elements defined in it, and a site of two modules: a jar, and one
@@ -191,4 +191,21 @@ test("the elements are defined once in a window", () => {
 	const again = defineBenchElements(window);
 	assert.equal(again.BenchElement, window.customElements.get("tutuca-bench"));
 	assert.equal(again.StorybookElement, window.customElements.get("tutuca-storybook"));
+});
+
+// margaui's css gives each shadow root its default theme on `:host`: what the page says of it
+// is inherited over that, and what it doesn't is left to margaui.
+test("a place has the page's theme over the default the css gives it", () => {
+	const page = { "--color-base-100": "#0a0a0a", "--radius-box": " 0.5rem" };
+	const window = {
+		document: { documentElement: {} },
+		getComputedStyle: () => ({ getPropertyValue: (name) => page[name] ?? "" }),
+	};
+	const css = `@layer theme { :root, :host { --color-base-100: oklch(100% 0 0); --spacing: 0.25rem;
+	--radius-box: 0.25rem; } } .p-2 { padding: calc(var(--spacing) * 2); }`;
+	assert.equal(
+		pageTheme(window, css),
+		":host { --color-base-100: inherit; --radius-box: inherit; }",
+	);
+	assert.equal(pageTheme(window, ".p-2 { padding: 0.5rem; }"), "");
 });

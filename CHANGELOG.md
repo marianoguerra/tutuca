@@ -60,7 +60,11 @@
   - **One stylesheet of the views' class names**: `defineBenchElements(window,
     { compileClasses })`, given margaui's `compile`, reads the class names of the views of
     every book a page shows and compiles them once, into one sheet every place adopts
-    (`ClassSheet`). An example is shown once its css is made.
+    (`ClassSheet`). An example is shown once its css is made. The page's theme is the places'
+    (`pageTheme`): margaui's css gives each shadow root its light default, which hid a dark
+    page's theme, so an example showed light on a dark page, its text unreadable.
+  - On the stage, a story's acts scroll by themselves under what is shown, which stays where it
+    is: a long story made the whole panel scroll, the example with it.
   - `examples/storybook/`: the books of every example.
   - [`bench/element`](docs/bench-element.md#in-a-project-of-your-own) says how a project
     that installs tutuca has a storybook: with an import map, or with a bundler

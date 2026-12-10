@@ -36,6 +36,7 @@ the stage, its state and its records; stories, rules and moves each add what the
   `stage.put(example, { carry })` puts an example on, `stage.show(place)` shows it in the
   place the bench left for it, and `stage.leave()` ends it. The playground is made with one
   ([`playground/element`](playground-element.md)).
+- **`pageTheme(window, css)`**: the page's theme over the default the css gives a place (below).
 - **`TICK`**: how often the time that passed is told, in milliseconds.
 
 | Attribute | Of | Says |
@@ -150,7 +151,11 @@ example is shown once its css is made, so it is never seen unstyled.
 
 The views of what is shown are watched too: one defined later with names the sheet hasn't
 compiles it again, and every place has the new css. The theme the css reads (margaui's
-`--color-*` properties) is the page's: they reach into every shadow root.
+`--color-*` properties) is the page's. margaui's css gives each shadow root its own default,
+the light theme, on `:host`; **`pageTheme(window, css)`** is what the sheet adds after it: each
+custom property the css gives that the page says too, inherited from the page. So a page that
+is dark when the system prefers it has its examples dark too, and they follow it when it
+changes. What the page doesn't say keeps margaui's default.
 
 ```js
 import { compile } from "margaui";

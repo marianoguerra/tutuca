@@ -620,6 +620,11 @@ export const benchStyles = `
 .bench .tab.current { box-shadow: inset 0 -2px 0 var(--pg-fg); }
 .bench :focus-visible { outline: 2px solid var(--pg-fg); outline-offset: -2px; }
 .bench .panel { flex: 1; min-height: 0; overflow: auto; padding: 1rem 1.25rem; }
+/* The stage's acts scroll by themselves, under what is shown, which stays where it is: the
+   panel scrolls only when what is shown leaves them less than a few lines. */
+.bench .panel.stage { display: flex; flex-direction: column; }
+.bench .panel.stage > * { flex: none; }
+.bench .panel.stage > .run { flex: 1 1 0; min-height: 6rem; overflow: auto; }
 .bench .failure {
 	margin: 0; padding: 0.6rem 1rem; max-height: 40%; overflow: auto; white-space: pre-wrap;
 	color: var(--pg-bad); background: color-mix(in srgb, var(--pg-bad) 6%, transparent);

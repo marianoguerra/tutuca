@@ -36,10 +36,10 @@ export class ClassSheet {
 	constructor(window, compile) {
 		this.sheet = new window.CSSStyleSheet();
 		const { sheet } = this;
-		// Where MargauiStyles writes the css: here, the sheet.
+		// Where MargauiStyles writes the css: here, the sheet, with the page's theme over it.
 		const style = {
 			set textContent(css) {
-				sheet.replaceSync(css);
+				sheet.replaceSync(`${css}\n${pageTheme(window, css)}`);
 			},
 		};
 		this.styles = new MargauiStyles(compile, style);
@@ -64,6 +64,18 @@ export class ClassSheet {
 		if (!adopted.includes(this.sheet)) root.adoptedStyleSheets = [...adopted, this.sheet];
 	}
 }
+
+// The custom properties the css gives a place (`:host`) that the page says too, inherited from
+// the page: margaui's css gives each shadow root its default theme, the light one, which would
+// hide the page's (a dark one) from every place. Unlayered, it wins over margaui's layers; what
+// the page doesn't say keeps margaui's default. `inherit` follows the page as it changes (when
+// it prefers dark), and so does whether a name is said: it is read when the css is made.
+export const pageTheme = (window, css) => {
+	const root = window.getComputedStyle(window.document.documentElement);
+	const names = new Set(css.match(/--[\w-]+(?=\s*:)/g));
+	const said = [...names].filter((name) => root.getPropertyValue(name).trim() !== "");
+	return said.length === 0 ? "" : `:host { ${said.map((name) => `${name}: inherit;`).join(" ")} }`;
+};
 
 // What joins a subject to the bench that shows it, in a window. `tell(name, args)` sends a
 // message to the bench's component, wherever whoever made the stage keeps it.

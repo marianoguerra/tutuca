@@ -23,6 +23,9 @@ export declare class ClassSheet {
 	// The place has the sheet, after its own styles.
 	adoptBy(place: AppPlace): void;
 }
+// The custom properties the css gives a place that the page says too, inherited from the page:
+// its theme over margaui's default one. "" when the page says none.
+export declare const pageTheme: (window: Window, css: string) => string;
 // What gives the css of class names: margaui's `compile`.
 export type CompileClasses = (classNames: string[]) => string | Promise<string>;
 export interface StageOptions {
