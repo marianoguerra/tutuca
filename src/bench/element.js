@@ -18,6 +18,7 @@ import { defineViews } from "../porcelain/component.js";
 import { message } from "../porcelain/message.js";
 import { path } from "../porcelain/path.js";
 import { DomTarget } from "../target/dom.js";
+import { MargauiStyles } from "../util/margaui.js";
 import { APP_WANTED, defineAppElement, placeElementIn } from "./app-element.js";
 import { exampleOf } from "./example.js";
 import { Subject } from "./subject.js";
@@ -26,13 +27,53 @@ import { BenchAsk, benchScope, benchSpecs, benchStyles, placeStyles } from "./ui
 // How often the time that passed is told to what is on the bench, in milliseconds.
 export const TICK = 50;
 
+// The css of the class names the views use, of every example on a page: one stylesheet,
+// compiled by what the page gives (margaui's `compile`), which every place adopts. The examples
+// of a page are taken to be of one project, whose class names mean one thing in all of them.
+// What is read before anything is shown is compiled once; a view defined later with names it
+// hadn't compiles it again, and every place has the new css.
+export class ClassSheet {
+	constructor(window, compile) {
+		this.sheet = new window.CSSStyleSheet();
+		const { sheet } = this;
+		// Where MargauiStyles writes the css: here, the sheet.
+		const style = {
+			set textContent(css) {
+				sheet.replaceSync(css);
+			},
+		};
+		this.styles = new MargauiStyles(compile, style);
+	}
+	// Resolves once the sheet has the css of every name read.
+	get ready() {
+		return this.styles.ready;
+	}
+	// The names of the views of each example, read from a target that shows nothing.
+	read(...examples) {
+		for (const example of examples) this.styles.watch(example.target())();
+	}
+	// The names of a target's views, and of each it is given later. Stops when what it returns
+	// is called.
+	watch(target) {
+		return this.styles.watch(target);
+	}
+	// The place has the sheet, after its own styles.
+	adoptBy(place) {
+		const root = place.container.getRootNode();
+		const adopted = root.adoptedStyleSheets ?? [];
+		if (!adopted.includes(this.sheet)) root.adoptedStyleSheets = [...adopted, this.sheet];
+	}
+}
+
 // What joins a subject to the bench that shows it, in a window. `tell(name, args)` sends a
 // message to the bench's component, wherever whoever made the stage keeps it.
 export class Stage {
-	constructor(window, { tell, live = true }) {
+	constructor(window, { tell, live = true, classes = null }) {
 		this.window = window;
 		this.tell = tell;
 		this.live = live;
+		this.classes = classes; // The page's ClassSheet: null when its views have no css made.
+		this.unwatch = null; // Stops watching the views of what is shown, while one is.
 		this.subject = null;
 		this.count = 0; // How many subjects it had: each is shown in a place of its own.
 		// The wait for the next look at the time, while something waits for it: null when
@@ -83,9 +124,12 @@ export class Stage {
 		// The controls as the page has them, before what the example says of its own.
 		place.addStyles(placeStyles);
 		if (example.styles !== "") place.addStyles(example.styles);
+		this.classes?.adoptBy(place);
 		subject.environment = new Dom(window, () => {
 			place.container.replaceChildren();
 			const target = defineViews(new DomTarget(place.container), example.specs);
+			this.unwatch?.();
+			this.unwatch = this.classes?.watch(target) ?? null;
 			example.views?.(target);
 			target.cache = new IdentityCache();
 			target.lowering = new MemoLowering();
@@ -111,6 +155,8 @@ export class Stage {
 		}, TICK);
 	}
 	leave() {
+		this.unwatch?.();
+		this.unwatch = null;
 		if (this.ticking !== null) this.window.clearTimeout(this.ticking);
 		this.ticking = null;
 		this.subject?.leave();
@@ -120,8 +166,13 @@ export class Stage {
 
 // Defines `<tutuca-bench>` and `<tutuca-storybook>` in a window, once, and gives their
 // classes; and `<tutuca-app>`, which they show the subject in. `importModule(url)` imports a
-// module: `import()` unless given.
-export const defineBenchElements = (window, { importModule = (url) => import(url) } = {}) => {
+// module: `import()` unless given. `compileClasses(names)` gives the css of class names (what
+// margaui's `compile` does): given, the views of every example on the page are read and their
+// css is one stylesheet, made before the first is shown (ClassSheet).
+export const defineBenchElements = (
+	window,
+	{ importModule = (url) => import(url), compileClasses = null } = {},
+) => {
 	const defined = window.customElements.get("tutuca-bench");
 	if (defined !== undefined)
 		return {
@@ -129,6 +180,7 @@ export const defineBenchElements = (window, { importModule = (url) => import(url
 			StorybookElement: window.customElements.get("tutuca-storybook"),
 		};
 	defineAppElement(window);
+	const classes = compileClasses === null ? null : new ClassSheet(window, compileClasses);
 	// What both are: an app of the bench's components, a stage, and a module to load.
 	class Holder extends placeElementIn(window) {
 		ui = null; // The app of the bench's components: null while it is out of a page.
@@ -136,6 +188,8 @@ export const defineBenchElements = (window, { importModule = (url) => import(url
 		loads = 0; // How many loads were started: one that another overtook is left out.
 		// What is being imported and put on: for whoever waits for it (a test).
 		ready = Promise.resolve();
+		// The names of the views of every example it may show, read: what is shown waits for it.
+		collected = Promise.resolve();
 		connectedCallback() {
 			if (this.ui === null) this.start();
 		}
@@ -156,6 +210,7 @@ ${benchStyles}`;
 			const container = this.contain(style);
 			this.stage = new Stage(window, {
 				live: !this.hasAttribute("paused"),
+				classes,
 				tell: (name, args) => this.ui?.host.send(this.benchPath, message(name, args)),
 			});
 			this.ui = app({
@@ -181,10 +236,13 @@ ${benchStyles}`;
 			this.ui.stop();
 			this.ui = null;
 		}
-		// Imports the example at an address, relative to the page's, and puts it on the bench.
-		// Another load started meanwhile wins, whichever ends first.
+		urlOf(src) {
+			return new URL(src, this.ownerDocument.baseURI).href;
+		}
+		// Imports the example at an address, relative to the page's, and puts it on the bench,
+		// once its css is made. Another load started meanwhile wins, whichever ends first.
 		load(src) {
-			const url = new URL(src, this.ownerDocument.baseURI).href;
+			const url = this.urlOf(src);
 			const at = ++this.loads;
 			const failed = (error) => {
 				if (at !== this.loads || this.stage === null) return;
@@ -192,8 +250,15 @@ ${benchStyles}`;
 			};
 			this.ready = Promise.resolve()
 				.then(() => importModule(url))
-				.then((module) => {
-					if (at === this.loads && this.stage !== null) this.stage.put(exampleOf(module));
+				.then(async (module) => {
+					const example = exampleOf(module);
+					if (classes !== null) {
+						await this.collected;
+						// Of one read already, nothing new: the css isn't made again.
+						classes.read(example);
+						await classes.ready;
+					}
+					if (at === this.loads && this.stage !== null) this.stage.put(example);
 				})
 				.catch(failed);
 			return this.ready;
@@ -221,7 +286,22 @@ ${benchStyles}`;
 				title: link.textContent.trim(),
 				src: link.getAttribute("href"),
 			}));
+			if (classes !== null) this.collected = this.collect(books);
 			this.ui.host.send(path(), message("listed", { books }));
+		}
+		// Every book is imported, and the names of all their views read at once: their css is
+		// made once. One that can't be imported is left out here, and said when it is opened.
+		async collect(books) {
+			const imported = await Promise.all(
+				books.map(({ src }) =>
+					Promise.resolve()
+						.then(() => importModule(this.urlOf(src)))
+						.then(exampleOf)
+						.catch(() => null),
+				),
+			);
+			classes.read(...imported.filter((example) => example !== null));
+			await classes.ready.catch(() => {});
 		}
 	}
 	window.customElements.define("tutuca-bench", BenchElement);

@@ -7,13 +7,14 @@ import { jarModule } from "./bench-jar.js";
 
 // A page with the bench's elements defined in it, and a site of two modules: a jar, and one
 // with a mistake planted in it. Anything else is no module.
-const page = () => {
+const page = (options = {}) => {
 	const { window } = new JSDOM("<body></body>", { url: "https://example.test/site/index.html" });
 	defineBenchElements(window, {
+		...options,
 		importModule: (url) =>
 			Promise.resolve().then(() => {
 				if (url.endsWith("/jar.js")) return jarModule();
-				if (url.endsWith("/planted.js")) return jarModule({ planted: true });
+				if (url.endsWith("/planted.js")) return jarModule({ planted: true, tone: "red" });
 				throw new Error(`${url} can't be imported`);
 			}),
 	});
@@ -134,6 +135,54 @@ test("a storybook lists the books its links say, and has the one open on its ben
 	click(window, buttonCalled(element.shadowRoot, "Explore every way"));
 	await settled(element);
 	assert.equal(root().bench.explorations[0].ok, false);
+	element.remove();
+});
+
+test("the class names of every book's views are compiled once, one sheet every place has", async () => {
+	const compiled = [];
+	const { window, document } = page({
+		compileClasses: (names) => {
+			compiled.push([...names].sort());
+			return names.map((name) => `.${name} { order: 1; }`).join("\n");
+		},
+	});
+	const element = await put(
+		document,
+		`<tutuca-storybook>
+			<a href="jar.js">Jar</a>
+			<a href="planted.js">Planted</a>
+			<a href="missing.js">Missing</a>
+		</tutuca-storybook>`,
+	);
+	await element.collected;
+	await settled(element);
+	// Every book's, at once: the one that can't be imported is said when it is opened.
+	assert.deepEqual(compiled, [["cookies", "jar", "plain", "red", "time"]]);
+	const sheetOf = () => place(element).shadowRoot.adoptedStyleSheets;
+	assert.equal(sheetOf().length, 1);
+	const [sheet] = sheetOf();
+	assert.match([...sheet.cssRules].map((rule) => rule.cssText).join(" "), /\.red/);
+	assert.equal(cookies(element), "1");
+	click(window, buttonCalled(element.shadowRoot, "Planted"));
+	await settled(element);
+	assert.equal(place(element).getAttribute("name"), "stage 2");
+	// The same sheet, and nothing compiled again.
+	assert.equal(sheetOf()[0], sheet);
+	assert.equal(compiled.length, 1);
+	element.remove();
+});
+
+test("a bench alone compiles the class names of its example's views", async () => {
+	const compiled = [];
+	const { document } = page({
+		compileClasses: (names) => {
+			compiled.push([...names].sort());
+			return "";
+		},
+	});
+	const element = await put(document, '<tutuca-bench src="planted.js"></tutuca-bench>');
+	assert.deepEqual(compiled, [["cookies", "jar", "red", "time"]]);
+	assert.equal(place(element).shadowRoot.adoptedStyleSheets.length, 1);
 	element.remove();
 });
 

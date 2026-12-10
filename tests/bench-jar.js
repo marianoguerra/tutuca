@@ -1,5 +1,6 @@
 // What the bench's tests put on a bench: a jar of cookies that asks what time it is, and
 // its book. `planted` gives it a mistake a rule of the book finds: a cookie taken from none.
+// `tone` is a class name of its own, for the css made of the class names its view uses.
 import { component } from "../src/porcelain/component.js";
 import { ask, messages } from "../src/porcelain/message.js";
 import { Schema } from "../src/porcelain/schema.js";
@@ -17,7 +18,7 @@ import {
 export const WhatTime = ask("clock/Now", { success: Schema.String });
 const Msg = messages({ add: {}, take: {}, tell: {} });
 
-export const jarModule = ({ planted = false, withBook = true } = {}) => {
+export const jarModule = ({ planted = false, withBook = true, tone = "plain" } = {}) => {
 	const jar = component({
 		name: "Jar",
 		model: Schema.Struct({
@@ -51,6 +52,7 @@ export const jarModule = ({ planted = false, withBook = true } = {}) => {
 		},
 		view: (h, m) =>
 			h.div(
+				{ class: `jar ${tone}` },
 				h.span({ class: "cookies" }, m.cookies),
 				h.span({ class: "time" }, m.time),
 				h.button({ "on:click": Msg.add() }, "Add"),

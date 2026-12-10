@@ -288,6 +288,7 @@ const ALLOWED = {
 		"bench/example",
 		"bench/subject",
 		"bench/ui",
+		"util/margaui",
 	],
 	// The playground, in src/playground/: a page that shows an example and its source: the
 	// bench, and an editor beside it.
