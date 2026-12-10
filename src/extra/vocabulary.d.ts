@@ -16,7 +16,6 @@ export declare const isA: (base: AnyClass) => IsAType;
 export declare const listOf: (type: Type) => Type;
 export declare const orNull: (type: Type) => Type;
 export interface KindOptions {
-	name?: string;
 	// How one is made from its fields, when `new` has to be called.
 	make?: ((values: Record<string, unknown>) => unknown) | null;
 	// What extends the class and has no kind of its own is written as it.
@@ -29,7 +28,7 @@ export declare class Kind {
 	fields: Record<string, Type>;
 	inherited: boolean;
 	make: (values: Record<string, unknown>) => unknown;
-	constructor(cls: AnyClass, fields: Record<string, Type>, options?: KindOptions);
+	constructor(name: string, cls: AnyClass, fields: Record<string, Type>, options?: KindOptions);
 }
 export declare const sameData: (a: unknown, b: unknown) => boolean;
 // Plain data that says something of a vocabulary: `$` is its kind.

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.0-beta.5
 
 ### Changed
 
@@ -57,7 +57,14 @@
   - `bench/element`: `<tutuca-bench src>` and `<tutuca-storybook>` (a link per book), and
     `Stage`, which joins a subject to a bench in a window. On a page the run is shown by a
     `DomTarget`, events on it are recorded as acts, and time passes with the world's.
+  - **One stylesheet of the views' class names**: `defineBenchElements(window,
+    { compileClasses })`, given margaui's `compile`, reads the class names of the views of
+    every book a page shows and compiles them once, into one sheet every place adopts
+    (`ClassSheet`). An example is shown once its css is made.
   - `examples/storybook/`: the books of every example.
+  - [`bench/element`](docs/bench-element.md#in-a-project-of-your-own) says how a project
+    that installs tutuca has a storybook: with an import map, or with a bundler
+    (`importModule` and Vite's `import.meta.glob`).
 - **Every example's book says rules, and what it covers.** The tour (in its three ways), the
   composition comparison, the todos, the kanban and the drawing each have rules that hold of
   any run, `cover: "messages"`, and bounds or moves where exploring needs them. The app's
@@ -87,7 +94,9 @@
   of one.
 - **`extra/vocabulary`**: classes said once go to plain data and back, and to components that
   show and edit them and back. `VOCABULARY` (`extra/explore`) is that of stories, books, moves,
-  runs and reports.
+  runs and reports. A kind says its name, `new Kind(name, cls, fields)`: it is what is written
+  under `$`, and a bundler that minifies renames classes, so a storybook built by one failed to
+  start (`The kind e is already said`) and wrote other names than a build that doesn't.
 - **`extra/choice`** and **`extra/values`**: a run as a list of numbers (`Choices`, `trial`,
   `shrink`, `every`), and values of the components' types made from them.
 - **`placeStyles`** (`tutuca/playground`): what every app a playground shows starts from, before

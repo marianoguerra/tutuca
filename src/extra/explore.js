@@ -571,9 +571,9 @@ const NUMBER = new NumberType();
 export const VOCABULARY = new Vocabulary([
 	...STORY_KINDS,
 	...MOVE_KINDS,
-	new Kind(Drawn, { spec: TEXT, choices: listOf(NUMBER), size: TEXT }),
-	new Kind(Coverage, { specs: DATA, messages: DATA, fields: DATA }),
-	new Kind(Exploration, {
+	new Kind("Drawn", Drawn, { spec: TEXT, choices: listOf(NUMBER), size: TEXT }),
+	new Kind("Coverage", Coverage, { specs: DATA, messages: DATA, fields: DATA }),
+	new Kind("Exploration", Exploration, {
 		mode: TEXT,
 		runs: NUMBER,
 		states: NUMBER,
@@ -581,7 +581,7 @@ export const VOCABULARY = new Vocabulary([
 		complete: DATA,
 		reachable: DATA,
 	}),
-	new Kind(Report, {
+	new Kind("Report", Report, {
 		title: TEXT,
 		level: TEXT,
 		stories: listOf(isA(Run)),

@@ -14,8 +14,8 @@ class Circle { constructor(radius) { this.radius = radius; } }
 class Group { constructor(title, shapes) { this.title = title; this.shapes = shapes; } }
 
 const vocabulary = new Vocabulary([
-	new Kind(Circle, { radius: Schema.Number }),
-	new Kind(Group, { title: Schema.String, shapes: listOf(isA(Circle)) }),
+	new Kind("Circle", Circle, { radius: Schema.Number }),
+	new Kind("Group", Group, { title: Schema.String, shapes: listOf(isA(Circle)) }),
 ]);
 
 const said = vocabulary.said(new Group("all", [new Circle(1)]));
@@ -23,10 +23,11 @@ const said = vocabulary.said(new Group("all", [new Circle(1)]));
 vocabulary.read(said); // a Group again
 ```
 
-- **`new Kind(cls, fields, { name, make, inherited })`**: `fields` is the type of each field,
-  in the order they are written down. One is made from its fields as they are, with no
-  constructor run, unless `make(values)` says how. `inherited` says that what extends the
-  class and has no kind of its own is written as it.
+- **`new Kind(name, cls, fields, { make, inherited })`**: `name` is what is written for it
+  under `$`, said rather than read from the class, which a bundler that minifies renames.
+  `fields` is the type of each field, in the order they are written down. One is made from
+  its fields as they are, with no constructor run, unless `make(values)` says how.
+  `inherited` says that what extends the class and has no kind of its own is written as it.
 - Types for fields: any of `extra/schema`, **`isA(cls)`** (something of a class, or of one
   that extends it), **`listOf(type)`**, **`orNull(type)`**, and **`DATA`** (any plain data).
 - **`vocabulary.said(thing)`** is plain data, with the kind under `$`: what `JSON.stringify`

@@ -154,7 +154,7 @@ app({
 | Modules | `src/*.js` | The 19 concepts of the core: types, records, paths, messages, nodes, views, components, targets, delivery, tasks and the host. |
 | Targets | `src/target/` | Where a tree is shown: the DOM (through a small virtual DOM), a terminal, markdown. |
 | Utilities | `src/util/` | Built on the modules: walking a view without evaluating it, a stylesheet from the class names views use, locators for finding things in a tree. |
-| Extras | `src/extra/` | What an app may want and the core doesn't need: a complete schema, contracts and invariants, sync (local storage, a relay, Automerge), history, linting, caches, and a test driver with stories and property-based testing. |
+| Extras | `src/extra/` | What an app may want and the core doesn't need: a complete schema, contracts and invariants, sync (local storage, a relay, Automerge), history, linting, caches, and a test driver with stories, rules and exploring. |
 | Porcelain | `src/porcelain/` | The short syntax: `Schema.String`, `send("add")`, `html.tags`, `component({ name, model }).make({ on, view })`, `app(...)`. Each view, path and type function gives exactly what the matching class gives with `new`. |
 | Bench | `src/bench/` | Components that host an example live: `<tutuca-app>`, a place that asks for an app, `<tutuca-bench>`, the example with its stories stepped through, its state, its asks and its time by hand, exploring and lint, and `<tutuca-storybook>`, one of many. It runs in memory too, with no page. |
 | Playground | `src/playground/` | `<tutuca-playground>`: a bench, and an editor of its source beside it. |
@@ -205,6 +205,26 @@ its types too (`dist/tutuca.<name>.d.ts`), which are those of the modules it exp
 or from `src/`, not from both: each has its own copy of every class. A type alone
 (`import type`) may come from either.
 
+### A storybook
+
+A book is a module that says an example: `export default { root, specs, book }`, the book's
+stories and rules written with `tutuca/test`. A page shows the books it links to, each on a
+bench where its stories are stepped through, what is done by hand is recorded, and its rules are
+explored:
+
+```html
+<tutuca-storybook>
+	<a href="./stories/counter.js">Counter</a>
+</tutuca-storybook>
+<script type="module">
+	import { defineBenchElements } from "tutuca/playground";
+	defineBenchElements(window);
+</script>
+```
+
+[`bench/element`](docs/bench-element.md#in-a-project-of-your-own) says how, with an import
+map or with a bundler, and how the views' class names are made one stylesheet.
+
 ### In this repository
 
 Requirements: Node.js 22.18 or later (the test suite runs a `.ts` file directly).
@@ -234,7 +254,7 @@ with immer included, and each with its types beside it (`.d.ts`). `dist/` is not
 | `tutuca.tui.js` | the full bundle with the terminal target in place of the DOM target, and without what is of use only with the DOM's (`extra/lowering`, `porcelain/app`) | for a terminal app |
 | `tutuca.dev.js` | checks, the checking cache, the path tree | beside full or tui, while developing |
 | `tutuca.lint.js` | `lint` | beside full or tui |
-| `tutuca.test.js` | the driver, stories, property-based testing, a seeded world, locators | beside full or tui, in tests |
+| `tutuca.test.js` | the driver, stories, rules and exploring, a seeded world, locators | beside full or tui, in tests |
 | `tutuca.playground.js` | `<tutuca-app>`, `<tutuca-bench>`, `<tutuca-storybook>` and `<tutuca-playground>`, and what they are made of: the bench and what stories and exploring need | beside full, in a page that shows an example live, with or without its source |
 | `tutuca.effect.js` | components written with Effect's schemas and asks answered by Effect services | beside full, in a page that uses Effect. Effect isn't in it: it imports `"effect"`, which the page provides (an import map, or a bundler), so the schemas and layers the page writes are made with the same one. The landing page names `dist/effect.js`, which `npm run dist` bundles for the examples, in its import map |
 

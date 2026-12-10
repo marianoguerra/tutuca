@@ -31,12 +31,14 @@ export const isA = (base) => new IsAType(base);
 export const listOf = (type) => new ArrayType(type);
 export const orNull = (type) => new NullOrType(type);
 
-// A class of the vocabulary: its name, the type of each of its fields in the order they are
-// written down, and how one is made from its fields when `new` has to be called (`make`): by
-// default it is made with the fields as they are, and no constructor runs. `inherited` says
-// that what extends the class and has no kind of its own is written as it.
+// A class of the vocabulary: its name, written for it under `$`, the type of each of its fields
+// in the order they are written down, and how one is made from its fields when `new` has to be
+// called (`make`): by default it is made with the fields as they are, and no constructor runs.
+// `inherited` says that what extends the class and has no kind of its own is written as it.
 export class Kind {
-	constructor(cls, fields, { name = cls.name, make = null, inherited = false } = {}) {
+	constructor(name, cls, fields, { make = null, inherited = false } = {}) {
+		// Said, not read from the class: a bundler that minifies renames classes.
+		if (typeof name !== "string" || name === "") throw new TypeError("A kind says its name");
 		for (const [field, type] of Object.entries(fields))
 			if (!(type instanceof Type)) throw new TypeError(`${name}.${field}: its type is a Type`);
 		this.name = name;

@@ -260,11 +260,11 @@ export const movesAt = (level) =>
 // The kinds of the moves (`extra/vocabulary`).
 const MOVE = isA(Move);
 export const MOVE_KINDS = [
-	new Kind(Messages, { specs: DATA }),
-	new Kind(Events, { types: DATA }),
-	new Kind(Answering, {}),
-	new Kind(Time, {}),
-	new Kind(Weighted, { moves: listOf(MOVE), weights: listOf(new NumberType()) }),
-	new Kind(When, { claim: isA(Claim), move: MOVE }),
-	new Kind(NamedMove, { name: TEXT }),
+	new Kind("Messages", Messages, { specs: DATA }),
+	new Kind("Events", Events, { types: DATA }),
+	new Kind("Answering", Answering, {}),
+	new Kind("Time", Time, {}),
+	new Kind("Weighted", Weighted, { moves: listOf(MOVE), weights: listOf(new NumberType()) }),
+	new Kind("When", When, { claim: isA(Claim), move: MOVE }),
+	new Kind("NamedMove", NamedMove, { name: TEXT }),
 ];

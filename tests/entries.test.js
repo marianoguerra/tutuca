@@ -199,3 +199,16 @@ test("each bundle has its types beside it, which name every export of its entry"
 		assert.ok(existsSync(join(root, "dist", `tutuca.${name}.min.d.ts`)));
 	}
 });
+
+// A minified bundle renames classes: what reads a class's name finds another, and two may be
+// named alike. Each loads, and a story is written with the names it says, as unminified.
+test("every minified bundle loads, and writes a story as the unminified one does", async () => {
+	for (const name of ["core", "full", "tui", "dev", "lint", "test", "playground", "effect"])
+		await import(join(root, "dist", `tutuca.${name}.min.js`));
+	const said = async (file) => {
+		const { VOCABULARY, NamedStart, byText, shows, Story } = await import(join(root, "dist", file));
+		const start = new NamedStart("one");
+		return VOCABULARY.said(new Story("shows", { start, acts: [shows(byText("1"))] }));
+	};
+	assert.deepEqual(await said("tutuca.test.min.js"), await said("tutuca.test.js"));
+});

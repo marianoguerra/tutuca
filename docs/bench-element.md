@@ -46,6 +46,90 @@ the stage, its state and its records; stories, rules and moves each add what the
 
 A storybook's books are the links inside it: each by what it says and where it leads.
 
+## In a project of your own
+
+The snippets above load the bundles from this repository's `dist/`. With tutuca installed
+(`npm install tutuca`), a book imports the package as any module of the app does, and the page
+loads `tutuca/playground`. What it needs is that the page and the books import the same
+tutuca: the bundles share their chunks, so they do when both name the package.
+
+A book, `stories/counter.js`:
+
+```js
+import { component, messages, Schema } from "tutuca";
+import { book, byRole, byText, clicks, shows, story } from "tutuca/test";
+
+const Msg = messages({ inc: {} });
+export const counterSpec = component({
+	name: "Counter",
+	model: Schema.Struct({ count: Schema.Number }),
+	messages: Msg,
+}).make({
+	on: { inc: (draft) => { draft.count += 1; } },
+	view: (h, m) => h.button({ "on:click": Msg.inc() }, m.count),
+});
+
+export default {
+	root: counterSpec.make(),
+	specs: [counterSpec],
+	book: book("Counter", {
+		cover: "messages",
+		stories: [
+			story("a click adds one", {
+				make: () => counterSpec.make(),
+				acts: [clicks(byRole("button")), shows(byText("1"))],
+			}),
+		],
+	}),
+};
+```
+
+**With no bundler**, the page says where the package's bundles are in an import map, and the
+books are imported as they are written:
+
+```html
+<script type="importmap">
+	{ "imports": {
+		"tutuca": "./node_modules/tutuca/dist/tutuca.full.js",
+		"tutuca/test": "./node_modules/tutuca/dist/tutuca.test.js",
+		"tutuca/playground": "./node_modules/tutuca/dist/tutuca.playground.js",
+		"margaui": "./node_modules/margaui/dist/margaui.min.js"
+	} }
+</script>
+<tutuca-storybook>
+	<a href="./stories/counter.js">Counter</a>
+</tutuca-storybook>
+<script type="module">
+	import { compile } from "margaui";
+	import { defineBenchElements } from "tutuca/playground";
+	defineBenchElements(window, { compileClasses: compile });
+</script>
+```
+
+**With a bundler**, a book a link leads to isn't in the build: nothing imports it by name. The
+page gives `importModule`, which imports a book from the address its link leads to (absolute,
+as the page resolves it), from the modules the bundler was told of. With Vite's
+`import.meta.glob`, in a `main.js` beside the page, so that the paths it gives and the links
+are relative to the same folder:
+
+```js
+import { compile } from "margaui";
+import { defineBenchElements } from "tutuca/playground";
+
+const books = import.meta.glob("./stories/*.js");
+const byUrl = new Map(
+	Object.entries(books).map(([path, load]) => [new URL(path, document.baseURI).href, load]),
+);
+defineBenchElements(window, {
+	compileClasses: compile,
+	importModule: (url) => byUrl.get(url)?.() ?? Promise.reject(new Error(`No book at ${url}`)),
+});
+```
+
+The links in the page stay as they are. `margaui` is the page's to install, and only when it
+gives `compileClasses`: tutuca doesn't depend on it. Without it, the bench's own controls are
+still styled, and an example is shown with its `styles`.
+
 ## On a page, the subject is the page's
 
 The run is shown by a `DomTarget` in the place's own shadow root (an

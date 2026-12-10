@@ -40,8 +40,13 @@ const TEXT = new StringType();
 const NUMBER = new NumberType();
 const SHAPE = isA(Shape);
 const vocabulary = new Vocabulary([
-	new Kind(Circle, { radius: NUMBER }, { inherited: true }),
-	new Kind(Group, { title: TEXT, shapes: listOf(SHAPE), main: orNull(SHAPE), notes: DATA }),
+	new Kind("Circle", Circle, { radius: NUMBER }, { inherited: true }),
+	new Kind("Group", Group, {
+		title: TEXT,
+		shapes: listOf(SHAPE),
+		main: orNull(SHAPE),
+		notes: DATA,
+	}),
 ]);
 const group = new Group(
 	"all",
@@ -70,10 +75,29 @@ test("a kind says a class's name and the type of each of its fields", () => {
 	assert.ok(SHAPE instanceof IsAType);
 	assert.equal(SHAPE.is(new Circle(1)), true);
 	assert.equal(SHAPE.is({ radius: 1 }), false);
-	assert.throws(() => new Kind(Circle, { radius: "number" }), /Circle.radius: its type is a Type/);
-	assert.throws(() => vocabulary.add(new Kind(Circle, {})), /The kind Circle is already said/);
-	assert.equal(vocabulary.with([new Kind(Shape, {})]).kindOf(new Shape()).name, "Shape");
+	assert.throws(
+		() => new Kind("Circle", Circle, { radius: "number" }),
+		/Circle.radius: its type is a Type/,
+	);
+	assert.throws(
+		() => vocabulary.add(new Kind("Circle", Circle, {})),
+		/The kind Circle is already said/,
+	);
+	assert.equal(vocabulary.with([new Kind("Shape", Shape, {})]).kindOf(new Shape()).name, "Shape");
 	assert.equal(vocabulary.kindOf(new Shape()), null);
+	assert.throws(() => new Kind(Circle, { radius: NUMBER }), /A kind says its name/);
+});
+
+test("a kind is written by the name it says, not its class's, which a minifier renames", () => {
+	// Two classes a minifier named alike: each is still its own kind, read back as itself.
+	const [A, B] = [class e {}, class e {}];
+	const renamed = new Vocabulary([
+		new Kind("A", A, { n: NUMBER }),
+		new Kind("B", B, { n: NUMBER }),
+	]);
+	const said = renamed.said(Object.assign(new B(), { n: 1 }));
+	assert.deepEqual(said, { $: "B", n: 1 });
+	assert.ok(renamed.read(said) instanceof B);
 });
 
 test("anything of a vocabulary goes to plain data and back", () => {
@@ -131,16 +155,17 @@ test("a kind is made with its fields, or by what it says makes it", () => {
 			this.n = n;
 		}
 	}
-	const plainly = new Vocabulary([new Kind(Counted, { n: NUMBER })]);
+	const plainly = new Vocabulary([new Kind("Counted", Counted, { n: NUMBER })]);
 	assert.equal(plainly.read({ $: "Counted", n: 2 }).n, 2);
 	assert.equal(made, 0);
 	const withNew = new Vocabulary([
-		new Kind(Counted, { n: NUMBER }, { make: ({ n }) => new Counted(n) }),
+		new Kind("Counted", Counted, { n: NUMBER }, { make: ({ n }) => new Counted(n) }),
 	]);
 	assert.ok(withNew.read({ $: "Counted", n: 2 }) instanceof Counted);
 	assert.equal(made, 1);
 	const messages = new Vocabulary([
 		new Kind(
+			"Message",
 			Message,
 			{ name: TEXT, args: DATA },
 			{ make: ({ name, args }) => new Message(name, args) },
