@@ -5,19 +5,8 @@
 // (dropIndex) and here from the screen (DropAmong, below): how many of the list's cards have
 // their middle above the pointer. A list is dragged by its header, onto the half of another it
 // is to go to, as there. A card is edited with Enter on its title, or a click.
-import {
-	$if,
-	call,
-	dropHalf,
-	eventDrag,
-	eventValue,
-	field,
-	on,
-	renderEach,
-	send,
-	tui,
-} from "../../dist/tutuca.tui.js";
-import { boardSpec, cardSpec, LABELS, listSpec } from "./kanban.js";
+import { $if, call, eventValue, field, on, renderEach, send, tui } from "../../dist/tutuca.tui.js";
+import { boardSpec, COMPOSERS, cardSpec, dropOnList, LABELS, listSpec } from "./kanban.js";
 
 const { box, text, button, input } = tui.tags;
 
@@ -30,8 +19,17 @@ const click = (name, args) => ({ click: send(name, args) });
 const LIST_WIDTH = 26;
 const INPUT_WIDTH = LIST_WIDTH - 4;
 
-// A composer's input: what it holds, Enter to commit, Escape to close.
-const composer = ({ placeholder, value, type, commit, cancel, width = INPUT_WIDTH }) =>
+// A composer's input: what it holds, Enter to commit, Escape to close; leaving it commits
+// too, when `blur` says so.
+const composer = ({
+	placeholder,
+	value,
+	type,
+	commit,
+	cancel,
+	width = INPUT_WIDTH,
+	blur = false,
+}) =>
 	input({
 		width,
 		placeholder,
@@ -43,9 +41,10 @@ const composer = ({ placeholder, value, type, commit, cancel, width = INPUT_WIDT
 				on(send(commit, { text: eventValue() }), { key: "Enter", prevent: true }),
 				on(send(cancel), { key: "Escape" }),
 			],
+			...(blur ? { blur: send(commit, { text: eventValue() }) } : {}),
 		},
 	});
-const composerButtons = (label, commit, value, cancel) =>
+const composerButtons = (label, { commit, value, cancel }) =>
 	row(
 		{},
 		button({ on: click(commit, { text: field(value) }) }, label),
@@ -78,10 +77,7 @@ export const defineKanbanTuiViews = (target) => {
 				{ class: "card", border: true, title: "Edit" },
 				composer({
 					placeholder: "Card title",
-					value: "draft",
-					type: "typeEdit",
-					commit: "commitEdit",
-					cancel: "cancelEdit",
+					...COMPOSERS.editCard,
 					width: INPUT_WIDTH - 2,
 				}),
 				// A label that is on says so with a full dot, in its color. Two to a row: a list is
@@ -129,30 +125,14 @@ export const defineKanbanTuiViews = (target) => {
 				border: true,
 				width: LIST_WIDTH,
 				on: {
-					drop: send("dropped", {
-						drag: eventDrag(),
-						at: new DropAmong("card"),
-						half: dropHalf("x"),
-					}),
+					drop: dropOnList(new DropAmong("card")),
 				},
 			},
 			row(
 				{ draggable: true, dragtype: "list" },
 				$if(
 					field("renaming"),
-					input({
-						width: INPUT_WIDTH - 2,
-						value: field("nameDraft"),
-						focused: true,
-						on: {
-							input: send("typeName", { text: eventValue() }),
-							keydown: [
-								on(send("commitRename", { text: eventValue() }), { key: "Enter", prevent: true }),
-								on(send("cancelRename"), { key: "Escape" }),
-							],
-							blur: send("commitRename", { text: eventValue() }),
-						},
-					}),
+					composer({ ...COMPOSERS.renameList, width: INPUT_WIDTH - 2, blur: true }),
 					box(
 						{ grow: true },
 						text({ focusable: true, bold: true, on: click("startRename") }, field("title")),
@@ -168,12 +148,9 @@ export const defineKanbanTuiViews = (target) => {
 					{},
 					composer({
 						placeholder: "A title for this card…",
-						value: "newTitle",
-						type: "typeNew",
-						commit: "addCard",
-						cancel: "cancelAdd",
+						...COMPOSERS.addCard,
 					}),
-					composerButtons("Add card", "addCard", "newTitle", "cancelAdd"),
+					composerButtons("Add card", COMPOSERS.addCard),
 				),
 				button({ on: click("startAdd") }, "+ Add a card"),
 			),
@@ -191,12 +168,9 @@ export const defineKanbanTuiViews = (target) => {
 						{},
 						composer({
 							placeholder: "List title…",
-							value: "newListTitle",
-							type: "typeList",
-							commit: "addList",
-							cancel: "cancelAddList",
+							...COMPOSERS.addList,
 						}),
-						composerButtons("Add list", "addList", "newListTitle", "cancelAddList"),
+						composerButtons("Add list", COMPOSERS.addList),
 					),
 					button({ on: click("startAddList") }, "+ Add another list"),
 				),

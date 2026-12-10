@@ -53,6 +53,10 @@ example name="app": dist (serve "examples/" + name + "/")
 tui name="app" *args: dist
     node examples/{{name}}/tui.js {{args}}
 
+# Run an example in a GTK window: `just gtk kanban` or `just gtk kanban --sync relay --doc automerge:…`. Needs Node 26.7 or later, and gtk/'s bindings (`cd gtk && npm install && npm run codegen`).
+gtk name="kanban" *args: dist
+    node examples/{{name}}/gtk.js {{args}}
+
 # Bundle what each file of entries/ exports into dist/ (gitignored), each with a .min.js and the chunks they share in dist/chunks/: the README's Bundles table says what each is for.
 dist:
     npm run dist

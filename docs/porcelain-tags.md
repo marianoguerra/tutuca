@@ -8,6 +8,9 @@ A function for each tag of a tree: views written as they read. Imports `message`
   `mathml`, `tui`, `md` (mdast's, for `target/md`: `const { heading, list, listItem } =
   md.tags`). Another is one line: `new Dialect("canvas", "canvas")`. A tag that isn't a
   name is `html.tags["my-element"]`.
+- **`dialectOf(ns)`**: the dialect of a namespace, the one a target's views are written in
+  (`target.ns`): `html` for null, the one given here for its namespace, and one made (and kept)
+  for any other. So a target defined anywhere has its own tags, and nothing here names it.
 - **A tag function** gives the `Element` written out: `tag(attrs, ...children)`.
   - The attrs may be left out: `p("Hello")`. Only a plain object in the first place is the
     attrs; anything else there is a child.

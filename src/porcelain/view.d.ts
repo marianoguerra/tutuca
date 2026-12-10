@@ -259,16 +259,12 @@ export interface Viewed {
 // What a view knows of each loop: what it is of, and the types of what it gives besides.
 export type KnownLoops = Record<string, { of: string | null; locals: Fields | null }>;
 export declare const modelOf: (declaration: Viewed) => Record<string, unknown>;
-export declare const makerOf: (
-	declaration: Viewed,
-	targetName?: string,
-	loops?: KnownLoops,
-) => Maker;
+export declare const makerOf: (declaration: Viewed, dialect?: Dialect, loops?: KnownLoops) => Maker;
 // A view, from how it was written: a function is called with `h` and `m`, and what it gives
 // is the view; anything else is the view itself.
 export declare const viewOf: (
 	said: unknown,
 	declaration: Viewed,
-	targetName?: string,
+	dialect?: Dialect,
 	loops?: KnownLoops,
 ) => unknown;

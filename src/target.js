@@ -63,6 +63,9 @@ export class TreeCache {
 export class Target {
 	constructor(name) {
 		this.name = name;
+		// The namespace of the elements its views are made of: null for HTML's. Whoever writes
+		// views short (porcelain) writes them in the tags of it.
+		this.ns = null;
 		this.views = new Map();
 		this.cache = new TreeCache(); // Set by whoever wants trees kept (extra/tree-cache).
 		this.tree = null;

@@ -27,7 +27,8 @@ import {
 	weighted,
 	within,
 } from "../../dist/tutuca.test.js";
-import { defineKanbanViews, makeBoard } from "./kanban.js";
+import { makeBoard } from "./kanban.js";
+import { defineKanbanViews } from "./web-views.js";
 
 const listTitles = (root) => root.lists.map((one) => one.title);
 // Every card of the board, whichever list holds it, in an order that says nothing of where.

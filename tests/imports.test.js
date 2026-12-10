@@ -229,6 +229,7 @@ const ALLOWED = {
 		"porcelain/message",
 		"porcelain/uses",
 		"porcelain/path",
+		"porcelain/tags",
 		"porcelain/view",
 	],
 	"porcelain/schema": ["extra/schema", "extra/component", "extra/interface"],

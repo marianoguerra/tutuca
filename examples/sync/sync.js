@@ -10,8 +10,9 @@
 //   ?sync=relay      that, and through the Automerge community's relay: another browser that
 //                    opens the same address joins in. The relay promises nothing, and anyone
 //                    with the address can read and change the document. The example in a
-//                    terminal joins it too: node examples/counters/tui.js --sync relay --doc …
-//                    (examples/sync/terminal.js)
+//                    terminal joins it too: node examples/counters/tui.js --sync relay --doc …,
+//                    and the kanban's GTK window: node examples/kanban/gtk.js --sync relay --doc …
+//                    (examples/sync/node.js)
 //
 // In every mode what is "local" (each field's type says it: `"tutuca/sync"`) stays in this
 // browser's storage, and what is "none" isn't kept. What another version of the example kept

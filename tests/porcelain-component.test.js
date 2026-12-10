@@ -28,7 +28,7 @@ import {
 } from "../src/porcelain/component.js";
 import { messages } from "../src/porcelain/message.js";
 import { Schema } from "../src/porcelain/schema.js";
-import { html, tui } from "../src/porcelain/tags.js";
+import { dialectOf, html, tui } from "../src/porcelain/tags.js";
 import { Field } from "../src/view.js";
 
 const { span } = html.tags;
@@ -342,4 +342,33 @@ test("what isn't a declaration's to say, or make's, is refused", () => {
 		() => component({ name: "X" }).make({ on: { add: { run() {}, args: Schema.Struct({}) } } }),
 		/add: the type of its args is said in the declaration's messages/,
 	);
+});
+
+test("a target is given its views in the tags of its namespace, one this module doesn't know of too", () => {
+	const Lamp = component({ name: "Lamp", model: Schema.Struct({ on: Schema.Boolean }) });
+	const spec = Lamp.make({
+		view: (h) => h.span("lamp"),
+		renders: { gtk: (h) => h.GtkSwitch({ active: true }) },
+	});
+	class GtkLike extends TextTarget {
+		constructor() {
+			super("gtk");
+			this.ns = "gtk";
+		}
+	}
+	const target = defineViews(new GtkLike(), spec);
+	const tree = target.treeOf(spec.make({ on: true }));
+	assert.equal(tree.tag, "GtkSwitch");
+	assert.equal(tree.ns, "gtk");
+	assert.equal(dialectOf("gtk"), dialectOf("gtk"));
+	assert.equal(dialectOf(null), html);
+	assert.equal(dialectOf("tui"), tui);
+	// What the page is given is HTML's, and made once.
+	assert.equal(viewsOf(spec, "dom"), viewsOf(spec, "dom"));
+	assert.equal(viewsOf(spec, "dom").main.ns, null);
+});
+
+test("what is wrong in a view for another target is said as the spec is made", () => {
+	const Lamp = component({ name: "Lamp", model: Schema.Struct({ on: Schema.Boolean }) });
+	assert.throws(() => Lamp.make({ renders: { gtk: (_h, m) => m.off } }), /off/);
 });

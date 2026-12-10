@@ -593,6 +593,7 @@ export class TuiEventContext extends EventContext {
 export class TuiTarget extends Target {
 	constructor({ columns = 80, rows = 24, write = null, name = "tui" } = {}) {
 		super(name);
+		this.ns = TUI_NS;
 		this.columns = columns;
 		this.rows = rows;
 		this.write = write;

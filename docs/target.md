@@ -21,6 +21,9 @@ by defining its views there, and with no target at all it still runs.
   Rendering the root that is showing does nothing; one whose `display` threw isn't showing, so
   rendering it again tries again.
 - **`target.display(tree)`**: how this kind of target shows a tree. Each subclass writes it.
+- **`target.ns`**: the namespace of the elements its trees are made of: null (HTML's) unless a
+  subclass says another (`"tui"`, `"md"`). Nothing here reads it: it is for whoever writes views
+  short (`porcelain/component`'s `defineViews` writes them in the tags of it).
 - **`target.onMessage`**: a callback, `(path, message)`, the target calls when something that
   happened on it became a message. Whoever joins the target to a host sets it. A target calls
   it through `target.emit(path, message)`, which does nothing while nobody listens.

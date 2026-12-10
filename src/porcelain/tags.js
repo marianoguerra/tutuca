@@ -88,3 +88,11 @@ export const mathml = new Dialect("mathml", "http://www.w3.org/1998/Math/MathML"
 export const tui = new Dialect("tui", "tui");
 // mdast's, for target/md: `const { heading, paragraph, list, listItem } = md.tags`.
 export const md = new Dialect("md", "md");
+
+// The dialect of a namespace: what views for a target whose elements are of it are written in.
+// HTML's for null; one of those here for its namespace; a dialect made for any other, kept.
+const KNOWN = new Map([html, svg, mathml, tui, md].map((dialect) => [dialect.ns, dialect]));
+export const dialectOf = (ns) => {
+	if (!KNOWN.has(ns)) KNOWN.set(ns, new Dialect(ns, ns));
+	return KNOWN.get(ns);
+};

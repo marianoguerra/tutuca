@@ -7,7 +7,7 @@ import { Provided } from "../provide.js";
 import { PushView, Render, RenderEach, RenderItem } from "../target.js";
 import { Among } from "../util/walk.js";
 import { Call, Each, Field, If, Local, LoopOf, On, Property, Send, WithLocals } from "../view.js";
-import { html, mathml, md, svg, tui } from "./tags.js";
+import { html, mathml, svg } from "./tags.js";
 
 // What a view reads.
 export const field = (name) => new Field(name);
@@ -148,10 +148,8 @@ export const modelOf = (declaration) => {
 	return closed(`${declaration.name}'s model`, known);
 };
 
-const DIALECTS = { dom: html, tui, md };
-
-// `h`: what a view is made with, for a target of a name. The tags of its dialect
-// (`h.div(...)`: HTML's for "dom" and for a name with no dialect of its own), and:
+// `h`: what a view is made with, in a dialect: its tags (`h.div(...)` in HTML's, the one a
+// target that says none has), and:
 // - `h.if(test, whenTrue, otherwise)`;
 // - `h.event`: what a message's args read of the event: `h.event.value`, `checked`, `key`,
 //   `drag`, and `h.event.property(name)`;
@@ -163,8 +161,7 @@ const DIALECTS = { dom: html, tui, md };
 //   and a value it is provided, to read;
 // - `h.svg`, `h.mathml`: the tags of those;
 // - `h.render`, `h.pushView`, `h.renderItem`, `h.among`: as they are here.
-export const makerOf = (declaration, targetName = "dom", loops = {}) => {
-	const dialect = DIALECTS[targetName] ?? html;
+export const makerOf = (declaration, dialect = html, loops = {}) => {
 	const said = declaration.loops ?? null;
 	// What reads the locals of a name: each of the type the declaration says, and no other when
 	// it says them; any, of one it doesn't say.
@@ -275,7 +272,7 @@ export const makerOf = (declaration, targetName = "dom", loops = {}) => {
 
 // A view, from how it was written: a function is called with `h` and `m`, and what it gives
 // is the view; anything else is the view itself.
-export const viewOf = (said, declaration, targetName = "dom", loops = {}) =>
+export const viewOf = (said, declaration, dialect = html, loops = {}) =>
 	typeof said === "function"
-		? said(makerOf(declaration, targetName, loops), modelOf(declaration))
+		? said(makerOf(declaration, dialect, loops), modelOf(declaration))
 		: said;

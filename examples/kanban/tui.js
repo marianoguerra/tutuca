@@ -8,12 +8,12 @@
 // document; --sync local keeps it in a file (examples/sync/terminal.js).
 
 import { runTerminal } from "../sync/terminal.js";
-import { makeBoard, makeScope } from "./kanban.js";
+import { KANBAN_KEY, makeBoard, makeScope } from "./kanban.js";
 import { defineKanbanTuiViews } from "./tui-views.js";
 
 const scope = makeScope();
 await runTerminal({
-	key: "tutuca-kanban",
+	key: KANBAN_KEY,
 	scope,
 	make: () => makeBoard({}, scope),
 	views: defineKanbanTuiViews,

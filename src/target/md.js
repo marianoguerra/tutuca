@@ -311,6 +311,7 @@ export const toMarkdown = (mdast) => {
 export class MdTarget extends Target {
 	constructor(name = "md") {
 		super(name);
+		this.ns = MD_NS;
 		this.mdast = null;
 		this.text = "";
 	}

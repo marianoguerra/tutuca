@@ -76,3 +76,6 @@ export declare const mathml: Dialect<OpenTags<MathMLElementTagNameMap>>;
 export declare const tui: Dialect<TuiTags>;
 // mdast's, for target/md.
 export declare const md: Dialect<MdTags>;
+// The dialect of a namespace: what views for a target whose elements are of it are written in.
+// HTML's for null; one of those here for its namespace; a dialect made for any other, kept.
+export declare const dialectOf: (ns: string | null) => Dialect;

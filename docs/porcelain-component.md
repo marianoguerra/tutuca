@@ -1,7 +1,7 @@
 # porcelain/component
 
 A component written short, in two steps: what it is, then how it does it. Imports `ask`, `loop`, `path`, `schema`, `extra/component`, `extra/interface`, `extra/schema`,
-`extra/uses`, `porcelain/message`, `porcelain/uses`, `porcelain/path` and `porcelain/view`.
+`extra/uses`, `porcelain/message`, `porcelain/uses`, `porcelain/path`, `porcelain/tags` and `porcelain/view`.
 
 ```js
 const Jar = component({ name: "Jar", model, messages });   // a Declaration: what it is
@@ -49,8 +49,10 @@ const jarSpec = Jar.make({ on, view });                    // the spec: how it d
   - **`methods`**, **`locals`**, **`invariants`**, **`init`**: the spec's, as they are.
 - **`declarationOf(spec)`**: the declaration a spec was made from, or null.
 - **`defineViews(target, ...specs)`**: gives a target the views each spec was written with for
-  targets of its name. A spec with none for it is left out. It gives the target back.
-- **`viewsOf(spec, targetName)`**: those views, by name, or null.
+  targets of its name, made in the dialect of its elements' namespace (`target.ns`: HTML's for
+  null). A spec with none for it is left out. It gives the target back.
+- **`viewsOf(spec, targetName, dialect = html)`**: those views, by name, made in a dialect, or
+  null.
 
 ```js
 import { component, defineViews } from "./porcelain/component.js";
@@ -143,6 +145,11 @@ are for, until a target is given them.
 - A target has a name (`new TextTarget("dom")`), and `defineViews` gives it the views written
   for that name. So the same specs show on a page, in a terminal or as text, and nothing has to
   be turned on first.
+- A view written as a function is made as the spec is (so what is wrong in it is said then), in
+  HTML's tags. A target says the namespace of its elements (`ns`: `"tui"`, `"md"`, null for
+  HTML's), and is given its views made in the dialect of it (`dialectOf(ns)`), made again for
+  it when that isn't HTML's and kept. No table of target names is kept: a target of a kind
+  this module doesn't know of says its namespace, and its views are written in its tags.
 
 `target.define(spec, views)` defines views written apart from their spec.
 

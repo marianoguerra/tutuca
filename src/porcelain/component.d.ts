@@ -17,6 +17,7 @@ import type { AnyInstance, Draft, NoMethods } from "../record.js";
 import type { Type as CoreType, Fields } from "../schema.js";
 import type { HandlerContext } from "../tasks.js";
 import type { ShapeArgs, shapesOf } from "./message.js";
+import type { Dialect } from "./tags.js";
 import type { AskOf, BoundUses, ErrorOf, SaidUse, SuccessOf } from "./uses.js";
 import type { HtmlTags, LoopItem, LoopKey, SaidView } from "./view.js";
 
@@ -269,11 +270,14 @@ export declare const component: <
 export declare const declarationOf: (
 	spec: object,
 ) => Declaration<Given, Given, Given, Given, Given, Given, Given> | null;
-// The views a spec was written with for targets of a name; null when it has none.
-export declare const viewsOf: (spec: object, targetName: string) => Views | null;
-// What `defineViews` asks of a target: its name, and to be given a spec's views.
+// The views a spec was written with for targets of a name, made in a dialect (HTML's when it
+// says none); null when it has none.
+export declare const viewsOf: (spec: object, targetName: string, dialect?: Dialect) => Views | null;
+// What `defineViews` asks of a target: its name, the namespace of its elements (HTML's when
+// null or left out: its views are written in the dialect of it), and to be given a spec's views.
 export interface Defining {
 	name: string;
+	ns?: string | null;
 	define(spec: Given, views: Given): unknown;
 }
 // Gives a target the views each spec was written with for targets of its name. A spec with

@@ -8,6 +8,7 @@ import { AbstractPath } from "../path.js";
 import { isPlainObject, Type } from "../schema.js";
 import { shapesOf } from "./message.js";
 import { abstractPath } from "./path.js";
+import { dialectOf, html } from "./tags.js";
 import { toUse } from "./uses.js";
 import { viewOf } from "./view.js";
 
@@ -128,14 +129,16 @@ const checkLocals = (name, said, written) => {
 
 // One view is the main one; several are by name. Each is as `viewOf` takes it: a function of
 // `h` and `m`, or the view itself.
-const toViews = (said, declaration, targetName, loops) =>
+const toViews = (said, declaration, dialect, loops) =>
 	mapValues(isPlainObject(said) ? said : { main: said }, (view) =>
-		viewOf(view, declaration, targetName, loops),
+		viewOf(view, declaration, dialect, loops),
 	);
 
-// The views each spec was written with, by the name of the target they are for, and the
-// declaration each was made from.
-const viewsBySpec = new WeakMap();
+// The views each spec was written with, by the name of the target they are for, as written;
+// what was made of them, by target name and dialect (a view written as a function is made in
+// each dialect it is asked for in, once); and the declaration each was made from.
+const writtenBySpec = new WeakMap();
+const madeBySpec = new WeakMap();
 const declarationBySpec = new WeakMap();
 
 const DECLARED = [
@@ -257,13 +260,11 @@ export class Declaration extends Interface {
 			provides: mapValues(this.provides, toAbstractPath),
 		});
 		const forDom = view === undefined ? views : { ...views, main: view };
-		const byTarget = mapValues(renders, (said, targetName) =>
-			toViews(said, this, targetName, known),
-		);
-		if (Object.keys(forDom).length > 0)
-			byTarget.dom = { ...byTarget.dom, ...toViews(forDom, this, "dom", known) };
-		viewsBySpec.set(spec, byTarget);
+		writtenBySpec.set(spec, { renders, forDom, known });
 		declarationBySpec.set(spec, this);
+		// Made now, in HTML's tags, so that what is wrong in a view is said as it is made. A
+		// target whose views are in another dialect has them made again, in it.
+		for (const targetName of new Set(["dom", ...Object.keys(renders)])) viewsOf(spec, targetName);
 		return spec;
 	}
 }
@@ -275,14 +276,35 @@ export const component = (said) => new Declaration(said);
 // The declaration a spec was made from; null for one that wasn't made from one.
 export const declarationOf = (spec) => declarationBySpec.get(spec) ?? null;
 
-// The views a spec was written with for targets of a name; null when it has none.
-export const viewsOf = (spec, targetName) => viewsBySpec.get(spec)?.[targetName] ?? null;
+// The views a spec was written with for targets of a name, made in a dialect (HTML's when it
+// says none); null when it has none.
+export const viewsOf = (spec, targetName, dialect = html) => {
+	const written = writtenBySpec.get(spec);
+	if (written === undefined) return null;
+	const { renders, forDom, known } = written;
+	const hasOwn = Object.hasOwn(renders, targetName);
+	const hasDom = targetName === "dom" && Object.keys(forDom).length > 0;
+	if (!hasOwn && !hasDom) return null;
+	if (!madeBySpec.has(spec)) madeBySpec.set(spec, new Map());
+	const byName = madeBySpec.get(spec);
+	if (!byName.has(targetName)) byName.set(targetName, new Map());
+	const byDialect = byName.get(targetName);
+	if (!byDialect.has(dialect)) {
+		const declaration = declarationBySpec.get(spec);
+		const own = hasOwn ? toViews(renders[targetName], declaration, dialect, known) : {};
+		byDialect.set(
+			dialect,
+			hasDom ? { ...own, ...toViews(forDom, declaration, dialect, known) } : own,
+		);
+	}
+	return byDialect.get(dialect);
+};
 
 // Gives a target the views each spec was written with for targets of its name. A spec with
 // none for it is left out: the target says so if it is asked to show one.
 export const defineViews = (target, ...specs) => {
 	for (const spec of specs.flat()) {
-		const views = viewsOf(spec, target.name);
+		const views = viewsOf(spec, target.name, dialectOf(target.ns ?? null));
 		if (views !== null) target.define(spec, views);
 	}
 	return target;

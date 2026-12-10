@@ -7,7 +7,7 @@
 	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": ["**", "!deps", "!node_modules"]
+		"includes": ["**", "!deps", "!node_modules", "!gtk/gtk-manifest.json", "!gtk/.gtkx"]
 	},
 	"formatter": {
 		"enabled": true,
@@ -43,7 +43,25 @@
 	},
 	"overrides": [
 		{
-			"includes": ["**/*.test.js", "**/*.test.ts", "scripts/**/*.js", "examples/sync/terminal.js"],
+			"includes": ["gtk/**/*.js", "examples/*/gtk.js"],
+			"linter": {
+				"rules": {
+					"correctness": {
+						"noNodejsModules": "off",
+						"noUndeclaredDependencies": "off"
+					}
+				}
+			}
+		},
+		{
+			"includes": [
+				"**/*.test.js",
+				"**/*.test.ts",
+				"scripts/**/*.js",
+				"examples/sync/terminal.js",
+				"examples/sync/node.js",
+				"examples/kanban/lines.js"
+			],
 			"linter": {
 				"rules": {
 					"correctness": {

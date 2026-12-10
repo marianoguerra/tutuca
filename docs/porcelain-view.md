@@ -73,8 +73,9 @@ other. Nothing is evaluated then, and nothing of the function is kept.
 | `m.todos.renderEach(viewName)` | `new RenderEach("todos", viewName)`, for one of components |
 | `m.child.render(viewName)` | `new Render` of the path to the field, for a component it holds |
 
-`h` has the tags of the target's dialect (`h.div(...)`: HTML's for `view` and `views`, the
-terminal's for `renders.tui`, mdast's for `renders.md`), and what else a view is made of:
+`h` has the tags of the dialect of the target's namespace (`h.div(...)`: HTML's for `view` and
+`views`, the terminal's for a `TuiTarget`, mdast's for an `MdTarget`), and what else a view is
+made of:
 
 | Written | Gives |
 |---|---|
@@ -124,8 +125,8 @@ const jarSpec = Jar.make({
   there.
 - **`typeOfExpression(expression)`**: the type of what an expression `m` or `h` gave reads,
   or null for any other: the model's field's, the query's `returns`, the provided value's.
-- **`viewOf(said, declaration, targetName, loops)`**: a view from how it was written: a
-  function is called with `makerOf(declaration, targetName, loops)` and `modelOf(declaration)`,
+- **`viewOf(said, declaration, dialect, loops)`**: a view from how it was written: a
+  function is called with `makerOf(declaration, dialect, loops)` and `modelOf(declaration)`,
   anything else is the view itself. `loops` is what is known of each loop the component has,
   `{ of, locals }` by name: what `make` knows of those written, for a declaration that says
   none. With it, the body of a loop over structs reads an item's fields as the view is made,

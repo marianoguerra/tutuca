@@ -11,15 +11,8 @@ import { isDeepStrictEqual } from "node:util";
 import * as am from "../../dist/automerge.js";
 import { Host, Plain } from "../../dist/tutuca.full.js";
 import { EXAMPLES } from "./examples.js";
+import { FileStorage, keptIn, nodeSync, pageQueryOf, SyncArgsError, syncArgsOf } from "./node.js";
 import { openDoc, startSync } from "./sync.js";
-import {
-	FileStorage,
-	keptIn,
-	pageQueryOf,
-	SyncArgsError,
-	syncArgsOf,
-	terminalSync,
-} from "./terminal.js";
 
 const until = async (holds, what) => {
 	for (let i = 0; i < 200 && !holds(); i++) await new Promise((r) => setTimeout(r, 10));
@@ -61,7 +54,7 @@ const pageAndTerminal = async (name) => {
 	pageSynced.attach(page);
 
 	const terminalExample = EXAMPLES[name]();
-	const synced = await terminalSync({
+	const synced = await nodeSync({
 		argv: ["--sync", "relay", "--doc", opened.handle.url],
 		key: name,
 		storage: new FileStorage(temporary()),
@@ -116,7 +109,7 @@ test("with no --doc, a new document is made, its page said, and Enter waited for
 		if (said.includes("Enter to start")) input.write("\n");
 	});
 	const example = EXAMPLES.counters();
-	const synced = await terminalSync({
+	const synced = await nodeSync({
 		argv: ["--sync=relay"],
 		key: "counters",
 		storage: new FileStorage(temporary()),
@@ -141,7 +134,7 @@ test("with no --doc, a new document is made, its page said, and Enter waited for
 test("--sync local keeps the root in a file, and the terminal made again starts from it", async () => {
 	const file = temporary();
 	const example = EXAMPLES.counters();
-	const synced = await terminalSync({
+	const synced = await nodeSync({
 		argv: ["--sync", "local"],
 		key: "counters",
 		storage: new FileStorage(file),
@@ -152,7 +145,7 @@ test("--sync local keeps the root in a file, and the terminal made again starts 
 	example.act(host);
 	host.turn();
 	assert.deepEqual(Object.keys(JSON.parse(readFileSync(file, "utf8"))), ["counters:local"]);
-	const again = await terminalSync({
+	const again = await nodeSync({
 		argv: ["--sync", "local"],
 		key: "counters",
 		storage: new FileStorage(file),
@@ -168,14 +161,14 @@ test("the arguments: a mode a terminal has, and a document only with the relay",
 		mode: "relay",
 		doc: "automerge:a",
 	});
-	assert.throws(() => syncArgsOf(["--sync", "tabs"]), /no --sync tabs in a terminal/);
+	assert.throws(() => syncArgsOf(["--sync", "tabs"]), /no --sync tabs outside a page/);
 	assert.throws(() => syncArgsOf(["--doc", "automerge:a"]), SyncArgsError);
 	// One that says nothing is said, not taken for none or for the next argument.
 	assert.throws(() => syncArgsOf(["--sync"]), /A --sync says what it is: --sync <mode>/);
 	assert.throws(() => syncArgsOf(["--sync", "--doc", "automerge:a"]), SyncArgsError);
 	assert.deepEqual(syncArgsOf(["--sync=relay"]), { mode: "relay", doc: null });
 	assert.equal(keptIn({ XDG_STATE_HOME: "/s" }), "/s/tutuca/sync.json");
-	const none = await terminalSync({ argv: [], key: "counters", ...EXAMPLES.counters() });
+	const none = await nodeSync({ argv: [], key: "counters", ...EXAMPLES.counters() });
 	assert.deepEqual(none.engines, []);
 	assert.equal(none.attach(new Host(none.root)), null);
 });

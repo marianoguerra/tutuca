@@ -377,7 +377,7 @@ the tour's examples (`examples/playground/tour.js`).
 | margaui | `just example margaui` | the counters with other views, styled by the CSS margaui generates for the class names in them |
 | app | `just example app`, `just tui app` | tabs holding the counters, TodoMVC, a picker that becomes any other example, two shops in two scopes, searches that ask as you type, a filtered, sorted and paged list of books, a JSON viewer and editor, and a tracker whose sections show what it provides |
 | drawing | `just example drawing` | an SVG sketchpad: shapes drawn with the pointer, moved, layered, restyled, undone and redone, saved as an `.svg` file |
-| kanban | `just example kanban`, `just tui kanban` | a board with lists and cards, composers, renaming in place and drag and drop, kept in the page's storage |
+| kanban | `just example kanban`, `just tui kanban`, `just gtk kanban` | a board with lists and cards, composers, renaming in place and drag and drop, kept in the page's storage; the same components in a page, a terminal and a GTK window |
 
 What each one demonstrates:
 
@@ -414,9 +414,25 @@ Each example page of an app (counters, margaui, app, drawing, kanban) reads `syn
 | `?sync=relay` | as `automerge`, through the Automerge community's relay, so other browsers on the same address join in |
 
 The terminal examples take `--sync local` (a file) and `--sync relay [--doc automerge:…]`
-(`just tui app --sync local`).
+(`just tui app --sync local`), and so does the kanban's GTK window (`examples/sync/node.js`
+is what both read their arguments with).
 Given the `doc` of a page's address, the terminal and the page show the same root. With no
 `--doc`, the terminal makes a document and prints the query to open it with.
+
+#### One board, three ways
+
+The kanban shows one board in a page, a terminal and a GTK window at once, the same through
+the relay: a change in any of them is in the others.
+
+1. `just example kanban`, then open the page with `?sync=relay`. The address gets a `&doc=automerge:…`.
+2. `just tui kanban --sync relay --doc automerge:…`, with that document.
+3. `just gtk kanban --sync relay --doc automerge:…`, with it too (Node 26.7 or later).
+
+What each shares is `examples/kanban/kanban.js`: the components, their state and messages,
+what each composer types into and commits with, and what a drop on a list says. What each
+has of its own is its views (`web-views.js`, `tui-views.js`, `gtk-views.js`) and how it starts
+(`main.js` with `index.html`, `tui.js`, `gtk.js`). `node examples/kanban/lines.js` counts them.
+Sync is none of them: it is `examples/sync`, the same for every example.
 
 What is being typed or dragged is not synced, and what belongs to one person (a tab, a filter,
 a tool) stays local: each such field says so where it is declared
@@ -840,11 +856,11 @@ No porcelain name collides with a module's or an extra's.
 
 | Porcelain | What it is | Imports |
 |---|---|---|
-| [`porcelain/tags`](docs/porcelain-tags.md) | `Dialect`, `html`, `svg`, `mathml`, `tui`, `md`: a function for each tag, attrs optional, `"on:keydown+enter"`; a message under `on` or `"on:type"` is a send of it | `message`, `node`, `view`, `extra/event-args` |
+| [`porcelain/tags`](docs/porcelain-tags.md) | `Dialect`, `html`, `svg`, `mathml`, `tui`, `md`, `dialectOf(ns)`: a function for each tag, attrs optional, `"on:keydown+enter"`; a message under `on` or `"on:type"` is a send of it | `message`, `node`, `view`, `extra/event-args` |
 | [`porcelain/message`](docs/porcelain-message.md) | `message`: a name and a shape; `messages`: a function for each message of a side (`Msg.Took(args)`, `Msg.Took.with(args)` for a view); `shapeOf`, `shapesOf`; `ask`, with the types of what it is asked with and of what comes of it | `ask`, `message`, `schema`, `extra/schema`, `extra/uses` |
 | [`porcelain/uses`](docs/porcelain-uses.md) | `uses`: `uses.message(...)`, `uses.ask(...)`, `uses.component(...)`, `uses.provided(...)`; `toUse` | `ask`, `extra/uses`, `porcelain/message` |
 | [`porcelain/view`](docs/porcelain-view.md) | `field`, `local`, `property`, `call`, `provided`, `among`, `$if`, `each`, `loopOf`, `withLocals`, `render`, `renderEach`, `renderItem`, `pushView`, `send`, `on`, `capture`, and the event args; a view as a function of what it reads: `viewOf`, `modelOf` (`m`), `makerOf` (`h`), `typeOfExpression` | `message`, `path`, `view`, `provide`, `target`, `util/walk`, `extra/event-args`, `extra/files`, `extra/uses`, `porcelain/tags` |
-| [`porcelain/component`](docs/porcelain-component.md) | `component(declaration).make(written)`: what a component is (`Declaration`: its model, the messages it takes and notifies with, its queries' types, what it uses), then how it does it (functions as handlers, answers by name, plain loops, its views beside it); `declarationOf`, `defineViews`, `viewsOf` | `ask`, `loop`, `path`, `schema`, `extra/component`, `extra/interface`, `extra/schema`, `extra/uses`, `porcelain/message`, `porcelain/uses`, `porcelain/path`, `porcelain/view` |
+| [`porcelain/component`](docs/porcelain-component.md) | `component(declaration).make(written)`: what a component is (`Declaration`: its model, the messages it takes and notifies with, its queries' types, what it uses), then how it does it (functions as handlers, answers by name, plain loops, its views beside it); `declarationOf`, `defineViews`, `viewsOf` | `ask`, `loop`, `path`, `schema`, `extra/component`, `extra/interface`, `extra/schema`, `extra/uses`, `porcelain/message`, `porcelain/uses`, `porcelain/path`, `porcelain/tags`, `porcelain/view` |
 | [`porcelain/path`](docs/porcelain-path.md) | `path`, `abstractPath`, `index`, `key`, `selectedItem` | `path` |
 | [`porcelain/schema`](docs/porcelain-schema.md) | `Schema`: `Schema.String`, `Schema.Array(of)`, `Schema.Int.check(Schema.isGreaterThan(0))`, `Schema.Component("Name")`, ... | `extra/schema`, `extra/component`, `extra/interface` |
 | [`porcelain/app`](docs/porcelain-app.md) | `app`: a host and a DOM target, joined, with both caches on unless `cache: false`, and `stop()`; `answer(ask, handler)`: who answers an ask, said in the scope the root was made in | `ask`, `record`, `target/dom`, `extra/host`, `extra/tree-cache`, `extra/lowering`, `porcelain/component` |

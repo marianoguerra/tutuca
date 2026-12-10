@@ -52,6 +52,9 @@ export declare class TreeCache {
 }
 export declare class Target {
 	name: string;
+	// The namespace of the elements its views are made of: null for HTML's. Whoever writes
+	// views short (porcelain) writes them in the tags of it.
+	ns: string | null;
 	views: Map<AnyRecordSpec, Views>;
 	// Set by whoever wants trees kept (extra/tree-cache).
 	cache: TreeCache;
