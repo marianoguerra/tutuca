@@ -1,4 +1,4 @@
-/*! immer 11.2.10 (https://github.com/immerjs/immer), vendored by scripts/vendor.js.
+/*! immer 11.2.14 (https://github.com/immerjs/immer), vendored by scripts/vendor.js.
  *
  * MIT License
  *
@@ -82,7 +82,7 @@ function isModified(value) {
   return value[DRAFT_STATE].modified_;
 }
 function isDraftable(value) {
-  if (!value)
+  if (!value || typeof value !== "object" && typeof value !== "function")
     return false;
   return isPlainObject(value) || isArray(value) || !!value[DRAFTABLE] || !!value[CONSTRUCTOR]?.[DRAFTABLE] || isMap(value) || isSet(value);
 }
@@ -112,11 +112,16 @@ function original(value) {
   return value[DRAFT_STATE].base_;
 }
 function each(obj, iter, strict = true) {
-  if (getArchtype(obj) === 0) {
+  const type = getArchtype(obj);
+  if (type === 0) {
     const keys = strict ? Reflect.ownKeys(obj) : O.keys(obj);
-    keys.forEach((key) => {
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
       iter(key, obj[key], obj);
-    });
+    }
+  } else if (type === 1) {
+    for (let i = 0; i < obj.length; i++)
+      iter(i, obj[i], obj);
   } else {
     obj.forEach((entry, index) => iter(index, entry, obj));
   }
@@ -166,6 +171,7 @@ var getValue = (value) => {
   return proxyDraft ? getFinalValue(proxyDraft) : value;
 };
 var getFinalValue = (state) => state.modified_ ? state.copy_ : state.base_;
+var arrayValues = Array[PROTOTYPE][Symbol.iterator];
 function shallowCopy(base, strict) {
   if (isMap(base)) {
     return new Map(base);
@@ -173,8 +179,12 @@ function shallowCopy(base, strict) {
   if (isSet(base)) {
     return new Set(base);
   }
-  if (isArray(base))
+  if (isArray(base)) {
+    if (O.isFrozen(base) && O.getPrototypeOf(base) === Array[PROTOTYPE] && base[Symbol.iterator] === arrayValues && (strict !== true || !base.includes(void 0))) {
+      return [...base];
+    }
     return Array[PROTOTYPE].slice.call(base);
+  }
   const isPlain = isPlainObject(base);
   if (strict === true || strict === "class_only" && !isPlain) {
     const descriptors = O.getOwnPropertyDescriptors(base);
@@ -219,14 +229,12 @@ function freeze(obj, deep = false) {
   }
   O.freeze(obj);
   if (deep)
-    each(
-      obj,
-      (_key, value) => {
-        freeze(value, true);
-      },
-      false
-    );
+    each(obj, freezeChild, false);
   return obj;
+}
+function freezeChild(_key, value) {
+  if (value !== null && (typeof value === "object" || typeof value === "function"))
+    freeze(value, true);
 }
 function dontMutateFrozenCollections() {
   die(2);
@@ -265,8 +273,8 @@ var createScope = (parent_, immer_) => ({
   // need to prevent auto-freezing so the unowned draft can be finalized.
   canAutoFreeze_: true,
   unfinalizedDrafts_: 0,
-  handledSet_: /* @__PURE__ */ new Set(),
-  processedForPatches_: /* @__PURE__ */ new Set(),
+  handledSet_: void 0,
+  processedForPatches_: void 0,
   mapSetPlugin_: isPluginLoaded(PluginMapSet) ? getPlugin(PluginMapSet) : void 0,
   arrayMethodsPlugin_: isPluginLoaded(PluginArrayMethods) ? getPlugin(PluginArrayMethods) : void 0
 });
@@ -289,8 +297,7 @@ function leaveScope(scope) {
   }
 }
 var enterScope = (immer2) => currentScope = createScope(currentScope, immer2);
-function revokeDraft(draft) {
-  const state = draft[DRAFT_STATE];
+function revokeDraft(state) {
   if (state.type_ === 0 || state.type_ === 1)
     state.revoke_();
   else
@@ -298,7 +305,7 @@ function revokeDraft(draft) {
 }
 function processResult(result, scope) {
   scope.unfinalizedDrafts_ = scope.drafts_.length;
-  const baseDraft = scope.drafts_[0];
+  const baseDraft = scope.drafts_[0].draft_;
   const isReplaced = result !== void 0 && result !== baseDraft;
   if (isReplaced) {
     if (baseDraft[DRAFT_STATE].modified_) {
@@ -319,7 +326,10 @@ function processResult(result, scope) {
   } else {
     result = finalize(scope, baseDraft);
   }
-  maybeFreeze(scope, result, true);
+  if (shouldAutoFreeze(scope)) {
+    freezeDraftCopies(scope);
+    freeze(result, true);
+  }
   revokeScope(scope);
   if (scope.patches_) {
     scope.patchListener_(scope.patches_, scope.inversePatches_);
@@ -331,8 +341,7 @@ function finalize(rootScope, value) {
     return value;
   const state = value[DRAFT_STATE];
   if (!state) {
-    const finalValue = handleValue(value, rootScope.handledSet_, rootScope);
-    return finalValue;
+    return handleValue(value, rootScope);
   }
   if (!isSameScope(state, rootScope)) {
     return value;
@@ -352,10 +361,53 @@ function finalize(rootScope, value) {
   }
   return state.copy_;
 }
-function maybeFreeze(scope, value, deep = false) {
-  if (!scope.parent_ && scope.immer_.autoFreeze_ && scope.canAutoFreeze_) {
-    freeze(value, deep);
+var shouldAutoFreeze = (scope) => !scope.parent_ && scope.immer_.autoFreeze_ && scope.canAutoFreeze_;
+function freezeDraftCopies(scope) {
+  const drafts = scope.drafts_;
+  for (let i = drafts.length - 1; i >= 0; i--) {
+    const state = drafts[i];
+    const { copy_ } = state;
+    if (!state.modified_ || !copy_ || isFrozen(copy_))
+      continue;
+    if (!isFrozen(state.base_) || state.type_ === 3) {
+      freeze(copy_, true);
+      continue;
+    }
+    const { assigned_ } = state;
+    if (state.type_ === 1 && state.allIndicesReassigned_) {
+      if (hasAssignedIndex(assigned_)) {
+        freeze(copy_, true);
+        continue;
+      }
+    } else if (assigned_) {
+      assigned_.forEach((isAssigned, key) => {
+        if (isAssigned && isWalkedByFreeze(state, copy_, key))
+          freeze(get(copy_, key, state.type_), true);
+      });
+    }
+    freeze(copy_);
   }
+}
+function hasAssignedIndex(assigned) {
+  for (const [key, isAssigned] of assigned) {
+    if (isAssigned && key !== "length")
+      return true;
+  }
+  return false;
+}
+function isWalkedByFreeze(state, copy, key) {
+  switch (state.type_) {
+    case 2:
+      return true;
+    case 1:
+      return isArrayIndex2(key);
+    default:
+      return typeof key === "string" && Object.prototype.propertyIsEnumerable.call(copy, key);
+  }
+}
+function isArrayIndex2(key) {
+  const index = +key;
+  return index >>> 0 === index && "" + index === "" + key;
 }
 function markStateFinalized(state) {
   state.finalized_ = true;
@@ -429,42 +481,56 @@ function handleCrossReference(target, key, value) {
       const targetCopy = latest(target);
       if (target.type_ === 3) {
         if (targetCopy.has(value)) {
-          handleValue(value, scope_.handledSet_, scope_);
+          handleValue(value, scope_);
         }
       } else {
         if (get(targetCopy, key, target.type_) === value) {
           if (scope_.drafts_.length > 1 && (target.assigned_.get(key) ?? false) === true && target.copy_) {
-            handleValue(
-              get(target.copy_, key, target.type_),
-              scope_.handledSet_,
-              scope_
-            );
+            handleValue(get(target.copy_, key, target.type_), scope_);
           }
         }
       }
     });
   }
 }
-function handleValue(target, handledSet, rootScope) {
+function handleValue(target, rootScope) {
   if (!rootScope.immer_.autoFreeze_ && rootScope.unfinalizedDrafts_ < 1) {
     return target;
   }
+  const handledSet = rootScope.handledSet_ ?? (rootScope.handledSet_ = /* @__PURE__ */ new Set());
   if (isDraft(target) || handledSet.has(target) || !isDraftable(target) || isFrozen(target)) {
     return target;
   }
   handledSet.add(target);
-  each(target, (key, value) => {
-    if (isDraft(value)) {
-      const state = value[DRAFT_STATE];
-      if (isSameScope(state, rootScope)) {
-        const updatedValue = getFinalValue(state);
-        set(target, key, updatedValue, target.type_);
-        markStateFinalized(state);
+  const targetType = getArchtype(target);
+  const entries = targetType === 3 ? new Set(target) : target;
+  if (targetType === 3)
+    target.clear();
+  each(
+    entries,
+    (key, value) => {
+      if (value === null || typeof value !== "object" && typeof value !== "function") {
+        if (targetType === 3)
+          target.add(value);
+      } else if (isDraft(value)) {
+        const state = value[DRAFT_STATE];
+        if (isSameScope(state, rootScope)) {
+          const updatedValue = getFinalValue(state);
+          set(target, key, updatedValue, targetType);
+          markStateFinalized(state);
+        } else if (targetType === 3) {
+          target.add(value);
+        }
+      } else {
+        if (isDraftable(value)) {
+          handleValue(value, rootScope);
+        }
+        if (targetType === 3)
+          target.add(value);
       }
-    } else if (isDraftable(value)) {
-      handleValue(value, handledSet, rootScope);
-    }
-  });
+    },
+    rootScope.immer_.shouldUseStrictIteration()
+  );
   return target;
 }
 function createProxyProxy(base, parent) {
@@ -506,6 +572,7 @@ function createProxyProxy(base, parent) {
   state.revoke_ = revoke;
   return [proxy, state];
 }
+var hasOwn = Object.prototype.hasOwnProperty;
 var objectTraps = {
   get(state, prop) {
     if (prop === DRAFT_STATE)
@@ -518,11 +585,11 @@ var objectTraps = {
       }
     }
     const source = latest(state);
-    if (!has(source, prop, state.type_)) {
+    if (!hasOwn.call(source, prop)) {
       return readPropFromProto(state, source, prop);
     }
     const value = source[prop];
-    if (state.finalized_ || !isDraftable(value)) {
+    if (state.finalized_ || value === null || typeof value !== "object" && typeof value !== "function" || !isDraftable(value)) {
       return value;
     }
     if (isArrayWithStringProp && state.operationMethod && arrayPlugin?.isMutatingArrayMethod(
@@ -545,7 +612,8 @@ var objectTraps = {
     return Reflect.ownKeys(latest(state));
   },
   set(state, prop, value) {
-    const desc = getDescriptorFromProto(latest(state), prop);
+    const source = latest(state);
+    const desc = hasOwn.call(source, prop) ? void 0 : getDescriptorFromProto(source, prop);
     if (desc?.set) {
       desc.set.call(state.draft_, value);
       return true;
@@ -609,15 +677,29 @@ var objectTraps = {
     die(12);
   }
 };
-var arrayTraps = {};
-for (let key in objectTraps) {
-  let fn = objectTraps[key];
-  arrayTraps[key] = function() {
-    const args = arguments;
-    args[0] = args[0][0];
-    return fn.apply(this, args);
-  };
-}
+var arrayTraps = {
+  get(state, prop, receiver) {
+    return objectTraps.get(state[0], prop, receiver);
+  },
+  has(state, prop) {
+    return prop in latest(state[0]);
+  },
+  ownKeys(state) {
+    return Reflect.ownKeys(latest(state[0]));
+  },
+  getOwnPropertyDescriptor(state, prop) {
+    return objectTraps.getOwnPropertyDescriptor(state[0], prop);
+  },
+  defineProperty() {
+    die(11);
+  },
+  getPrototypeOf(state) {
+    return getPrototypeOf(state[0].base_);
+  },
+  setPrototypeOf() {
+    die(12);
+  }
+};
 arrayTraps.deleteProperty = function(state, prop) {
   if (isNaN(parseInt(prop)))
     die(13);
@@ -637,7 +719,8 @@ function isRelocatedBaseRef(state, prop, value) {
   if (state.type_ !== 1 || !state.allIndicesReassigned_ || !isDraftable(value) || value[DRAFT_STATE]) {
     return false;
   }
-  return state.baseRefs_.has(value);
+  const arrayState = state;
+  return (arrayState.baseRefs_ ?? (arrayState.baseRefs_ = new Set(arrayState.base_))).has(value);
 }
 function readPropFromProto(state, source, prop) {
   const desc = getDescriptorFromProto(source, prop);
@@ -786,10 +869,10 @@ var Immer2 = class {
     this.useStrictShallowCopy_ = value;
   }
   /**
-   * Pass false to use faster iteration that skips non-enumerable properties
-   * but still handles symbols for compatibility.
+   * Pass false to use faster iteration that skips symbols and non-enumerable
+   * properties.
    *
-   * By default, strict iteration is enabled (includes all own properties).
+   * By default, strict iteration is disabled (only enumerable string properties).
    */
   setUseStrictIteration(value) {
     this.useStrictIteration_ = value;
@@ -822,7 +905,7 @@ var Immer2 = class {
 function createProxy(rootScope, value, parent, key) {
   const [draft, state] = isMap(value) ? getPlugin(PluginMapSet).proxyMap_(value, parent) : isSet(value) ? getPlugin(PluginMapSet).proxySet_(value, parent) : createProxyProxy(value, parent);
   const scope = parent?.scope_ ?? getCurrentScope();
-  scope.drafts_.push(draft);
+  scope.drafts_.push(state);
   state.callbacks_ = parent?.callbacks_ ?? [];
   state.key_ = key;
   if (parent && key !== void 0) {
@@ -859,11 +942,15 @@ function currentImpl(value) {
     copy = shallowCopy(value, true);
   }
   const source = copy;
-  if (isSet(copy))
+  const setCopy = isSet(copy);
+  if (setCopy)
     copy = /* @__PURE__ */ new Set();
+  const base = state && !setCopy ? state.base_ : void 0;
   each(
     source,
     (key, childValue) => {
+      if (base !== void 0 && childValue === get(base, key, state.type_))
+        return;
       set(copy, key, currentImpl(childValue));
     },
     strict
@@ -943,10 +1030,12 @@ function enablePatches() {
   const ADD = "add";
   const REMOVE = "remove";
   function generatePatches_(state, basePath, scope) {
-    if (state.scope_.processedForPatches_.has(state)) {
+    var _a;
+    const processed = (_a = state.scope_).processedForPatches_ ?? (_a.processedForPatches_ = /* @__PURE__ */ new Set());
+    if (processed.has(state)) {
       return;
     }
-    state.scope_.processedForPatches_.add(state);
+    processed.add(state);
     const { patches_, inversePatches_ } = scope;
     switch (state.type_) {
       case 0:
@@ -1098,7 +1187,7 @@ function enablePatches() {
       for (let i = 0; i < path.length - 1; i++) {
         const parentType = getArchtype(base);
         let p = path[i];
-        if (typeof p !== "string" && typeof p !== "number") {
+        if (typeof p !== "string" && typeof p !== "number" && typeof p !== "symbol") {
           p = "" + p;
         }
         if ((parentType === 0 || parentType === 1) && (p === "__proto__" || p === CONSTRUCTOR))
@@ -1525,7 +1614,6 @@ function enableArrayMethods() {
   }
   function markAllIndicesReassigned(state) {
     state.allIndicesReassigned_ = true;
-    state.baseRefs_ = new Set(state.base_);
   }
   function normalizeSliceIndex(index, length) {
     if (index < 0) {

@@ -54,17 +54,13 @@ export interface ReplaceEntry<I = Given, A = Given, U = Given> extends ContractO
 	pure?: false;
 }
 export type HandlerEntry<I = Given, A = Given, U = Given> =
-	| ChangeEntry<I, A, U>
-	| PureEntry<I, A>
-	| ReplaceEntry<I, A, U>;
+	ChangeEntry<I, A, U> | PureEntry<I, A> | ReplaceEntry<I, A, U>;
 // What isn't an entry says nothing of its kind. Said, so that an entry that says neither `pure`
 // nor `replace` is told to be a `Change`'s, and its function's parameters are read from it.
 type NoKind = { pure?: undefined; replace?: undefined };
 // How a handler may be written here: a function (a `Change`), an entry, or a handler.
 export type Written<I = Given, A = Given, U = Given> =
-	| (UsingChangeFn<I, A, U> & NoKind)
-	| HandlerEntry<I, A, U>
-	| (Handles<A> & NoKind);
+	(UsingChangeFn<I, A, U> & NoKind) | HandlerEntry<I, A, U> | (Handles<A> & NoKind);
 // The answers by the ask's name: what to do with each way it came out.
 export type AnswersByName<I = Given> = Record<
 	string,

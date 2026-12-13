@@ -15,11 +15,11 @@
 		"test:native": "node bin/native.js"
 	},
 	"dependencies": {
-		"@gtkx/runtime": "2.3.0"
+		"@gtkx/runtime": "2.4.0"
 	},
 	"devDependencies": {
-		"@gtkx/cli": "2.3.0",
-		"@gtkx/config": "2.3.0",
+		"@gtkx/cli": "2.4.0",
+		"@gtkx/config": "2.4.0",
 		"tutuca": "file:.."
 	},
 	"peerDependencies": {
