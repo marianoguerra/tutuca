@@ -17,6 +17,22 @@ export const entered = () => {
 	clearPending();
 	queueMicrotask(clearPending);
 };
+// Whether an error is that one, when it comes later in a callback all the same: what was
+// being done didn't happen, and whoever did it says what to do then.
+export const isEngineError = (error) => /invalid JIT helper state/.test(String(error));
+// Runs what a callback of the shell's does. When the engine fails it, it is cleared and said,
+// and `failed` is called: nothing is thrown at the shell, which would only log it.
+export const guarded = (run, failed = () => {}) => {
+	entered();
+	try {
+		return run();
+	} catch (error) {
+		if (!isEngineError(error)) throw error;
+		clearPending();
+		console.warn("The shell's script engine failed a callback (invalid JIT helper state)");
+		return failed(error);
+	}
+};
 
 export class ShellBackend {
 	// modules: where a tag's name is looked up, in turn. An app that wants gpui-component's

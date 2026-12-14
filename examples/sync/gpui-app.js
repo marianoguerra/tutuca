@@ -4,7 +4,7 @@
 // biome-ignore lint/style/useNodejsImportProtocol: the shell's module of that name, not Node's
 import net from "net";
 import { fittingPlain, loadFitted, Sync } from "../../dist/tutuca.full.js";
-import { entered } from "../../gpui/src/backend-shell.js";
+import { guarded } from "../../gpui/src/backend-shell.js";
 import { gpuiApp } from "../../gpui/src/shell.js";
 import { decoder, encode, PipeEngine } from "./pipe.js";
 
@@ -12,8 +12,9 @@ import { decoder, encode, PipeEngine } from "./pipe.js";
 globalThis.structuredClone ??= (value) =>
 	value === undefined ? value : JSON.parse(JSON.stringify(value));
 
-// An engine on a socket to the port, and what reads the socket for it until it closes.
-const connect = async (port) => {
+// An engine on a socket to the port, and what reads the socket for it until it closes, in a
+// task of the shell's (cx is one's context).
+const connect = async (port, cx) => {
 	const socket = await net.connect("127.0.0.1", port);
 	// One write after another: each is whole before the next starts.
 	let written = Promise.resolve();
@@ -22,15 +23,37 @@ const connect = async (port) => {
 			written = written.then(() => socket.write(encode(message))).catch(() => {});
 		},
 	});
-	const take = decoder((message) => engine.receive(message));
+	// A ping is the keeper saying it is there, for the socket: no message of the engine's.
+	const take = decoder((message) => {
+		if (message.type !== "ping") engine.receive(message);
+	});
 	const text = new TextDecoder();
-	const read = async () => {
-		for (let bytes = await socket.read(); bytes !== null; bytes = await socket.read()) {
-			entered();
-			take(text.decode(bytes, { stream: true }));
+	// The shell gives up a read that got nothing in 30 seconds, with the socket still open:
+	// that one is read again. The keeper's pings keep it from happening; this is for when one
+	// is late. A socket that closed reads as null.
+	const readSome = async () => {
+		for (;;) {
+			try {
+				return await socket.read();
+			} catch (error) {
+				if (!/temporarily unavailable|timed out|os error (11|35)\b/i.test(String(error)))
+					throw error;
+			}
 		}
 	};
-	read().catch((error) => console.error(`sync: the socket closed (${error})`));
+	const read = async () => {
+		for (let bytes = await readSome(); bytes !== null; bytes = await readSome()) {
+			const piece = text.decode(bytes, { stream: true });
+			// What the engine failed of what came is lost: the keeper is asked for its root, which
+			// has it.
+			guarded(
+				() => take(piece),
+				() => engine.send({ type: "load" }),
+			);
+		}
+	};
+	// Read in a task of the shell's: what comes is shown only when it is taken in one.
+	cx.spawn(() => read().catch((error) => console.error(`sync: the socket closed (${error})`)));
 	return engine;
 };
 
@@ -50,10 +73,10 @@ export const gpuiSyncedApp = ({
 			console.warn(`sync: ${what} (${engine?.name ?? "load"})`, report.error ?? "");
 	const on = { failed: tell("failed"), rejected: tell("rejected"), migrated: tell("migrated") };
 	let engine = null;
-	const root = connect(port).then((connected) => {
-		engine = connected;
+	const root = async (cx) => {
+		engine = await connect(port, cx);
 		return loadFitted([engine], { scope, make });
-	});
+	};
 	return gpuiApp({
 		root,
 		views,

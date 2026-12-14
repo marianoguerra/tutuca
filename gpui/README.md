@@ -99,7 +99,9 @@ export default gpuiApp({ root: makeRoot(), views: defineGpuiViews });
 process.exitCode = await runGpui({ entry: fileURLToPath(new URL("./gpui-app.js", import.meta.url)) });
 ```
 
-`root` may be a promise: nothing is shown until it comes. That is how a root kept elsewhere
+`root` may be a promise, or a function given the context of a task of the shell's that gives
+one: nothing is shown until it comes. What an app waits for, it waits for in such a task
+(`cx.spawn`): a render asked for after waiting anywhere else may not happen. That is how a root kept elsewhere
 is shown (`examples/sync/gpui-app.js`): the shell runs no WebAssembly, so a document Automerge
 keeps is held by the process that started the shell, and comes over a socket.
 
@@ -109,6 +111,9 @@ there ("invalid JIT helper state"). The target clears it as each event comes
 read) calls it too.
 
 ## What isn't here yet
+
+- A title bar: the shell's window has none of its own (no controls to move or close it by,
+  but the system's), and these views draw none.
 
 - A lint of views against what the shell has (as `gtk/src/lint.js` against `gtk-manifest.json`):
   an unknown method is an error as the view is described, in the shell. `gpui-shell types`

@@ -13,6 +13,9 @@ import { runGpui } from "../../gpui/bin/app.js";
 import { nodeSync } from "./node.js";
 import { decoder, encode, PipeEngine } from "./pipe.js";
 
+// How often a window is told this side is there, in milliseconds.
+const PING_EVERY = 10_000;
+
 // The arguments without what is sync's: the rest are the shell's.
 const withoutSyncArgs = (argv) => {
 	const rest = [];
@@ -36,6 +39,11 @@ const serveHost = (sync) =>
 				},
 			});
 			sync.attach(engine);
+			// The shell gives up a read that got nothing in 30 seconds: it is told this side is
+			// there more often than that.
+			const pings = setInterval(() => {
+				if (!socket.destroyed) socket.write(encode({ type: "ping" }));
+			}, PING_EVERY);
 			socket.setEncoding("utf8");
 			socket.on(
 				"data",
@@ -43,6 +51,7 @@ const serveHost = (sync) =>
 			);
 			socket.on("error", () => {});
 			socket.on("close", () => {
+				clearInterval(pings);
 				engine.detach();
 				sync.engines.splice(sync.engines.indexOf(engine), 1);
 			});

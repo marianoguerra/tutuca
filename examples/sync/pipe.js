@@ -5,7 +5,8 @@
 // part ways.
 //
 // Messages, as plain data: { type: "load" } asks the keeper for its root, { type: "root",
-// plain } is it, { type: "ops", ops } a change.
+// plain } is it, { type: "ops", ops } a change. What carries them may say more of its own
+// (./gpui.js pings), which the engine isn't given.
 import { Engine, opFromData } from "../../dist/tutuca.full.js";
 
 export class PipeEngine extends Engine {
