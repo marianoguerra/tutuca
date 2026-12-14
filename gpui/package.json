@@ -1,0 +1,23 @@
+{
+	"name": "tutuca-gpui",
+	"version": "0.0.1",
+	"private": true,
+	"description": "A GPUI target for tutuca, on gpui-shell: components shown as native GPUI elements",
+	"license": "MIT",
+	"type": "module",
+	"engines": {
+		"node": ">=22"
+	},
+	"scripts": {
+		"test": "node --test tests/",
+		"shell": "node bin/shell.js",
+		"test:native": "node bin/native.js"
+	},
+	"devDependencies": {
+		"esbuild": "^0.28.2",
+		"tutuca": "file:.."
+	},
+	"peerDependencies": {
+		"tutuca": ">=2.0.0-beta.5"
+	}
+}

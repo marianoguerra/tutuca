@@ -373,11 +373,11 @@ the tour's examples (`examples/playground/tour.js`).
 | playground | `just example playground` | the examples of the landing page (`examples/tour/`), each beside its source in an editor, on a bench: its stories stepped through, its state, exploring and what lint finds |
 | storybook | `just example storybook` | the books of the examples, each on a bench when it is opened |
 | compare | `just example compare` | the same examples three ways, side by side: with the core alone, with the extras, and with Effect |
-| counters | `just example counters`, `just tui counters` | a list of counters |
+| counters | `just example counters`, `just tui counters`, `just gtk counters`, `just gpui counters` | a list of counters; the same components in a page, a terminal, a GTK window and a GPUI window |
 | margaui | `just example margaui` | the counters with other views, styled by the CSS margaui generates for the class names in them |
 | app | `just example app`, `just tui app` | tabs holding the counters, TodoMVC, a picker that becomes any other example, two shops in two scopes, searches that ask as you type, a filtered, sorted and paged list of books, a JSON viewer and editor, and a tracker whose sections show what it provides |
 | drawing | `just example drawing` | an SVG sketchpad: shapes drawn with the pointer, moved, layered, restyled, undone and redone, saved as an `.svg` file |
-| kanban | `just example kanban`, `just tui kanban`, `just gtk kanban` | a board with lists and cards, composers, renaming in place and drag and drop, kept in the page's storage; the same components in a page, a terminal and a GTK window |
+| kanban | `just example kanban`, `just tui kanban`, `just gtk kanban`, `just gpui kanban` | a board with lists and cards, composers, renaming in place and drag and drop, kept in the page's storage; the same components in a page, a terminal, a GTK window and a GPUI window |
 
 What each one demonstrates:
 
@@ -414,24 +414,29 @@ Each example page of an app (counters, margaui, app, drawing, kanban) reads `syn
 | `?sync=relay` | as `automerge`, through the Automerge community's relay, so other browsers on the same address join in |
 
 The terminal examples take `--sync local` (a file) and `--sync relay [--doc automerge:…]`
-(`just tui app --sync local`), and so does the kanban's GTK window (`examples/sync/node.js`
-is what both read their arguments with).
+(`just tui app --sync local`), and so do the kanban's GTK and GPUI windows
+(`examples/sync/node.js` is what they all read their arguments with).
 Given the `doc` of a page's address, the terminal and the page show the same root. With no
 `--doc`, the terminal makes a document and prints the query to open it with.
 
-#### One board, three ways
+#### One board, four ways
 
-The kanban shows one board in a page, a terminal and a GTK window at once, the same through
-the relay: a change in any of them is in the others.
+The kanban shows one board in a page, a terminal, a GTK window and a GPUI window at once, the
+same through the relay: a change in any of them is in the others.
 
 1. `just example kanban`, then open the page with `?sync=relay`. The address gets a `&doc=automerge:…`.
 2. `just tui kanban --sync relay --doc automerge:…`, with that document.
 3. `just gtk kanban --sync relay --doc automerge:…`, with it too (Node 26.7 or later).
+4. `just gpui kanban --sync relay --doc automerge:…`, with it too (once `cd gpui && npm install`).
+
+The GPUI window's shell runs no WebAssembly, so no Automerge: the process that starts it holds
+the document, and the window's host is kept the same as that one over a socket of the machine
+(`examples/sync/pipe.js`).
 
 What each shares is `examples/kanban/kanban.js`: the components, their state and messages,
 what each composer types into and commits with, and what a drop on a list says. What each
-has of its own is its views (`web-views.js`, `tui-views.js`, `gtk-views.js`) and how it starts
-(`main.js` with `index.html`, `tui.js`, `gtk.js`). `node examples/kanban/lines.js` counts them.
+has of its own is its views (`web-views.js`, `tui-views.js`, `gtk-views.js`, `gpui-views.js`)
+and how it starts (`main.js` with `index.html`, `tui.js`, `gtk.js`, `gpui.js` with `gpui-app.js`). `node examples/kanban/lines.js` counts them.
 Sync is none of them: it is `examples/sync`, the same for every example.
 
 What is being typed or dragged is not synced, and what belongs to one person (a tab, a filter,

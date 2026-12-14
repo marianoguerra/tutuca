@@ -12,6 +12,7 @@ export const PARTS = [
 	{ name: "web", files: ["web-views.js", "main.js", "index.html"], what: "DOM views, page" },
 	{ name: "terminal", files: ["tui-views.js", "tui.js"], what: "terminal views, start" },
 	{ name: "gtk", files: ["gtk-views.js", "gtk.js"], what: "GTK views, window" },
+	{ name: "gpui", files: ["gpui-views.js", "gpui-app.js", "gpui.js"], what: "GPUI views, window" },
 ];
 
 // Lines of a file: all of them, and those that are code.
@@ -55,5 +56,5 @@ for (const way of ways) {
 }
 const everything = counted.reduce((sum, part) => sum + part.code, 0);
 console.log(
-	`all three  ${pad(everything, 4)} lines of code, ${shared.code} of them written once (${percent(shared.code, everything)})`,
+	`all of them ${pad(everything, 4)} lines of code, ${shared.code} of them written once (${percent(shared.code, everything)})`,
 );

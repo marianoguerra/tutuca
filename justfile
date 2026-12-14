@@ -57,6 +57,10 @@ tui name="app" *args: dist
 gtk name="kanban" *args: dist
     node examples/{{name}}/gtk.js {{args}}
 
+# Run an example in a GPUI window, in gpui-shell (downloaded the first time): `just gpui counters`, `just gpui kanban --sync relay --doc automerge:…`, or `just gpui counters check --print-spec` to render it once with no window. Needs gpui/'s dependencies (`cd gpui && npm install`).
+gpui name="kanban" *args: dist
+    node examples/{{name}}/gpui.js {{args}}
+
 # Bundle what each file of entries/ exports into dist/ (gitignored), each with a .min.js and the chunks they share in dist/chunks/: the README's Bundles table says what each is for.
 dist:
     npm run dist

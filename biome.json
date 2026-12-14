@@ -43,12 +43,28 @@
 	},
 	"overrides": [
 		{
-			"includes": ["gtk/**/*.js", "examples/*/gtk.js"],
+			"includes": [
+				"gtk/**/*.js",
+				"examples/*/gtk.js",
+				"gpui/**/*.js",
+				"examples/*/gpui.js",
+				"examples/sync/gpui-app.js"
+			],
 			"linter": {
 				"rules": {
 					"correctness": {
 						"noNodejsModules": "off",
 						"noUndeclaredDependencies": "off"
+					}
+				}
+			}
+		},
+		{
+			"includes": ["gpui/src/shell.js", "gpui/src/backend-shell.js", "examples/sync/gpui-app.js"],
+			"linter": {
+				"rules": {
+					"correctness": {
+						"noUnresolvedImports": "off"
 					}
 				}
 			}
