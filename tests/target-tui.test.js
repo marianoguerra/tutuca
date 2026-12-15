@@ -1,14 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ComponentType } from "../src/component.js";
-import { DropHalf } from "../src/extra/event-args.js";
+import { DropAmong, DropHalf } from "../src/extra/event-args.js";
 import { EventArg } from "../src/message.js";
 import { Element, pathAt } from "../src/node.js";
 import { component } from "../src/porcelain/component.js";
 import { Schema } from "../src/porcelain/schema.js";
 import { tui } from "../src/porcelain/tags.js";
 import { ArrayType, BooleanType, StringType } from "../src/schema.js";
-import { Drag } from "../src/target/drag.js";
 import {
 	attachTerminal,
 	eventsOf,
@@ -23,7 +22,7 @@ import {
 	TuiTarget,
 	Wheel,
 } from "../src/target/tui.js";
-import { RenderEach } from "../src/target.js";
+import { Drag, RenderEach } from "../src/target.js";
 import { Each, Field, If, Local, On, Send } from "../src/view.js";
 
 const { box, text, button, checkbox, input } = tui.tags;
@@ -807,6 +806,28 @@ test("an event's arguments are resolved with the laid node reacting", () => {
 		{},
 		{ rows: 10 },
 	);
+	target.mouseDown(0, 0);
+	target.mouseMove(0, 5);
+	target.mouseUp(0, 5);
+	assert.deepEqual(
+		arrived.map(({ name, at }) => [name, at]),
+		[["dropped", 2]],
+	);
+});
+
+test("DropAmong: the nodes of a dragtype in the reacting one, where they are on the screen", () => {
+	const { target, arrived } = show(
+		box(
+			{ on: { drop: new Send("dropped", { at: new DropAmong("item") }) } },
+			box({ draggable: true, dragtype: "item", height: 2 }, "a"),
+			box({ dragtype: "other", height: 2 }, "x"),
+			box({ dragtype: "item", height: 2 }, "b"),
+			box({ dragtype: "item", height: 2 }, "c"),
+		),
+		{},
+		{ rows: 10 },
+	);
+	// Let go on the second row of b: past its middle, and before c's.
 	target.mouseDown(0, 0);
 	target.mouseMove(0, 5);
 	target.mouseUp(0, 5);

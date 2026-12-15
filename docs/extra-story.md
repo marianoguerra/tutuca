@@ -1,7 +1,7 @@
 # extra/story
 
 Where something starts, what is done to it and what holds of it, as data: run in a test.
-Imports `message`, `node`, `path`, `record`, `target/drag`, `util/find`, `extra/driver`,
+Imports `message`, `node`, `path`, `record`, `target`, `util/find`, `extra/driver`,
 `extra/environment`, `extra/host`, `extra/schema`, `extra/sync-plain` and
 `extra/vocabulary`.
 

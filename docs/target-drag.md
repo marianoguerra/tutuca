@@ -1,7 +1,7 @@
 # target/drag
 
-Drag and drop: what is being dragged, and where it may be dropped. Imports nothing: the DOM it
-works on is given: a container, and the three things only whoever owns it can say.
+Drag and drop on a page: where something may be dropped. Imports nothing: the DOM it works on
+is given: a container, and the three things only whoever owns it can say.
 
 What can be dragged is an element with `draggable="true"`; its `data-dragtype` says what kind
 of thing it is. Where it can be dropped is an element that reacts to `drop`. All along the
@@ -9,14 +9,13 @@ drag, from the moment something is picked up to the moment it is let go, the bro
 whether a drop may happen where the pointer is: the tracker answers yes over such an element,
 and marks it.
 
-- **`Drag(path, type, value)`**: something being dragged. `path` is where it was shown, `type`
-  what its element says it is (`data-dragtype`, null without one), `value` what was at the path
-  when the drag started.
-- **`DragTracker(container, { pathOf, valueAt, dropElementOf })`**: keeps the `Drag` from
+- What is being dragged is a **`Drag(path, type, value)`**, `target`'s: every target that drags
+  makes one. Here `type` is what the element says it is (`data-dragtype`, null without one).
+- **`DragTracker(container, { pathOf, dragOf, dropElementOf })`**: keeps the `Drag` from
   `dragstart` to `dragend`, in `tracker.drag` (null when nothing of the container's is being
   dragged). The three functions are what only the owner of the DOM can say:
   - `pathOf(domElement)`: the path of where an element is shown.
-  - `valueAt(path)`: what is there now.
+  - `dragOf(path, dragtype)`: the `Drag` of what is there now (`target.dragOf`).
   - `dropElementOf(domNode)`: the nearest element, from a node up, that reacts to `drop`; null
     when none does.
 - `tracker.before(domEvent)` and `tracker.after(domEvent)`: to call with every drag event,

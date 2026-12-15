@@ -1,7 +1,7 @@
 // Types of modules this one doesn't use: a type import runs nothing.
 import type { MessageNames } from "./component.js";
 import type { Message } from "./message.js";
-import { PathNode, type TreeNode } from "./node.js";
+import { Element, PathNode, Text, type TreeNode } from "./node.js";
 import type { AbstractPath, Needs, Path, PathStep } from "./path.js";
 import { type ProvidedValues } from "./provide.js";
 import { type AnyInstance, type AnyRecordSpec, type InstanceOf } from "./record.js";
@@ -50,6 +50,15 @@ export declare class TreeCache {
 		evaluate: (inherited: Inherited) => TreeNode,
 	): TreeNode;
 }
+// What is being dragged: the component at a path, as it was shown, and as what.
+export declare class Drag<P = unknown> {
+	readonly path: P;
+	readonly type: string | null;
+	readonly value: unknown;
+	constructor(path: P, type: string | null, value: unknown);
+}
+// The attrs a target reads itself, and shows as no property of what it makes.
+export declare const TARGET_ATTRS: Set<string>;
 export declare class Target {
 	name: string;
 	// The namespace of the elements its views are made of: null for HTML's. Whoever writes
@@ -78,7 +87,37 @@ export declare class Target {
 	render(root: AnyInstance): void;
 	emit(path: Path, message: Message): void;
 	display(_tree: TreeNode): void;
+	// What is dragged when an element of the component at a path is.
+	dragOf(path: Path, dragtype?: string | null): Drag<Path>;
+	// Stops listening to what it shows.
+	detach(): void;
 }
+// What join needs of a host.
+export interface JoinedHost {
+	readonly root: unknown;
+	arrive(path: Path, message: Message): unknown;
+	afterTurn(callback: (root: AnyInstance) => void): () => void;
+	stop(): void;
+}
+// Joins a host and a target, as every app does. Gives `stop()`.
+export declare const join: (host: JoinedHost, target: Target) => () => void;
+// One element or text of a tree, as a target shows it.
+export declare class TreeItem<N extends Element | Text = Element | Text> {
+	node: N;
+	path: Path;
+	identity: string | null;
+	id: string;
+	constructor(node: N, path: Path, identity: string | null, id: string);
+}
+// The elements and texts of a tree's nodes, in order, with the components among them unwrapped.
+export declare const itemsOf: (
+	nodes: readonly TreeNode[],
+	path?: Path,
+	id?: string,
+	identity?: string | null,
+) => TreeItem[];
+// The element of a tree that takes the focus: the first whose `focused` attr is true, or null.
+export declare const focusedIn: (nodes: readonly TreeNode[]) => Element | null;
 // A value and the steps to it from `it`: what a `Render` shows, and where it is.
 export interface Placed {
 	value: unknown;

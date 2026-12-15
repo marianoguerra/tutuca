@@ -758,7 +758,7 @@ In reading order.
 | [`ask`](docs/ask.md) | `Ask`, `Answer`, `AnswerHandler` | none |
 | [`component`](docs/component.md) | `ComponentSpec`, `query`, `canQuery`, `ComponentType`, `AnyComponentType`, `ComponentScope`, `isComponent` | `record`, `schema`, `scope`, `ask` |
 | [`provide`](docs/provide.md) | `ProvidedStep`, `Provided`, `providedAlong`, `providedAt` | `component`, `path`, `record`, `view` |
-| [`target`](docs/target.md) | `Target`, `TreeCache`, `TargetViewContext`, `Inherited`, `Render`, `RenderEach`, `RenderItem`, `PushView` | `view`, `node`, `record`, `provide` |
+| [`target`](docs/target.md) | `Target`, `TreeCache`, `TargetViewContext`, `Inherited`, `Render`, `RenderEach`, `RenderItem`, `PushView`; what every target shares: `join`, `itemsOf` and `TreeItem`, `focusedIn`, `Drag`, `TARGET_ATTRS` | `view`, `node`, `path`, `record`, `provide` |
 | [`deliver`](docs/deliver.md) | `deliverMessage`, `deliverAnswer`, `Delivery`, `componentPathAt`, `Address` | `component`, `record` |
 | [`state`](docs/state.md) | `State` | none |
 | [`task-group`](docs/task-group.md) | `TaskGroup`, `TaskGroups`, `Watcher` | none |
@@ -771,10 +771,10 @@ In reading order.
 | Module | What it is | Imports |
 |---|---|---|
 | [`target/vdom`](docs/target-vdom.md) | a virtual DOM: `VText`, `VComment`, `VElement`, `VFragment`; `mount`, `morph` | none |
-| [`target/drag`](docs/target-drag.md) | a drag: `Drag`, `DragTracker` | none |
+| [`target/drag`](docs/target-drag.md) | a drag on a page: `DragTracker`, `DRAG_EVENTS`, `DROP_EVENTS` | none |
 | [`target/dom`](docs/target-dom.md) | `DomTarget`: a page, through the two above. `DomEventContext`, `Lowering`, `pathOfDomNode` | `target`, `node`, `path`, `message`, `provide`, `target/vdom`, `target/drag` |
 | [`target/cells`](docs/target-cells.md) | text as a terminal shows it: `graphemesOf`, `widthOf`, `fit`, `cut`, `wrap` | none |
-| [`target/tui`](docs/target-tui.md) | `TuiTarget`: a terminal. `TuiEventContext`, `Laid` and its subclasses, `Screen`, `Region`, `Style`; `Mouse` and its subclasses, `eventsOf`, `attachTerminal` | `target`, `node`, `path`, `message`, `target/cells`, `target/drag` |
+| [`target/tui`](docs/target-tui.md) | `TuiTarget`: a terminal. `TuiEventContext`, `Laid` and its subclasses, `Screen`, `Region`, `Style`; `Mouse` and its subclasses, `eventsOf`, `attachTerminal` | `target`, `node`, `path`, `message`, `target/cells` |
 | [`target/md`](docs/target-md.md) | `MdTarget`: markdown. A tree of mdast nodes (`toMdast`), printed as text (`toMarkdown`); `MdKind` and its subclasses, `MdLowering`, `MdPrinter`, `MdError` | `target`, `node` |
 
 ### Utilities
@@ -843,7 +843,7 @@ In reading order.
 | [`extra/vocabulary`](docs/extra-vocabulary.md) | `Vocabulary`, `Kind`: classes said once (a name, the type of each field) go to plain data and back, and to a component that shows and edits them and back. `isA`, `listOf`, `orNull`, `DATA` | `component`, `record`, `extra/component`, `extra/schema`, `extra/sync-plain` |
 | [`extra/environment`](docs/extra-environment.md) | `Memory`, `Tree`, `Dom`, `Browser`: what a run is shown on, as one level; `LEVELS`, `reaches` | none |
 | [`extra/driver`](docs/extra-driver.md) | `Driver`: a host and what it is given, joined for a test. Nothing runs later, time passes when told, asks are held until answered, events are fired through the tree, and what goes wrong is kept. `signature()` tells its state from another. `DrivenHost`, `HeldAskTask`, `nameOfAsk` | `message`, `node`, `path`, `record`, `tasks`, `extra/component`, `extra/checks`, `extra/environment`, `extra/host`, `extra/lint`, `extra/seeded` |
-| [`extra/story`](docs/extra-story.md) | `Story`, `Book`, `Names`, `Run`, `Session`, `ActResult`: where something starts, what is done to it and what holds of it, as data. Actions (`Sends`, `Applies`, `Fires`, `Answers`, `Elapses`), claims (`Shows`, `ShowsNo`, `Has`, `Queries`, `Holds`, `Changes`, `Receives`, `Asks`, `Arrives`) and rules over a run (`Always`, `Never`, `LeadsTo`, `OnlyAfter`, `CanAlways`, `Agrees`, `Handled`, `EndsClean`) | `message`, `node`, `path`, `record`, `target/drag`, `util/find`, `extra/driver`, `extra/environment`, `extra/host`, `extra/schema`, `extra/sync-plain`, `extra/vocabulary` |
+| [`extra/story`](docs/extra-story.md) | `Story`, `Book`, `Names`, `Run`, `Session`, `ActResult`: where something starts, what is done to it and what holds of it, as data. Actions (`Sends`, `Applies`, `Fires`, `Answers`, `Elapses`), claims (`Shows`, `ShowsNo`, `Has`, `Queries`, `Holds`, `Changes`, `Receives`, `Asks`, `Arrives`) and rules over a run (`Always`, `Never`, `LeadsTo`, `OnlyAfter`, `CanAlways`, `Agrees`, `Handled`, `EndsClean`) | `message`, `node`, `path`, `record`, `target`, `util/find`, `extra/driver`, `extra/environment`, `extra/host`, `extra/schema`, `extra/sync-plain`, `extra/vocabulary` |
 | [`extra/moves`](docs/extra-moves.md) | What can be done next from where a driver is, chosen with choices: `Messages`, `Events` (on what is shown), `Answering`, `Time`, `Weighted`, `When`, `NamedMove`; `movesAt`, `componentPaths` | `message`, `node`, `path`, `record`, `util/find`, `extra/describe`, `extra/schema`, `extra/story`, `extra/vocabulary` |
 | [`extra/explore`](docs/extra-explore.md) | `check(book)` and `Explorer`: a book's rules tried on runs nobody wrote, at random (the first failure made simple), every way (the nearest failure first) and from anywhere; `Exploration`, `Coverage`, `Report`, `VOCABULARY` | `record`, `extra/choice`, `extra/environment`, `extra/host`, `extra/moves`, `extra/schema`, `extra/story`, `extra/values`, `extra/vocabulary` |
 
@@ -868,8 +868,8 @@ No porcelain name collides with a module's or an extra's.
 | [`porcelain/component`](docs/porcelain-component.md) | `component(declaration).make(written)`: what a component is (`Declaration`: its model, the messages it takes and notifies with, its queries' types, what it uses), then how it does it (functions as handlers, answers by name, plain loops, its views beside it); `declarationOf`, `defineViews`, `viewsOf` | `ask`, `loop`, `path`, `schema`, `extra/component`, `extra/interface`, `extra/schema`, `extra/uses`, `porcelain/message`, `porcelain/uses`, `porcelain/path`, `porcelain/tags`, `porcelain/view` |
 | [`porcelain/path`](docs/porcelain-path.md) | `path`, `abstractPath`, `index`, `key`, `selectedItem` | `path` |
 | [`porcelain/schema`](docs/porcelain-schema.md) | `Schema`: `Schema.String`, `Schema.Array(of)`, `Schema.Int.check(Schema.isGreaterThan(0))`, `Schema.Component("Name")`, ... | `extra/schema`, `extra/component`, `extra/interface` |
-| [`porcelain/app`](docs/porcelain-app.md) | `app`: a host and a DOM target, joined, with both caches on unless `cache: false`, and `stop()`; `answer(ask, handler)`: who answers an ask, said in the scope the root was made in | `ask`, `record`, `target/dom`, `extra/host`, `extra/tree-cache`, `extra/lowering`, `porcelain/component` |
-| [`porcelain/story`](docs/porcelain-story.md) | `story`, `book`, `start`; `byRole`, `byLabel`, `byText`, ..., `within`, `nth`; `sends`, `clicks`, `types`, `presses`, `checks`, `answers(ask).ok(value)`, `shows`, `has`, `holds`, `receives`, ...; `always`, `never`, `leadsTo`, `onlyAfter`, `canAlways`, `agrees`; `anyMessage`, `anyEvent`, `weighted`, `when`; `sourceOf` | `message`, `path`, `target/drag`, `util/find`, `extra/story`, `extra/moves` |
+| [`porcelain/app`](docs/porcelain-app.md) | `app`: a host and a DOM target, joined, with both caches on unless `cache: false`, and `stop()`; `answer(ask, handler)`: who answers an ask, said in the scope the root was made in | `ask`, `record`, `target`, `target/dom`, `extra/host`, `extra/tree-cache`, `extra/lowering`, `porcelain/component` |
+| [`porcelain/story`](docs/porcelain-story.md) | `story`, `book`, `start`; `byRole`, `byLabel`, `byText`, ..., `within`, `nth`; `sends`, `clicks`, `types`, `presses`, `checks`, `answers(ask).ok(value)`, `shows`, `has`, `holds`, `receives`, ...; `always`, `never`, `leadsTo`, `onlyAfter`, `canAlways`, `agrees`; `anyMessage`, `anyEvent`, `weighted`, `when`; `sourceOf` | `message`, `path`, `target`, `util/find`, `extra/story`, `extra/moves` |
 
 ### Playground
 

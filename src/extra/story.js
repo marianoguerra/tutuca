@@ -7,7 +7,7 @@ import { Message } from "../message.js";
 import { textOf } from "../node.js";
 import { EntryStep, FieldStep, IndexStep, KeyStep, Path } from "../path.js";
 import { infoOf } from "../record.js";
-import { Drag } from "../target/drag.js";
+import { Drag } from "../target.js";
 import {
 	ByAttr,
 	ByLabel,

@@ -5,6 +5,7 @@ import { JSDOM } from "jsdom";
 import {
 	Capture,
 	CapturingMessage,
+	DropAmong,
 	DropHalf,
 	DropIndex,
 	EventProperty,
@@ -13,7 +14,7 @@ import {
 import { AbstractMessage, EventArg } from "../src/message.js";
 import { component } from "../src/porcelain/component.js";
 import { html, svg } from "../src/porcelain/tags.js";
-import { DomTarget } from "../src/target/dom.js";
+import { DomEventContext, DomTarget } from "../src/target/dom.js";
 import { On, Send, ViewContext } from "../src/view.js";
 
 const boxAt = (left, top, width, height) => ({
@@ -161,4 +162,50 @@ test("DropHalf: the half of the reacting element the pointer is in", () => {
 	assert.equal(at("x", { x: 150, y: 130 }), "after");
 	assert.equal(at("y", null), "before");
 	assert.equal(new DropHalf().resolve({ event: {} }), "before");
+});
+
+test("DropAmong: how many of a dragtype's boxes, as the target says them, are before the pointer", () => {
+	const bounds = [
+		{ left: 0, top: 0, width: 100, height: 20 },
+		{ left: 0, top: 20, width: 100, height: 20 },
+		{ left: 0, top: 40, width: 100, height: 20 },
+	];
+	const asked = [];
+	const at = (pointer, axis = "y") =>
+		new DropAmong("card", axis).resolve({
+			event: { pointer },
+			boundsOf: (dragtype) => {
+				asked.push(dragtype);
+				return bounds;
+			},
+		});
+	assert.equal(at({ x: 0, y: 5 }), 0);
+	assert.equal(at({ x: 0, y: 25 }), 1);
+	assert.equal(at({ x: 0, y: 55 }), 3);
+	assert.equal(at({ x: 60, y: 0 }, "x"), 3);
+	// No pointer: after all of them. A context that says nowhere: none.
+	assert.equal(at(null), 3);
+	assert.deepEqual([...new Set(asked)], ["card"]);
+	assert.equal(new DropAmong("card").resolve({ event: { pointer: { x: 0, y: 5 } } }), 0);
+});
+
+test("DropAmong on a page: the elements of that data-dragtype in the reacting one", () => {
+	const { document } = new JSDOM(
+		`<ul><li data-dragtype="card">a</li><li data-dragtype="list">x</li><li data-dragtype="card">b</li></ul>`,
+	).window;
+	const ul = document.querySelector("ul");
+	const tops = { a: 0, x: 20, b: 40 };
+	for (const li of ul.children)
+		li.getBoundingClientRect = () => ({
+			left: 0,
+			top: tops[li.textContent],
+			width: 10,
+			height: 20,
+		});
+	const context = new DomEventContext({ pointer: { x: 0, y: 45 } }, {}, ul);
+	assert.deepEqual(
+		context.boundsOf("card").map((rect) => rect.top),
+		[0, 40],
+	);
+	assert.equal(new DropAmong("card").resolve(context), 1);
 });

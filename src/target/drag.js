@@ -3,20 +3,13 @@ export const DROP_EVENTS = ["dragenter", "dragover", "dragleave", "drop"];
 // Every event a drag makes: what to listen to once something reacts to `drop`.
 export const DRAG_EVENTS = ["dragstart", "dragend", ...DROP_EVENTS];
 
-export class Drag {
-	constructor(path, type, value) {
-		this.path = path;
-		this.type = type;
-		this.value = value;
-		Object.freeze(this);
-	}
-}
-
 export class DragTracker {
-	constructor(container, { pathOf, valueAt, dropElementOf }) {
+	// pathOf(element): the path of the component an element is in; dragOf(path, dragtype): the
+	// Drag of it (the target's); dropElementOf(node): the element around a node that takes a drop.
+	constructor(container, { pathOf, dragOf, dropElementOf }) {
 		this.container = container;
 		this.pathOf = pathOf;
-		this.valueAt = valueAt;
+		this.dragOf = dragOf;
 		this.dropElementOf = dropElementOf;
 		this.drag = null; // The Drag under way; null when nothing of the container's is being dragged.
 		this.dragged = null;
@@ -39,8 +32,7 @@ export class DragTracker {
 		const dragged = domEvent.target.closest?.('[draggable="true"]') ?? null;
 		if (dragged === null || !this.container.contains(dragged)) return;
 		this.end();
-		const path = this.pathOf(dragged);
-		this.drag = new Drag(path, dragged.getAttribute("data-dragtype"), this.valueAt(path));
+		this.drag = this.dragOf(this.pathOf(dragged), dragged.getAttribute("data-dragtype"));
 		this.dragged = dragged;
 		dragged.setAttribute("data-dragging", "");
 		if (domEvent.dataTransfer) {

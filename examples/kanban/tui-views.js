@@ -1,9 +1,8 @@
 // The board in a terminal: the components of ./kanban.js, with views for a terminal target.
 // Nothing here is the DOM's, and nothing in the components changed.
 //
-// A drop lands on a list, as on the page. Where among its cards is read there from the page
-// (dropIndex) and here from the screen (DropAmong, below): how many of the list's cards have
-// their middle above the pointer. A list is dragged by its header, onto the half of another it
+// A drop lands on a list, as on the page: where among its cards is read from where this target
+// laid them out, as the page reads it from the page. A list is dragged by its header, onto the half of another it
 // is to go to, as there. A card is edited with Enter on its title, or a click.
 import { $if, call, eventValue, field, on, renderEach, send, tui } from "../../dist/tutuca.tui.js";
 import { boardSpec, COMPOSERS, cardSpec, dropOnList, LABELS, listSpec } from "./kanban.js";
@@ -50,24 +49,6 @@ const composerButtons = (label, { commit, value, cancel }) =>
 		button({ on: click(commit, { text: field(value) }) }, label),
 		button({ on: click(cancel) }, "×"),
 	);
-
-// Where among the nodes of a dragtype in the reacting node the pointer is: how many of them
-// have their middle above it. All of them without a pointer. What `dropIndex` is on a page,
-// read from what the terminal's target laid out (its event context's `laid`).
-export class DropAmong {
-	constructor(dragtype) {
-		this.dragtype = dragtype;
-	}
-	resolve(context) {
-		const { pointer, rect } = context.event;
-		const items = context.laid.all().filter((node) => node.attrs.dragtype === this.dragtype);
-		if (pointer === null || pointer === undefined) return items.length;
-		// From a row of the layout to one of the screen: the reacting node is at both.
-		const shift = rect.top - context.laid.y;
-		// The pointer is on a cell, whose middle is half a row down.
-		return items.filter((item) => item.y + shift + item.height / 2 < pointer.y + 0.5).length;
-	}
-}
 
 export const defineKanbanTuiViews = (target) => {
 	target.define(cardSpec, {
@@ -125,7 +106,7 @@ export const defineKanbanTuiViews = (target) => {
 				border: true,
 				width: LIST_WIDTH,
 				on: {
-					drop: dropOnList(new DropAmong("card")),
+					drop: dropOnList(),
 				},
 			},
 			row(

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 // biome-ignore lint/correctness/noUnresolvedImports: jsdom uses conditional exports that Node resolves.
 import { JSDOM } from "jsdom";
-import { DRAG_EVENTS, DROP_EVENTS, Drag, DragTracker } from "../src/target/drag.js";
+import { DRAG_EVENTS, DROP_EVENTS, DragTracker } from "../src/target/drag.js";
+import { Drag } from "../src/target.js";
 
 // A list whose items can be dragged, and one place to drop them. Paths are the items' ids
 // here: the tracker only passes them on.
@@ -18,7 +19,7 @@ const makePage = () => {
 	const container = document.getElementById("app");
 	const tracker = new DragTracker(container, {
 		pathOf: (domElement) => domElement.id,
-		valueAt: (path) => `value of ${path}`,
+		dragOf: (path, dragtype) => new Drag(path, dragtype ?? null, `value of ${path}`),
 		dropElementOf: (domNode) => domNode.closest?.("#bin") ?? null,
 	});
 	const fire = (id, type, init = {}) => {

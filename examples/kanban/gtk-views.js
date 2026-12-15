@@ -8,7 +8,6 @@
 // onto the half of another it is to go to: the same messages as the page's drags.
 import { $if, call, eventValue, field, renderEach, send } from "../../dist/tutuca.full.js";
 import { gtk } from "../../gtk/src/dialect.js";
-import { dropAmong } from "../../gtk/src/event-args.js";
 import { boardSpec, COMPOSERS, cardSpec, dropOnList, LABELS, listSpec } from "./kanban.js";
 
 const {
@@ -113,7 +112,7 @@ export const defineKanbanGtkViews = (target) => {
 				valign: "start",
 				spacing: 12,
 				on: {
-					drop: dropOnList(dropAmong("card")),
+					drop: dropOnList(),
 				},
 			},
 			GtkBox(

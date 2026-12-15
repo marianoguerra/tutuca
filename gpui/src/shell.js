@@ -3,14 +3,14 @@
 //   export default gpuiApp({ root: makeRoot(), views: defineGpuiViews });
 // It loads only in the shell: bin/app.js bundles an entry for it.
 import { View } from "gpui-kit";
-import { Host } from "tutuca";
+import { Host, join } from "tutuca";
 import { guarded, ShellBackend } from "./backend-shell.js";
 import { GpuiTarget } from "./target.js";
 
 // root: the root, or a host of it; or a promise of either, or a function that is given the
 // context of a task of the shell's and gives one (a root that is kept elsewhere is waited
-// for: nothing is shown until it comes). onStart({ target, host, cx }) is called once they
-// are joined.
+// for: nothing is shown until it comes). onStart({ target, host, cx, stop }) is called once
+// they are joined; `stop()` parts them, and stops the host.
 export const gpuiApp = ({ root, views, modules = undefined, onStart = null }) =>
 	class TutucaApp extends View {
 		// State is set here and not in fields: the shell's View calls init from its constructor.
@@ -44,13 +44,11 @@ export const gpuiApp = ({ root, views, modules = undefined, onStart = null }) =>
 				given instanceof Host
 					? given
 					: new Host(given, { requestTurn: (run) => queueMicrotask(() => guarded(run)) });
-			target.onMessage = (path, message) => host.arrive(path, message);
-			host.afterTurn((shown) => target.render(shown));
-			target.render(host.root);
+			const stop = join(host, target);
 			isShown = true;
 			this.target = target;
 			this.host = host;
-			onStart?.({ target, host, cx });
+			onStart?.({ target, host, cx, stop });
 		}
 		render(cx) {
 			this.backend.theme = cx.theme();

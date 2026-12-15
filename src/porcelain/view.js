@@ -1,4 +1,11 @@
-import { Capture, DropHalf, DropIndex, EventProperty, SvgPoint } from "../extra/event-args.js";
+import {
+	Capture,
+	DropAmong,
+	DropHalf,
+	DropIndex,
+	EventProperty,
+	SvgPoint,
+} from "../extra/event-args.js";
 import { DroppedFiles, TargetFiles } from "../extra/files.js";
 import { MessageUse, ProvidedUse } from "../extra/uses.js";
 import { EventArg } from "../message.js";
@@ -46,6 +53,7 @@ export const eventDrag = () => new EventArg("drag");
 export const eventProperty = (name) => new EventProperty(name);
 export const dropHalf = (axis = "y") => new DropHalf(axis);
 export const dropIndex = (selector, axis = "y") => new DropIndex(selector, axis);
+export const dropAmong = (dragtype, axis = "y") => new DropAmong(dragtype, axis);
 export const svgPoint = () => new SvgPoint();
 export const targetFiles = () => new TargetFiles();
 export const droppedFiles = () => new DroppedFiles();

@@ -118,5 +118,7 @@ read) calls it too.
 - A lint of views against what the shell has (as `gtk/src/lint.js` against `gtk-manifest.json`):
   an unknown method is an error as the view is described, in the shell. `gpui-shell types`
   writes what a manifest would be made of.
-- `focused`: the shell focuses through handles a view keeps, which the target doesn't make.
+- `focused`: read (core's `focusedIn` finds it) and shown as nothing. The shell focuses through
+  a handle a view keeps (`cx.focus_handle()`, `track_focus`), and an `Input`, where `focused` is
+  most wanted, makes its own and takes none.
 - The native checks give an event to what the render described; they don't move a pointer.

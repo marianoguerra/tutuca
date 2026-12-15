@@ -2,7 +2,7 @@
 
 The terminal target: a tree shown as text in a grid of cells, with keys and a mouse.
 Imports `target`, `node`, `path` and `message`; `target/cells` for what a character takes on
-the screen, and `target/drag` for what is being dragged.
+the screen.
 
 It is the second target, there to hold the first to its word. Nothing in it is the DOM's, and
 nothing in `component`, `view`, `host` or `tasks` knows it is there: a component is shown in a
@@ -192,12 +192,12 @@ What can have it is a button, a checkbox, an input, or anything `focusable`. In 
 - `send(node, type, data)` is how an event from a node becomes a message at a path: the element
   that reacts is the nearest one, from the node up, with a reaction that takes the event. It
   returns that reaction, or null when nothing reacts. What the message reads of the event is
-  `data`, the node's `eventData()`, `drag` (the `Drag` under way, or null), `pointer` (the cell
-  of a drop, or null) and `rect` (where the reacting node is on the screen): so `DropHalf`, of
-  `extra/event-args`, is the same here as on a page. It is resolved in a `TuiEventContext`, an
-  `EventContext` that holds the reacting node too (`laid`), for an argument that reads what the
-  data leaves out: where among the nodes in it something was dropped
-  (`examples/kanban/tui-views.js`'s `DropAmong`).
+  `data`, the node's `eventData()`, `drag` (the `Drag` under way, or null), `pointer` (the middle
+  of the cell of a drop, `{ x: column + 0.5, y: row + 0.5 }`, or null) and `rect` (where the reacting node is on the screen), over `message`'s
+  `eventData` defaults: so `DropHalf`, of `extra/event-args`, is the same here as on a page. It
+  is resolved in a `TuiEventContext`, an `EventContext` that holds the reacting node too
+  (`laid`), for an argument that reads what the data leaves out, and says where the nodes in it
+  of a dragtype are on the screen (`boundsOf(dragtype)`): what `DropAmong` counts.
 - `senderOf(node)` is the `send(type, data)` a node is given for what it does with a key or a
   click; `settle(node)` is what comes after, and shows a caret that moved when no display came
   of it.
@@ -323,12 +323,10 @@ const detach = attachTerminal(target, process.stdin, process.stdout, () => {
 	detach();
 	process.exit(0);
 });
-target.render(host.root);
-host.afterTurn((root) => target.render(root));
-target.onMessage = (path, message) => host.arrive(path, message);
+join(host, target);
 ```
 
-The last three lines are the ones that join a `DomTarget` to a host.
+The last line is the one that joins a `DomTarget` to a host (`target`'s `join`).
 
 ## Examples
 

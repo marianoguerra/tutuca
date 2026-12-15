@@ -30,7 +30,7 @@ const ALLOWED = {
 	component: ["record", "schema", "scope", "ask"],
 	// A tree of components, on a target.
 	provide: ["component", "path", "record", "view"],
-	target: ["node", "provide", "view", "record"],
+	target: ["node", "path", "provide", "view", "record"],
 	// A message changes the root.
 	deliver: ["component", "record"],
 	// Running: messages in turns, and what a handler asks for.
@@ -43,9 +43,9 @@ const ALLOWED = {
 	"target/vdom": [],
 	"target/drag": [],
 	"target/dom": ["target", "node", "path", "message", "provide", "target/vdom", "target/drag"],
-	// The terminal's: the cells it writes in, and a drag as the page's target has one.
+	// The terminal's: the cells it writes in.
 	"target/cells": [],
-	"target/tui": ["target", "node", "path", "message", "target/cells", "target/drag"],
+	"target/tui": ["target", "node", "path", "message", "target/cells"],
 	// Markdown's: an mdast tree, and its text.
 	"target/md": ["target", "node"],
 	// Utilities, in src/util/: what is built on the modules rather than being one of them.
@@ -161,7 +161,7 @@ const ALLOWED = {
 		"node",
 		"path",
 		"record",
-		"target/drag",
+		"target",
 		"util/find",
 		"extra/driver",
 		"extra/environment",
@@ -236,13 +236,14 @@ const ALLOWED = {
 	"porcelain/app": [
 		"ask",
 		"record",
+		"target",
 		"target/dom",
 		"extra/host",
 		"extra/tree-cache",
 		"extra/lowering",
 		"porcelain/component",
 	],
-	"porcelain/story": ["message", "path", "target/drag", "util/find", "extra/story", "extra/moves"],
+	"porcelain/story": ["message", "path", "target", "util/find", "extra/story", "extra/moves"],
 	// The bench, in src/bench/: components that host an example live, with what is known of it
 	// around it. It and the playground are the layers written as apps, so what is after
 	// porcelain may import them.

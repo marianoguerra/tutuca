@@ -10,12 +10,14 @@
 // and ./gtk.js.
 //
 // A drop lands on a list, wherever in it: the list reads where among its cards it landed
-// (dropIndex) and which half of itself (dropHalf), and says so upwards. What moves is the
+// (dropAmong, which each target answers from where it showed them) and which half of itself
+// (dropHalf), and says so upwards. What moves is the
 // board's to decide, by what was dragged: a card, from its list to this one, or a list.
 import {
 	apply,
 	ComponentScope,
 	component,
+	dropAmong,
 	dropHalf,
 	eventDrag,
 	message,
@@ -295,8 +297,9 @@ export const COMPOSERS = {
 	addList: { value: "newListTitle", type: "typeList", commit: "addList", cancel: "cancelAddList" },
 };
 // A drop on a list: what was dragged, on which half of the list (lists are side by side), and
-// `at`, where among its cards, as the view's target reads it.
-export const dropOnList = (at) => send("dropped", { drag: eventDrag(), at, half: dropHalf("x") });
+// `at`, where among its cards: as the target says where they are, unless a view says otherwise.
+export const dropOnList = (at = dropAmong("card")) =>
+	send("dropped", { drag: eventDrag(), at, half: dropHalf("x") });
 // What a board is kept under, wherever it runs: a page, a terminal and a window on the same
 // document (examples/sync) are the same board.
 export const KANBAN_KEY = "tutuca-kanban";

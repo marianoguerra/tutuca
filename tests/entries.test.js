@@ -64,11 +64,11 @@ const TEST = [
 ];
 // What is of use only with the DOM's target, which it imports.
 const OF_THE_DOM = ["src/extra/lowering.js", "src/porcelain/app.js"];
+// What the DOM's target stands on, and the full exports with it: a drag on a page.
+const DRAG = "src/target/drag.js";
 // What an app runs with: every other module of the folders. A later folder's name is over an
 // earlier one's: an extra's over a module's.
 const REST = modulesIn(["src/util", "src/extra", "src/porcelain"], [...DEV, ...LINT, ...TEST]);
-// What both targets stand on, and a story of a drag names.
-const DRAG = "src/target/drag.js";
 // The markdown target: it takes no input, so it is in both, beside the one that does.
 const MD = "src/target/md.js";
 // What a target stands on and no entry exports.
@@ -93,7 +93,7 @@ test("the effect one exports every name of every module of src/effect/, and no o
 });
 
 test("the tui exports what the full does, of the terminal's target instead of the DOM's", async () => {
-	const modules = modulesIn(["src", "src/target/tui.js", DRAG, MD, ...REST], OF_THE_DOM);
+	const modules = modulesIn(["src", "src/target/tui.js", MD, ...REST], OF_THE_DOM);
 	await assertExports(tui, "entries/tutuca.tui.js", modules);
 });
 
@@ -129,14 +129,13 @@ test("a bundle has one target that takes input in it, what it stands on, and mar
 	assert.deepEqual(targetsIn("tutuca.full"), [...ofTheDom, MD].sort());
 	assert.deepEqual(targetsIn("tutuca.tui"), [
 		"src/target/cells.js",
-		"src/target/drag.js",
 		"src/target/md.js",
 		"src/target/tui.js",
 	]);
 	for (const bundle of ["tutuca.dev", "tutuca.lint"])
 		assert.deepEqual(targetsIn(bundle), [], `${bundle} has a target in it`);
-	// A story writes down what a drop carries, a `Drag`: that, and no target.
-	assert.deepEqual(targetsIn("tutuca.test"), ["src/target/drag.js"]);
+	// A story writes down what a drop carries, a `Drag`: the core's, and no target.
+	assert.deepEqual(targetsIn("tutuca.test"), []);
 	// A playground shows on a page: its target is the DOM's, from the chunk the full one has.
 	assert.deepEqual(targetsIn("tutuca.playground"), ofTheDom);
 	// So does an app written with Effect, which porcelain/app makes.

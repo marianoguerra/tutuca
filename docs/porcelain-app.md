@@ -1,7 +1,7 @@
 # porcelain/app
 
-A page's app: a host and a DOM target, joined. Imports `ask`, `record`, `target/dom`,
-`extra/host`, `extra/tree-cache`, `extra/lowering` and `porcelain/component`.
+A page's app: a host and a DOM target, joined. Imports `ask`, `record`, `target`,
+`target/dom`, `extra/host`, `extra/tree-cache`, `extra/lowering` and `porcelain/component`.
 
 - **`app({ root, container, specs, views, asks, cache, requestTurn, ...hostOptions })`** gives `{ host, target, stop }`:
   - `host` is `extra/host`'s `Host` of `root`, made with what is left of the options (`on`,
@@ -11,8 +11,8 @@ A page's app: a host and a DOM target, joined. Imports `ask`, `record`, `target/
   - `views(target)`, when given, gives the target the views of specs written without them:
     those of the core's `ComponentSpec`, whose views are said to a target with
     `target.define(spec, { main: view })` (`examples/tour/*.core.js`).
-  - The root is shown now, and again after each turn.
-  - What happens on the page arrives at the host, delivered and shown at once.
+  - The root is shown now, and again after each turn, and what happens on the page arrives at
+    the host, delivered and shown at once: `target`'s `join`, whose `stop` is the one given.
   - `asks` says who answers each ask, as a list of `answer(ask, handler)`. It is said in the
     scope the root was made in, with `scope.registerAskHandler`, and no more: a scope further
     in may say another, and saying it by hand is the same. A root made in no scope has nowhere

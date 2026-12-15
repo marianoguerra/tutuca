@@ -1,4 +1,4 @@
-import { EventContext, reactionTo } from "../message.js";
+import { EventContext, eventData, reactionTo } from "../message.js";
 import { Element, PathNode, Text } from "../node.js";
 import { FieldStep, IndexStep, KeyStep, Path } from "../path.js";
 import { ProvidedStep } from "../provide.js";
@@ -93,6 +93,15 @@ export class DomEventContext extends EventContext {
 		this.domEvent = domEvent;
 		this.domElement = domElement;
 	}
+	// The boxes of the elements in the reacting one that can be dragged as a dragtype (their
+	// `data-dragtype`), in order, on the page: what `DropAmong` counts.
+	boundsOf(dragtype) {
+		const selector = `[data-dragtype="${String(dragtype).replace(/["\\]/g, "\\$&")}"]`;
+		return [...(this.domElement?.querySelectorAll(selector) ?? [])].map((element) => {
+			const { left, top, width, height } = element.getBoundingClientRect();
+			return { left, top, width, height };
+		});
+	}
 }
 
 export class DomTarget extends Target {
@@ -108,7 +117,7 @@ export class DomTarget extends Target {
 		this.lowering = new Lowering(); // Set by whoever wants vnodes kept (extra/lowering).
 		this.drags = new DragTracker(container, {
 			pathOf: (domElement) => pathOfDomNode(domElement, container),
-			valueAt: (path) => path.getIn(this.renderedRoot),
+			dragOf: (path, dragtype) => this.dragOf(path, dragtype),
 			dropElementOf: (domNode) => this.reactingTo(domNode, { type: "drop" })?.domElement ?? null,
 		});
 	}
@@ -202,14 +211,14 @@ export class DomTarget extends Target {
 	eventContext(event, domEvent, domElement) {
 		const hasPointer = typeof domEvent.clientX === "number";
 		const box = domElement.getBoundingClientRect();
-		const data = {
+		const data = eventData({
 			...event,
 			value: domElement.value,
 			checked: domElement.checked,
 			drag: this.drags.drag,
 			pointer: hasPointer ? { x: domEvent.clientX, y: domEvent.clientY } : null,
 			rect: { left: box.left, top: box.top, width: box.width, height: box.height },
-		};
+		});
 		return new DomEventContext(data, domEvent, domElement);
 	}
 }

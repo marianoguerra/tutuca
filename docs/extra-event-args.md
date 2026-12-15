@@ -23,6 +23,11 @@ DOM.
   reacting element the pointer is: how many of them have their middle before it, along `"y"`
   or `"x"`. All of them without a pointer. It is what a drop on a list needs to say where in
   it, when the list reacts and not each item (`DropHalf` is for that).
+- **`DropAmong(dragtype, axis = "y")`**: `DropIndex` on any target: how many of the elements
+  of a dragtype in the reacting one have their middle before the pointer. Where they are is the
+  target's to say, in its event context: `boundsOf(dragtype)`, their boxes in order, in the
+  pointer's coordinates. The page's (by `data-dragtype`), the terminal's and GTK's say it; in a
+  context that doesn't, there are none. All of them without a pointer.
 - **`SvgPoint()`**: the pointer in the coordinates of the svg the event happened in, its
   viewBox's, to tenths: `{ x, y }`. Null for an event with no pointer, or outside an svg.
 - **`Capture(send)`**: a send whose event also has its svg capture the pointer, so the moves
@@ -32,7 +37,7 @@ DOM.
   `AbstractMessage`.
 
 ```js
-import { Capture, DropHalf, DropIndex, EventProperty, SvgPoint } from "./extra/event-args.js";
+import { Capture, DropAmong, DropHalf, DropIndex, EventProperty, SvgPoint } from "./extra/event-args.js";
 
 svgTag(
 	{
@@ -47,6 +52,8 @@ svgTag(
 
 ul({ on: { drop: new Send("dropAt", { drag: new EventArg("drag"), index: new DropIndex("li") }) } }, ...);
 li({ on: { drop: new Send("dropOn", { drag: new EventArg("drag"), half: new DropHalf() }) } }, ...);
+// The same list on any target: its items say they are dragged as "item".
+ul({ on: { drop: new Send("dropAt", { drag: new EventArg("drag"), index: new DropAmong("item") }) } }, ...);
 ```
 
 They are extras and not part of `target/dom` or `target/drag`: the target hands over the event and the element,
@@ -54,7 +61,8 @@ and nothing in it needs any one way of reading them. A page writes its own the s
 class with `resolve(context)`.
 
 On a target that isn't the DOM's there is no `domEvent`: `EventProperty` is null, `DropIndex`
-0, `SvgPoint` null, and a `Capture` is its send. `DropHalf` reads no `domEvent`.
+0, `SvgPoint` null, and a `Capture` is its send. `DropHalf` and `DropAmong` read no
+`domEvent`.
 
 ## Its types
 

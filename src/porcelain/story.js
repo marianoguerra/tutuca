@@ -31,7 +31,7 @@ import {
 } from "../extra/story.js";
 import { Message } from "../message.js";
 import { EntryStep, FieldStep, IndexStep, KeyStep, Path } from "../path.js";
-import { Drag } from "../target/drag.js";
+import { Drag } from "../target.js";
 import {
 	ByAttr,
 	ByLabel,

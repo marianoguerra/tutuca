@@ -38,7 +38,8 @@ as the target's `ns` is `"gtk"`.
   Anywhere else, text is an error.
 - **Dropping**: `on: { drop: … }` makes a widget a drop target. `eventDrag()` is what was
   dragged (its `path`, `type`, `value`), `dropHalf(axis)` the half it was dropped on, and
-  `dropAmong(dragtype)` (`src/event-args.js`) how many of the widgets of that dragtype it is past.
+  `dropAmong(dragtype)` how many of the widgets of that dragtype it is past (the target's event
+  context says where they are: `boundsOf`).
 - Containers: `src/placements.js` lists what each one does with its children. A container it
   doesn't know is an error.
 - Look: Adwaita's own. Use stock widgets and style classes (`boxed-list`, `flat`, `numeric`,

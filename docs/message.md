@@ -17,6 +17,9 @@ What a component is asked to handle. Imports nothing.
   left to fill in, and `resolve` gives the concrete one of the same kind.
 - **`EventContext(event)`**: the context of a message made from an event. `event` is plain data
   (`{ value, key, ... }`): whoever saw the real event says what it holds.
+- **`eventData(data)`**: an event as that data, on every target the same: what `data` says over
+  **`EVENT_DEFAULTS`** (`type`, `key`, `value`, `checked`, `pointer`, `rect` and `drag` null;
+  `ctrl`, `alt`, `shift` and `meta` false). What `data` says is undefined is not said.
 
 - **`Reaction(message, { key, held, prevent, stop })`**: a message for only some events of a
   type, and what is done to the event it takes.

@@ -5,12 +5,22 @@
 //
 // What touches GTK is a backend (backend-gi.js on gtkx; backend-fake.js to test without it):
 // this module says what to make, write, connect and place, and never calls GTK itself.
-import { Drag, Element, EventContext, Path, PathNode, reactionTo, Target, Text } from "tutuca";
+import {
+	TARGET_ATTRS as CORE_TARGET_ATTRS,
+	EventContext,
+	eventData,
+	focusedIn,
+	itemsOf,
+	Path,
+	reactionTo,
+	Target,
+	Text,
+} from "tutuca";
 import { GTK_NS } from "./dialect.js";
 
-// Attrs the target reads and doesn't write as properties: `draggable` and `dragtype` say a
-// widget can be dragged, and as what.
-export const TARGET_ATTRS = new Set(["key", "focused", "slot", "class", "draggable", "dragtype"]);
+// Attrs the target reads and doesn't write as properties: those every target reads, where a
+// widget goes in what holds it (`slot`), and its CSS classes (`class`, written as cssClasses).
+export const TARGET_ATTRS = new Set([...CORE_TARGET_ATTRS, "slot", "class"]);
 // Events the target makes, that are no signal: `drop`, of what was dragged onto the widget.
 export const TARGET_EVENTS = new Set(["drop"]);
 
@@ -26,7 +36,7 @@ export class GtkEventContext extends EventContext {
 		this.backend = backend;
 	}
 	// Where the widgets in the reacting one that can be dragged as a dragtype are, in it, in
-	// order: { left, top, width, height }. What dropAmong counts.
+	// order: { left, top, width, height }. What `DropAmong` counts.
 	boundsOf(dragtype) {
 		if (this.node === null) return [];
 		const found = [];
@@ -105,31 +115,28 @@ export class GtkTarget extends Target {
 		this.drag = null;
 	}
 	display(tree) {
-		const shown = this.build([tree], new Path(), null);
-		let focused = null;
+		const shown = this.build([tree], new Path());
 		this.isDisplaying = true;
 		try {
 			this.reconcile(this.container, this.shown, shown);
-			focused = this.findFocused(shown);
 		} finally {
 			this.isDisplaying = false;
 		}
 		this.shown = shown;
-		if (focused !== null) this.backend.focus(focused.widget);
+		const focused = focusedIn([tree]);
+		const node = focused === null ? undefined : this.find((shown) => shown.element === focused)[0];
+		if (node !== undefined) this.backend.focus(node.widget);
 	}
 
 	// Build: the tree as widgets to show, each with its path.
 
-	build(treeNodes, path, identity) {
-		return treeNodes.flatMap((node) => {
-			if (node instanceof PathNode)
-				return this.build(node.children, path.concat(new Path(node.steps)), node.identity);
-			if (node instanceof Element) return [this.buildElement(node, path, identity)];
+	build(treeNodes, path) {
+		return itemsOf(treeNodes, path).map(({ node, path, identity }) => {
 			if (node instanceof Text)
 				throw new Error(
 					`Text "${node.value}" is outside of a widget: only a widget that says text (a label, a button) holds it`,
 				);
-			throw new TypeError(`Not a node of a static tree: ${node}`);
+			return this.buildElement(node, path, identity);
 		});
 	}
 	buildElement(element, path, identity) {
@@ -143,7 +150,6 @@ export class GtkTarget extends Target {
 		shown.children = this.build(
 			element.children.filter((child) => !(child instanceof Text)),
 			path,
-			null,
 		);
 		return shown;
 	}
@@ -249,24 +255,19 @@ export class GtkTarget extends Target {
 		for (const child of node.children) this.release(child);
 		this.backend.discard(node.widget);
 	}
-	findFocused(nodes) {
-		for (const node of nodes) {
-			if (node.element.attrs.focused === true) return node;
-			const inside = this.findFocused(node.children);
-			if (inside !== null) return inside;
-		}
-		return null;
+	// The widgets showing that a predicate holds for, in order.
+	find(predicate, nodes = this.shown) {
+		return nodes.flatMap((node) => [
+			...(predicate(node) ? [node] : []),
+			...this.find(predicate, node.children),
+		]);
 	}
 
 	// Dragging: what is dragged is the component of the widget, at its path, as on a page.
 	dragBegin(widget) {
 		const node = this.shownOf.get(widget);
 		if (node === undefined) return;
-		this.drag = new Drag(
-			node.path,
-			node.element.attrs.dragtype ?? null,
-			node.path.getIn(this.renderedRoot),
-		);
+		this.drag = this.dragOf(node.path, node.element.attrs.dragtype);
 	}
 	// A drop on a widget: a `drop` event, with the drag (null for what isn't this target's) and
 	// where it was dropped, in the widget. Whether it was taken.
@@ -274,14 +275,12 @@ export class GtkTarget extends Target {
 		const node = this.shownOf.get(widget);
 		if (node === undefined || this.isDisplaying) return false;
 		const { width, height } = this.backend.sizeOf(widget);
-		const event = {
+		const event = eventData({
 			type: "drop",
 			drag: this.drag,
 			pointer: { x, y },
 			rect: { left: 0, top: 0, width, height },
-			value: null,
-			checked: null,
-		};
+		});
 		const reaction = reactionTo(node.element.events.drop, event);
 		if (reaction === null) return false;
 		const message = reaction.resolve(new GtkEventContext(event, [], widget, node, this.backend));
@@ -296,7 +295,7 @@ export class GtkTarget extends Target {
 		if (this.isDisplaying) return undefined;
 		const node = this.shownOf.get(widget);
 		if (node === undefined) return undefined;
-		const event = { type: signal, ...this.backend.read(widget) };
+		const event = eventData({ type: signal, ...this.backend.read(widget) });
 		const reaction = reactionTo(node.element.events[signal], event);
 		if (reaction === null) return undefined;
 		const message = reaction.resolve(new GtkEventContext(event, args, widget, node, this.backend));

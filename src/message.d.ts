@@ -12,6 +12,22 @@ export declare class Message<N extends string = string, A extends Args = Args> {
 	expects: Expects | null;
 	constructor(name: N, args?: A, expects?: Expects | null);
 }
+// What every event says when the target has nothing to say of it.
+export declare const EVENT_DEFAULTS: Readonly<{
+	type: null;
+	key: null;
+	ctrl: false;
+	alt: false;
+	shift: false;
+	meta: false;
+	value: null;
+	checked: null;
+	pointer: null;
+	rect: null;
+	drag: null;
+}>;
+// An event as data: what a target says of it, over the defaults.
+export declare const eventData: <E extends EventData>(data: E) => EventData & E;
 export declare class EventContext<E extends EventData = EventData> {
 	event: E;
 	constructor(event: E);

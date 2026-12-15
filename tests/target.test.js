@@ -4,8 +4,8 @@ import { ComponentType } from "../src/component.js";
 import { StructType } from "../src/extra/schema.js";
 import { TextTarget } from "../src/extra/to-html.js";
 import { Loop } from "../src/loop.js";
-import { EventContext } from "../src/message.js";
-import { messageAt, pathAt, textOf } from "../src/node.js";
+import { EventContext, Message } from "../src/message.js";
+import { Element, messageAt, PathNode, pathAt, Text, textOf } from "../src/node.js";
 import { AbstractPath, FieldStep, IndexStep, Path, SelectedItemStep } from "../src/path.js";
 import { component } from "../src/porcelain/component.js";
 import { Schema } from "../src/porcelain/schema.js";
@@ -14,13 +14,19 @@ import { Provided, ProvidedStep, providedAt } from "../src/provide.js";
 import { infoOf } from "../src/record.js";
 import { ArrayType, NumberType, RecordType, StringType } from "../src/schema.js";
 import {
+	Drag,
+	focusedIn,
 	Inherited,
+	itemsOf,
+	join,
 	PushView,
 	Render,
 	RenderEach,
 	RenderItem,
+	TARGET_ATTRS,
 	Target,
 	TreeCache,
+	TreeItem,
 } from "../src/target.js";
 import {
 	Call,
@@ -686,4 +692,106 @@ test("a target asks its cache for every component's tree; its own keeps nothing"
 	);
 	assert.equal(asked[0][2], inherited);
 	assert.deepEqual(asked[1][2].viewStack, ["short"]);
+});
+
+// A host as join sees one: what it shows, what arrives at it, and its turns, run by hand.
+class FakeHost {
+	constructor(root) {
+		this.root = root;
+		this.arrived = [];
+		this.callbacks = new Set();
+		this.isStopped = false;
+	}
+	arrive(path, message) {
+		this.arrived.push([String(path), message.name]);
+	}
+	afterTurn(callback) {
+		this.callbacks.add(callback);
+		return () => this.callbacks.delete(callback);
+	}
+	turn(root) {
+		this.root = root;
+		for (const callback of this.callbacks) callback(root);
+	}
+	stop() {
+		this.isStopped = true;
+	}
+}
+
+test("join: the root is shown now and after each turn, and messages arrive, until stop", () => {
+	const target = new TextTarget();
+	const detached = [];
+	target.detach = () => detached.push(true);
+	const shown = [];
+	target.display = (tree) => shown.push(textOf(tree));
+	target.define(counterSpec, { main: div(new Field("count")) });
+	const host = new FakeHost(counterSpec.make({ count: 1 }));
+	const stop = join(host, target);
+	target.emit(new Path([new FieldStep("count")]), new Message("inc"));
+	host.turn(counterSpec.make({ count: 2 }));
+	assert.deepEqual(shown, ["1", "2"]);
+	assert.deepEqual(host.arrived, [[".count", "inc"]]);
+	stop();
+	assert.equal(host.isStopped, true);
+	assert.deepEqual(detached, [true]);
+	// Parted: a turn shows nothing, and what happens on the target says nothing.
+	host.turn(counterSpec.make({ count: 3 }));
+	target.emit(new Path(), new Message("inc"));
+	assert.deepEqual(shown, ["1", "2"]);
+	assert.equal(host.arrived.length, 1);
+});
+
+test("itemsOf: elements and texts with their component's path, identity and a stable id", () => {
+	const a = new Element("p", { key: "a" }, {}, [new Text("A")]);
+	const b = new Element("p", {}, {}, []);
+	const inner = new PathNode([new FieldStep("items")], [b], "c2");
+	const tree = [new PathNode([new FieldStep("list")], [a, new Text("between"), inner], "c1")];
+	const items = itemsOf(tree);
+	assert.ok(items.every((item) => item instanceof TreeItem));
+	assert.deepEqual(
+		items.map(({ node, path, identity, id }) => [
+			node.tag ?? node.value,
+			String(path),
+			identity,
+			id,
+		]),
+		[
+			["p", ".list", "c1", "t/c1.ka"],
+			["between", ".list", "c1", "t/c1.1"],
+			["p", ".list.items", "c2", "t/c1/c2.0"],
+		],
+	);
+	// What is in an element is walked from its item: inside an element, no component's top.
+	const [first] = items;
+	assert.deepEqual(
+		itemsOf(first.node.children, first.path, first.id).map(({ identity, id }) => [identity, id]),
+		[[null, "t/c1.ka.0"]],
+	);
+	assert.throws(() => itemsOf([{}]), TypeError);
+});
+
+test("focusedIn: the first element whose focused attr is true, at any depth", () => {
+	const wanted = new Element("input", { focused: true }, {}, []);
+	const later = new Element("input", { focused: true }, {}, []);
+	const tree = new Element("div", {}, {}, [
+		new Element("p", { focused: false }, {}, [new Text("x")]),
+		new PathNode([new FieldStep("a")], [new Element("div", {}, {}, [wanted])], "c"),
+		later,
+	]);
+	assert.equal(focusedIn([tree]), wanted);
+	assert.equal(focusedIn([new Element("div", {}, {}, [])]), null);
+});
+
+test("dragOf: the component at a path as it is shown, and as what", () => {
+	const target = new TextTarget();
+	target.define(counterSpec, { main: div(new Field("count")) });
+	const root = counterSpec.make({ count: 4 });
+	target.render(root);
+	const drag = target.dragOf(new Path([new FieldStep("count")]), "card");
+	assert.ok(drag instanceof Drag);
+	assert.equal(drag.value, 4);
+	assert.equal(drag.type, "card");
+	assert.equal(target.dragOf(new Path()).type, null);
+	assert.ok(Object.isFrozen(drag));
+	assert.deepEqual([...TARGET_ATTRS], ["key", "focused", "draggable", "dragtype"]);
 });

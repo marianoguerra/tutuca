@@ -11,11 +11,21 @@
 //
 // What touches the shell is a backend (backend-shell.js in it; backend-fake.js to test
 // without it): this module never calls the shell itself.
-import { Drag, Element, EventContext, Path, PathNode, reactionTo, Target, Text } from "tutuca";
+import {
+	TARGET_ATTRS as CORE_TARGET_ATTRS,
+	EventContext,
+	eventData,
+	itemsOf,
+	Path,
+	reactionTo,
+	Target,
+	Text,
+} from "tutuca";
 import { GPUI_NS, STATE_EVENTS } from "./dialect.js";
 
-// Attrs the target reads and doesn't call as methods.
-export const TARGET_ATTRS = new Set(["key", "draggable", "dragtype"]);
+// Attrs the target reads and doesn't call as methods: those every target reads. `focused` is one
+// of them, and does nothing yet: the shell focuses by handles, which inputs make their own.
+export const TARGET_ATTRS = new Set(CORE_TARGET_ATTRS);
 // Attrs of an element with state that are written to its state: no methods of the element.
 export const STATE_ATTRS = new Set(["value", "placeholder"]);
 // Events the target makes itself, that are no `on_<type>` of a builder.
@@ -101,27 +111,17 @@ export class GpuiTarget extends Target {
 
 	// Build: the tree as what to show, each element with its path and its id.
 
+	// An element's id is where it is (`itemsOf`): its key, or its place, in what holds it.
 	build(nodes, path, id) {
-		return nodes.flatMap((node, index) => {
-			if (node instanceof PathNode)
-				return this.build(
-					node.children,
-					path.concat(new Path(node.steps)),
-					`${id}/${node.identity}`,
-				);
-			if (node instanceof Element) return [this.buildElement(node, path, id, index)];
-			if (node instanceof Text) return [String(node.value)];
-			throw new TypeError(`Not a node of a static tree: ${node}`);
-		});
+		return itemsOf(nodes, path, id).map(({ node, path, id }) =>
+			node instanceof Text ? String(node.value) : this.buildElement(node, path, id),
+		);
 	}
-	buildElement(element, path, parentId, index) {
+	buildElement(element, path, id) {
 		if (element.ns !== GPUI_NS)
 			throw new Error(
 				`${element.tag} is not a GPUI element: write GPUI views with the gpui dialect's tags`,
 			);
-		const { key } = element.attrs;
-		// An id is where the element is: its key, or its place, in what holds it.
-		const id = `${parentId}.${key === undefined || key === null ? index : `k${key}`}`;
 		const shown = new Shown(element, path, id);
 		shown.children = this.build(element.children, path, id);
 		return shown;
@@ -247,17 +247,11 @@ export class GpuiTarget extends Target {
 		const draggedId = paths.find((path) => path.startsWith(DRAG_PREFIX))?.slice(DRAG_PREFIX.length);
 		const dragged = draggedId === undefined ? undefined : this.byId.get(draggedId);
 		const drag =
-			dragged === undefined
-				? null
-				: new Drag(
-						dragged.path,
-						dragged.element.attrs.dragtype ?? null,
-						dragged.path.getIn(this.renderedRoot),
-					);
+			dragged === undefined ? null : this.dragOf(dragged.path, dragged.element.attrs.dragtype);
 		this.react(node, "drop", { drag, paths }, payload, cx);
 	}
 	react(node, type, data, payload, cx) {
-		const event = { type, value: null, checked: null, pointer: null, rect: null, ...data };
+		const event = eventData({ type, ...data });
 		const reaction = reactionTo(node.element.events[type], event);
 		if (reaction === null) return;
 		// The shell tells every element around the one it happened on: the innermost that

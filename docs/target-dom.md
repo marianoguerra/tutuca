@@ -74,7 +74,8 @@ Another target would keep them another way. A canvas has no comments; it could k
    `stopPropagation()`.
 4. It is resolved in a `DomEventContext`, an `EventContext` holding those, the element's
    `value` and `checked` (what `new EventArg("value")` reads), and for a drag `drag`, `pointer`
-   and `rect` (below). `eventContext(event, domEvent, domElement)` makes it: its `event` is what
+   and `rect` (below), over `message`'s `eventData` defaults. It says where the elements in the
+   reacting one of a `data-dragtype` are (`boundsOf(dragtype)`): what `DropAmong` counts. `eventContext(event, domEvent, domElement)` makes it: its `event` is what
    an `EventArg` can read of a DOM event. Beside it, and out of an `EventArg`'s reach, it has
    `domEvent` and `domElement`, the DOM's own event and the element reacting: an argument that
    needs what the plain data leaves out is a class that reads them and gives plain data
@@ -164,7 +165,7 @@ Serve the repository (`npm run serve`) and open:
   from the class names in their views.
 
 In each, the components and views are in files that touch no DOM, and `main.js` has a `Host`, a
-`DomTarget`, and the lines that join them.
+`DomTarget`, and `join`, which joins them.
 
 ## Its types
 

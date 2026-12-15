@@ -4,6 +4,7 @@ import { MemoLowering } from "../extra/lowering.js";
 import { IdentityCache } from "../extra/tree-cache.js";
 import { infoOf } from "../record.js";
 import { DomTarget } from "../target/dom.js";
+import { join } from "../target.js";
 import { defineViews } from "./component.js";
 
 // Who answers an ask, said to be given to `app`: `answer(SaveJar, async (args, { signal }) =>
@@ -57,12 +58,6 @@ export const app = ({
 		target.cache = new IdentityCache();
 		target.lowering = new MemoLowering();
 	}
-	target.onMessage = (path, message) => host.arrive(path, message);
-	host.afterTurn((shown) => target.render(shown));
-	target.render(host.root);
-	const stop = () => {
-		host.stop();
-		target.detach();
-	};
+	const stop = join(host, target);
 	return { host, target, stop };
 };

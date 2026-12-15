@@ -9,6 +9,29 @@ export class Message {
 	}
 }
 
+// What every event says, as the data an `EventArg` reads, when the target has nothing to say of
+// it: so an arg reads the same field on any target, and null (or false) where it can't say.
+export const EVENT_DEFAULTS = Object.freeze({
+	type: null,
+	key: null,
+	ctrl: false,
+	alt: false,
+	shift: false,
+	meta: false,
+	value: null,
+	checked: null,
+	pointer: null,
+	rect: null,
+	drag: null,
+});
+// An event as data: what a target says of it, over the defaults. What it says is undefined is
+// not said.
+export const eventData = (data) => {
+	const event = { ...EVENT_DEFAULTS };
+	for (const [name, value] of Object.entries(data)) if (value !== undefined) event[name] = value;
+	return event;
+};
+
 export class EventContext {
 	constructor(event) {
 		this.event = event;

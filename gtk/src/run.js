@@ -1,12 +1,13 @@
 // An app: an Adwaita application, one window, a host and a GTK target joined as on a page.
 //   await runGtk({ applicationId: "org.example.Counters", root, views: defineGtkViews });
-// It ends when the window is closed. `css` is GTK CSS for the whole app.
+// It ends when the window is closed. `css` is GTK CSS for the whole app. onStart is given the
+// app, its window, the target, the host and `stop()`, which parts them and stops the host.
 
 import process from "node:process";
 import * as Adw from "@gtkx/gi/adw";
 import * as Gdk from "@gtkx/gi/gdk";
 import * as Gtk from "@gtkx/gi/gtk";
-import { Host } from "tutuca";
+import { Host, join } from "tutuca";
 import { GiBackend } from "./backend-gi.js";
 import { GtkTarget } from "./target.js";
 
@@ -48,11 +49,9 @@ export const runGtk = ({
 		// A turn runs from Node's loop, which gtkx keeps GLib's running in.
 		const host =
 			root instanceof Host ? root : new Host(root, { requestTurn: (run) => setTimeout(run, 0) });
-		target.onMessage = (path, message) => host.arrive(path, message);
-		host.afterTurn((shown) => target.render(shown));
-		target.render(host.root);
+		const stop = join(host, target);
 		window.present();
-		started = { app, window, target, host };
+		started = { app, window, target, host, stop };
 		onStart?.(started);
 	});
 	return app.runAsync([applicationId, ...argv]);

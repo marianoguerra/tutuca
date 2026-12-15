@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
 	AbstractMessage,
+	EVENT_DEFAULTS,
 	EventArg,
 	EventContext,
+	eventData,
 	Message,
 	Reaction,
 	reactionTo,
@@ -78,4 +80,28 @@ test("reactionTo: the first of a message, a reaction or a list that takes the ev
 	assert.equal(reactionTo(any, { key: "a" }).message, any);
 	assert.equal(reactionTo(add, { key: "a" }), null);
 	assert.equal(reactionTo(undefined, {}), null);
+});
+
+test("eventData: what a target says of an event, over what every event says", () => {
+	assert.deepEqual(eventData({ type: "click", value: "x", ctrl: true, key: undefined, extra: 1 }), {
+		...EVENT_DEFAULTS,
+		type: "click",
+		value: "x",
+		ctrl: true,
+		extra: 1,
+	});
+	assert.deepEqual(Object.keys(EVENT_DEFAULTS), [
+		"type",
+		"key",
+		"ctrl",
+		"alt",
+		"shift",
+		"meta",
+		"value",
+		"checked",
+		"pointer",
+		"rect",
+		"drag",
+	]);
+	assert.ok(Object.isFrozen(EVENT_DEFAULTS));
 });

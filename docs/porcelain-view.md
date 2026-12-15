@@ -29,7 +29,7 @@ Each gives exactly what its class does with `new`.
 | `eventValue()`, `eventChecked()`, `eventKey()`, `eventDrag()` | `new EventArg("value")`, `"checked"`, `"key"`, `"drag"` |
 | `eventArg(name)` | `new EventArg(name)` |
 | `eventProperty(name)` | `new EventProperty(name)` |
-| `dropHalf(axis)`, `dropIndex(selector, axis)`, `svgPoint()` | `DropHalf`, `DropIndex`, `SvgPoint` |
+| `dropHalf(axis)`, `dropIndex(selector, axis)`, `dropAmong(dragtype, axis)`, `svgPoint()` | `DropHalf`, `DropIndex`, `DropAmong`, `SvgPoint` |
 | `targetFiles()`, `droppedFiles()` | `TargetFiles`, `DroppedFiles` |
 
 ```js

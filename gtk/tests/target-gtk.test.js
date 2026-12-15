@@ -9,6 +9,7 @@ import {
 	eventValue,
 	Host,
 	html,
+	join,
 	Schema,
 	send,
 	Text,
@@ -25,9 +26,7 @@ const counters = () => {
 	const target = new GtkTarget(window, backend);
 	defineGtkViews(target);
 	const host = new Host(makeRoot(), { requestTurn: (run) => run() });
-	target.onMessage = (path, message) => host.arrive(path, message);
-	host.afterTurn((root) => target.render(root));
-	target.render(host.root);
+	join(host, target);
 	const find = (predicate, from = window) => {
 		for (const { widget } of from.children) {
 			if (predicate(widget)) return widget;
@@ -261,9 +260,7 @@ const board = async () => {
 	const window = backend.window();
 	const target = defineKanbanGtkViews(new GtkTarget(window, backend));
 	const host = new Host(makeBoard({}, makeScope()), { requestTurn: (run) => run() });
-	target.onMessage = (path, message) => host.arrive(path, message);
-	host.afterTurn((root) => target.render(root));
-	target.render(host.root);
+	join(host, target);
 	const nodes = (predicate, from = target.shown) =>
 		from.flatMap((node) => [
 			...(predicate(node) ? [node] : []),

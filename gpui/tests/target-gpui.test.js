@@ -2,7 +2,7 @@
 // keeps, and the messages an element's events become.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ComponentScope, Host, html } from "tutuca";
+import { ComponentScope, Host, html, join } from "tutuca";
 import { makeRoot } from "../../examples/counters/counters.js";
 import { defineGpuiViews } from "../../examples/counters/gpui-views.js";
 import { defineFormViews, formSpec, makeForm } from "../native/form.js";
@@ -20,9 +20,7 @@ const app = (root, views) => {
 	});
 	views(target);
 	const host = new Host(root, { requestTurn: (run) => run() });
-	target.onMessage = (path, message) => host.arrive(path, message);
-	host.afterTurn((shown) => target.render(shown));
-	target.render(host.root);
+	join(host, target);
 	const byText = (text) => target.find((node) => node.text === text);
 	const byKey = (key) => target.find((node) => node.element.attrs.key === key)[0];
 	const click = (text, index = 0) => {
@@ -252,4 +250,11 @@ test("a pointer's place in the element is the event's pointer and rect", () => {
 	assert.deepEqual(seen, [
 		["mouse_move", { x: 10, y: 20 }, { left: 0, top: 0, width: 50, height: 60 }],
 	]);
+});
+
+test("what every target reads is no method of a builder", () => {
+	const target = new GpuiTarget(new FakeBackend());
+	const { div } = gpui.tags;
+	target.display(div({ focused: true, key: "k", dragtype: "card", w: 4 }));
+	assert.deepEqual(target.describe().calls, [["w", 4]]);
 });

@@ -60,8 +60,8 @@ In the views:
 | `send-not-event` | error | a `Send`, `On` or `Capture` that isn't under an event |
 | `event-needs-send` | error | an event with something that is no `Send`, `On` or message |
 | `unknown-event` | warning | an event type that isn't in lower case |
-| `event-arg-outside-send` | error | an `EventArg`, `EventProperty`, `DropIndex`, `SvgPoint`, `DropHalf`, `TargetFiles` or `DroppedFiles` that isn't an arg of a `Send` |
-| `event-arg-in-wrong-event` | error | the key outside key events; what is dragged outside drag events; what reads the pointer outside mouse, pointer and drag events; files outside the events that have them; a `DropIndex` selector that isn't text |
+| `event-arg-outside-send` | error | an `EventArg`, `EventProperty`, `DropIndex`, `DropAmong`, `SvgPoint`, `DropHalf`, `TargetFiles` or `DroppedFiles` that isn't an arg of a `Send` |
+| `event-arg-in-wrong-event` | error | the key outside key events; what is dragged outside drag events; what reads the pointer outside mouse, pointer and drag events; files outside the events that have them; a `DropIndex` selector, or a `DropAmong` dragtype, that isn't text |
 | `unknown-field` | warning | a `Field` that is no field, getter or query |
 | `field-reads-function` | error | a `Field` naming a method or a query that takes args: it is a `Call` |
 | `not-callable` | error | a `Call` of what is no method and no query that takes args |

@@ -23,6 +23,19 @@ export declare class DropHalf {
 	constructor(axis?: "x" | "y");
 	resolve(context: { event: DropEvent }): "before" | "after";
 }
+// Where the target says the elements of a dragtype are, in the pointer's coordinates.
+export interface BoundsContext {
+	event?: DropEvent;
+	boundsOf?(
+		dragtype: string,
+	): readonly { left: number; top: number; width: number; height: number }[];
+}
+export declare class DropAmong {
+	dragtype: string;
+	axis: "x" | "y";
+	constructor(dragtype: string, axis?: "x" | "y");
+	resolve(context: BoundsContext): number;
+}
 // What these read of the context a DOM target resolves arguments in (its `DomEventContext`).
 export interface DomContext {
 	domEvent?: (Event & Partial<Pick<PointerEvent, "clientX" | "clientY" | "pointerId">>) | null;

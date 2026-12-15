@@ -2,8 +2,8 @@ import { AbstractMessage } from "../message.js";
 import { evalPart, ViewExpression } from "../view.js";
 
 // Message arguments, like `EventArg`, for what the event as plain data leaves out. Each gives
-// plain data: the handler never gets the DOM. DropHalf reads the event as any target gives it;
-// the others read the DOM's event and the element reacting, which the DOM target has in the
+// plain data: the handler never gets the DOM. DropHalf reads the event as any target gives it,
+// and DropAmong what the target says of where things are; the others read the DOM's event and the element reacting, which the DOM target has in the
 // context (`domEvent`, `domElement`).
 
 // The middle of a box along an axis.
@@ -21,6 +21,24 @@ export class DropHalf {
 		if (pointer === null || pointer === undefined || rect === null || rect === undefined)
 			return "before";
 		return pointer[this.axis] > middleOf(rect, this.axis) ? "after" : "before";
+	}
+}
+
+// Where among the elements of a dragtype in the reacting one the pointer is: how many of them
+// have their middle before it, along an axis. All of them when there is no pointer. Where they
+// are is the target's to say, in the context it resolves args in: `boundsOf(dragtype)`, their
+// boxes in order, in the pointer's coordinates. The page's, the terminal's and GTK's say it; in a
+// context that doesn't, there are none.
+export class DropAmong {
+	constructor(dragtype, axis = "y") {
+		this.dragtype = dragtype;
+		this.axis = axis;
+	}
+	resolve(context) {
+		const bounds = context.boundsOf?.(this.dragtype) ?? [];
+		const pointer = context.event?.pointer ?? null;
+		if (pointer === null) return bounds.length;
+		return bounds.filter((rect) => middleOf(rect, this.axis) < pointer[this.axis]).length;
 	}
 }
 

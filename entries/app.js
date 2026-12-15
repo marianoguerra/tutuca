@@ -1,5 +1,5 @@
 // What dist/tutuca.full.js and dist/tutuca.tui.js both export: every module of src/
-// (./modules.js), what both targets stand on (target/drag, which a story of a drag names), the
+// (./modules.js) (a drag, `Drag`, is the core target's: every target that drags makes one), the
 // markdown target (target/md, which takes no input and needs neither a page nor a terminal),
 // and the modules of src/util/, src/extra/ and src/porcelain/ an app runs with on any target.
 // It is no bundle itself: each of the two is this and its target.
@@ -51,7 +51,6 @@ export * from "../src/porcelain/schema.js";
 export * from "../src/porcelain/tags.js";
 export * from "../src/porcelain/uses.js";
 export * from "../src/porcelain/view.js";
-export * from "../src/target/drag.js";
 export * from "../src/target/md.js";
 export * from "../src/util/margaui.js";
 export * from "../src/util/walk.js";

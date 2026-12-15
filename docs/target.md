@@ -1,6 +1,6 @@
 # target
 
-Where a component tree is shown. Imports `view`, `node`, `record` and `provide`.
+Where a component tree is shown. Imports `view`, `node`, `path`, `record` and `provide`.
 
 A target is two things: **the views of each component for it**, and **how a static tree is
 displayed**. A component has no views of its own. The same component is shown on another target
@@ -27,6 +27,30 @@ by defining its views there, and with no target at all it still runs.
 - **`target.onMessage`**: a callback, `(path, message)`, the target calls when something that
   happened on it became a message. Whoever joins the target to a host sets it. A target calls
   it through `target.emit(path, message)`, which does nothing while nobody listens.
+- **`target.dragOf(path, dragtype = null)`**: the `Drag` of the component at a path, as it is
+  shown: what a target that drags makes as a drag starts.
+- **`target.detach()`**: stops listening to what it shows. This one listens to nothing; the
+  DOM's says how it stops.
+
+## What every target shares
+
+- **`join(host, target)`**: the target shows the host's root now and after each turn, and what
+  happens on it arrives at the host (`onMessage`). Gives `stop()`: the host stops, and the
+  target is detached and tells it nothing. Every app joins them so: `porcelain/app`, a
+  terminal, a GTK or a GPUI window.
+- **`Drag(path, type, value)`**: something being dragged: the component at `path`, as what
+  (`type`, its element's dragtype, or null), and what was there as the drag started.
+- **`itemsOf(nodes, path = new Path(), id = "t")`**: the elements and texts of a tree's nodes,
+  in order, with the components among them unwrapped, as **`TreeItem`s**: `{ node, path,
+  identity, id }`. `path` is the path of the component it is in, `identity` the id of the
+  component it is the top of (null inside an element of one), and `id` where it is, the same
+  from one display to the next: its key (`k<key>`), or its place, after the ids of what holds it
+  and of the components it is in. What is in an element is the target's to walk:
+  `itemsOf(element.children, item.path, item.id)`.
+- **`focusedIn(nodes)`**: the element that takes the focus, the first whose `focused` attr is
+  true, or null.
+- **`TARGET_ATTRS`**: the attrs a target reads itself and shows as nothing: `key`, `focused`,
+  `draggable`, `dragtype`. A target extends it with its own (GTK's `slot`).
 
 **`TextTarget`**, in [`extra/to-html`](extra-to-html.md), is the plainest target: it
 keeps the tree as HTML text in `target.text`, and the examples below use it.

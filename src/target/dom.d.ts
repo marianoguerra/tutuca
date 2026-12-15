@@ -26,6 +26,8 @@ export declare class DomEventContext extends EventContext {
 	domEvent: DomEvent;
 	domElement: DomElement;
 	constructor(event: EventData, domEvent: DomEvent, domElement: DomElement);
+	// The boxes of the elements in the reacting one with that `data-dragtype`, in order.
+	boundsOf(dragtype: string): { left: number; top: number; width: number; height: number }[];
 }
 export declare class DomTarget extends Target {
 	container: DomElement;

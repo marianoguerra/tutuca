@@ -4,7 +4,6 @@
 import {
 	$if,
 	call,
-	dropIndex,
 	eventValue,
 	field,
 	html,
@@ -139,7 +138,7 @@ const listView = section(
 		role: "region",
 		"aria-label": field("title"),
 		on: {
-			drop: dropOnList(dropIndex('[data-dragtype="card"]')),
+			drop: dropOnList(),
 		},
 	},
 	header(

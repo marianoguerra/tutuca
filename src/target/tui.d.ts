@@ -1,8 +1,8 @@
 import { EventContext, type EventData, type Reaction } from "../message.js";
 import { Element, type TreeNode } from "../node.js";
 import { Path } from "../path.js";
+import type { Drag } from "../target.js";
 import { Target } from "../target.js";
-import { Drag } from "./drag.js";
 // One of the terminal's eight, "gray", a number of its 256, or "#rrggbb".
 export type Color = string | number;
 export interface StyleOptions {
@@ -234,9 +234,19 @@ export interface TuiTargetOptions {
 	write?: ((text: string) => void) | null;
 	name?: string;
 }
+// Where a laid node is on the screen.
+export interface Rect {
+	left: number;
+	top: number;
+	width: number;
+	height: number;
+}
 export declare class TuiEventContext extends EventContext {
 	laid: Laid;
-	constructor(event: EventData, laid: Laid);
+	rectOf: ((node: Laid) => Rect) | null;
+	constructor(event: EventData, laid: Laid, rectOf?: ((node: Laid) => Rect) | null);
+	// Where the nodes in the reacting one of a dragtype are on the screen, in order.
+	boundsOf(dragtype: string): Rect[];
 }
 export declare class TuiTarget extends Target {
 	columns: number;
@@ -280,7 +290,7 @@ export declare class TuiTarget extends Target {
 	scroll(rows: number): void;
 	scrollBox(box: LaidBox, rows: number): void;
 	scrollerOf(node: Laid | null): LaidBox | null;
-	rectOf(node: Laid): { left: number; top: number; width: number; height: number };
+	rectOf(node: Laid): Rect;
 	// Events
 	send(node: Laid, type: string, data: EventData): Reaction | null;
 	senderOf(node: Laid): SendEvent;

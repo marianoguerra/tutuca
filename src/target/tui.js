@@ -1,9 +1,8 @@
-import { EventContext, reactionTo } from "../message.js";
-import { Element, PathNode, Text, textOf } from "../node.js";
+import { EventContext, eventData, reactionTo } from "../message.js";
+import { Element, Text, textOf } from "../node.js";
 import { Path } from "../path.js";
-import { Target } from "../target.js";
+import { itemsOf, Target } from "../target.js";
 import { cut, fit, graphemesOf, widthOf, widthOfGrapheme, wrap } from "./cells.js";
-import { Drag } from "./drag.js";
 
 // Styles
 
@@ -579,14 +578,28 @@ export class LaidBox extends Laid {
 
 // A notch of the wheel, in rows.
 const WHEEL_ROWS = 3;
+// Where the pointer is, said of a cell: its middle. A cell is a box a column wide and a row tall,
+// as a node is one of cells: so the pointer is past a node's middle on its lower half.
+const pointerOn = (x, y) => ({ x: x + 0.5, y: y + 0.5 });
 
 // What an event's arguments are resolved in: the event as plain data (`event`, all an
 // `EventArg` reads), and the laid node reacting, for an argument that reads what the data
 // leaves out: where the nodes in it are. It is read while the event happens, and stays here.
 export class TuiEventContext extends EventContext {
-	constructor(event, laid) {
+	// rectOf(node): where a laid node is on the screen, as the target says.
+	constructor(event, laid, rectOf = null) {
 		super(event);
 		this.laid = laid;
+		this.rectOf = rectOf;
+	}
+	// Where the nodes in the reacting one that can be dragged as a dragtype are on the screen,
+	// in order: what `DropAmong` counts.
+	boundsOf(dragtype) {
+		if (this.rectOf === null) return [];
+		return this.laid
+			.all()
+			.filter((node) => node.attrs.dragtype === dragtype)
+			.map((node) => this.rectOf(node));
 	}
 }
 
@@ -682,19 +695,14 @@ export class TuiTarget extends Target {
 		return node;
 	}
 	buildAll(treeNodes, path, parent, style) {
-		return treeNodes.flatMap((treeNode) => {
-			if (treeNode instanceof PathNode)
-				return this.buildAll(
-					treeNode.children,
-					path.concat(new Path(treeNode.steps)),
-					parent,
-					style,
-				);
-			if (treeNode instanceof Text)
-				return [this.build(new Element("text", {}, {}, [treeNode], TUI_NS), path, parent, style)];
-			if (treeNode instanceof Element) return [this.build(treeNode, path, parent, style)];
-			throw new TypeError(`Not a node of a static tree: ${treeNode}`);
-		});
+		return itemsOf(treeNodes, path).map(({ node, path }) =>
+			this.build(
+				node instanceof Text ? new Element("text", {}, {}, [node], TUI_NS) : node,
+				path,
+				parent,
+				style,
+			),
+		);
 	}
 	nodeOf(key) {
 		return key === null || this.root === null
@@ -808,15 +816,15 @@ export class TuiTarget extends Target {
 			// data again, last: what the event says (a checkbox's `checked` to be) is over what
 			// the node has now.
 			const context = new TuiEventContext(
-				{
+				eventData({
 					drag: this.drag,
-					pointer: null,
 					...event,
 					...current.eventData(),
 					rect: this.rectOf(current),
 					...data,
-				},
+				}),
 				current,
+				(node) => this.rectOf(node),
 			);
 			this.emit(current.path, reaction.resolve(context));
 			return reaction;
@@ -887,13 +895,9 @@ export class TuiTarget extends Target {
 		if (this.drag === null) {
 			const dragged = this.nodeOf(this.pressed.draggableKey);
 			if (dragged === null || (x === this.pressed.x && y === this.pressed.y)) return;
-			this.drag = new Drag(
-				dragged.path,
-				dragged.attrs.dragtype ?? null,
-				dragged.path.getIn(this.renderedRoot),
-			);
+			this.drag = this.dragOf(dragged.path, dragged.attrs.dragtype);
 			this.draggedKey = dragged.key;
-			this.send(dragged, "dragstart", { pointer: { x, y } });
+			this.send(dragged, "dragstart", { pointer: pointerOn(x, y) });
 		}
 		this.overKey = this.dropTargetOf(this.nodeAt(x, y))?.key ?? null;
 		this.paint();
@@ -910,7 +914,7 @@ export class TuiTarget extends Target {
 			return;
 		}
 		const over = this.dropTargetOf(this.nodeAt(x, y));
-		if (over !== null) this.send(over, "drop", { pointer: { x, y } });
+		if (over !== null) this.send(over, "drop", { pointer: pointerOn(x, y) });
 		const dragged = this.nodeOf(this.draggedKey);
 		if (dragged !== null) this.send(dragged, "dragend", {});
 		this.drag = null;

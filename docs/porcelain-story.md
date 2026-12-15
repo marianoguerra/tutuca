@@ -1,7 +1,7 @@
 # porcelain/story
 
 A story, its acts, its rules and what they find, written short. Imports `message`, `path`,
-`target/drag`, `util/find`, `extra/story` and `extra/moves`.
+`target`, `util/find`, `extra/story` and `extra/moves`.
 
 Each function gives what its class does with `new`. Where a class takes a name of the book's
 (`extra/story`), the function may be given beside it: it is put in the names under that name.

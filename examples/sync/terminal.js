@@ -1,6 +1,6 @@
 // An example in a terminal: its root kept as its arguments say (./node.js), and shown on a
 // terminal's target.
-import { attachTerminal, Host, TuiTarget } from "../../dist/tutuca.tui.js";
+import { attachTerminal, Host, join, TuiTarget } from "../../dist/tutuca.tui.js";
 import { nodeSync } from "./node.js";
 
 // An example in a terminal, whole: its root kept as its arguments say (nodeSync), a host,
@@ -40,8 +40,6 @@ export const runTerminal = async ({
 		await synced.leave();
 		process.exit(0);
 	});
-	target.render(host.root);
-	host.afterTurn((root) => target.render(root));
-	target.onMessage = (path, message) => host.arrive(path, message);
-	return { host, target, synced };
+	const stop = join(host, target);
+	return { host, target, synced, stop };
 };

@@ -16,7 +16,7 @@ import { ClassNames, isClassAttr } from "../util/margaui.js";
 import { Walker, walkViews } from "../util/walk.js";
 import { Call, Each, Field, Local, LoopOf, On, Send, ViewExpression, WithLocals } from "../view.js";
 import { Contract, PureChange } from "./component.js";
-import { Capture, DropHalf, DropIndex, EventProperty, SvgPoint } from "./event-args.js";
+import { Capture, DropAmong, DropHalf, DropIndex, EventProperty, SvgPoint } from "./event-args.js";
 import { DroppedFiles, TargetFiles } from "./files.js";
 import { signatureOf } from "./schema.js";
 import { unmetUses } from "./uses.js";
@@ -72,6 +72,7 @@ const EVENT_ARGS = [
 	EventArg,
 	EventProperty,
 	DropIndex,
+	DropAmong,
 	SvgPoint,
 	DropHalf,
 	TargetFiles,
@@ -88,10 +89,12 @@ const wrongEventFor = (arg, eventType) => {
 		return "the key is only in key events (keydown, keyup)";
 	if (arg instanceof EventArg && arg.name === "drag" && !DRAG_EVENT.test(eventType))
 		return "what is dragged is only in drag events";
-	if (isOneOf(arg, [DropHalf, DropIndex, SvgPoint]) && !POINTER_EVENT.test(eventType))
+	if (isOneOf(arg, [DropHalf, DropIndex, DropAmong, SvgPoint]) && !POINTER_EVENT.test(eventType))
 		return `${arg.constructor.name} reads where the pointer is: only mouse, pointer and drag events say`;
 	if (arg instanceof DropIndex && typeof arg.selector !== "string")
 		return "DropIndex takes the selector of the elements it counts, as text";
+	if (arg instanceof DropAmong && typeof arg.dragtype !== "string")
+		return "DropAmong takes the dragtype of the elements it counts, as text";
 	if (arg instanceof TargetFiles && !["change", "input"].includes(eventType))
 		return "TargetFiles is only in an input's change and input events";
 	if (arg instanceof DroppedFiles && !["drop", "paste"].includes(eventType))
