@@ -2,18 +2,9 @@ import type { ComponentSpec } from "../component.js";
 import type { Choices } from "./choice.js";
 import type { Driver } from "./driver.js";
 import type { Environment, Level } from "./environment.js";
-import {
-	type Act,
-	type Book,
-	type Cover,
-	type Move,
-	type Names,
-	type Rule,
-	Run,
-	type Session,
-	Start,
-	type Verdict,
-} from "./story.js";
+import { type Book, type Cover, type Move, Run, type Session, type Verdict } from "./story.js";
+import { type Act, type Names, Start } from "./story-acts.js";
+import { type Rule } from "./story-rules.js";
 import { type ValueSize, Values } from "./values.js";
 import { Vocabulary } from "./vocabulary.js";
 

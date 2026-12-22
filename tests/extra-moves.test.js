@@ -17,7 +17,8 @@ import {
 	Weighted,
 	When,
 } from "../src/extra/moves.js";
-import { Answers, Elapses, Fires, Has, Names, Sends, STORY_KINDS } from "../src/extra/story.js";
+import { STORY_KINDS } from "../src/extra/story.js";
+import { Answers, Elapses, Fires, Has, Names, Sends } from "../src/extra/story-acts.js";
 import { TextTarget } from "../src/extra/to-html.js";
 import { Values } from "../src/extra/values.js";
 import { Vocabulary } from "../src/extra/vocabulary.js";

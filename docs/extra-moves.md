@@ -1,8 +1,8 @@
 # extra/moves
 
-What can be done next from where a driver is, chosen with choices. Imports `message`, `node`,
-`path`, `record`, `util/find`, `extra/describe`, `extra/schema`, `extra/story` and
-`extra/vocabulary`.
+What can be done next from where a driver is, chosen with choices. Imports `record`, `path`,
+`message`, `node`, `util/find`, `extra/schema`, `extra/describe`, `extra/vocabulary`,
+`extra/story-acts` and `extra/story`.
 
 A story says what is done. A **move** says what could be: `move.next(driver, choices, values,
 names)` gives an action of `extra/story` (a `Sends`, a `Fires`, an `Answers`, an `Elapses`)

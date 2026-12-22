@@ -35,7 +35,8 @@ as an object whose methods and getters go on the prototype of every instance.
 it when its type says it is valid, and the type's default otherwise, made in the same scope as the
 instance.
 
-Instances are frozen. `update(instance, change)` runs `change` on an immer draft and returns the
+Instances are frozen, and so are the lists and maps they are made with, at any depth: a list given
+to `make` is the instance's from then on. `update(instance, change)` runs `change` on an immer draft and returns the
 next instance: a new frozen object, same prototype, same `RecordInfo`. What wasn't changed is
 shared with the instance before. If `change` changes nothing, the result is the very same instance.
 

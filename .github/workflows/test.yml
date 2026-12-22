@@ -22,3 +22,11 @@ jobs:
       - run: npm run check:ts
       # Not `npm test`, whose pretest would build dist/ again.
       - run: node --test "tests/*.test.js" "tests/*.test.ts" "examples/*/*.test.js"
+      # GTK's and GPUI's targets on their fake backends, which need nothing of either installed
+      # but this package, by its name: they are in it, so a link is all.
+      - run: |
+          for shell in gtk gpui; do
+            mkdir -p "$shell/node_modules"
+            ln -sfn ../.. "$shell/node_modules/tutuca"
+          done
+          node --test "gtk/tests/*.test.js" "gpui/tests/*.test.js"

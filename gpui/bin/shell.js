@@ -4,7 +4,7 @@
 // into gpui/.shell/ (gitignored) and checked against the checksum published beside it.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -58,12 +58,6 @@ export const shellEnv = () => ({
 	...process.env,
 	GPUI_SHELL_HOME: process.env.GPUI_SHELL_HOME ?? join(home, "home"),
 });
-
-// Its declarations (gpui-kit.d.ts, written by `gpui-shell types`), when they are there.
-export const readTypes = (appDir) => {
-	const file = join(appDir, "gpui-kit.d.ts");
-	return existsSync(file) ? readFileSync(file, "utf8") : null;
-};
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	const run = spawnSync(await shellPath(), process.argv.slice(2), {

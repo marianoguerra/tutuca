@@ -8,7 +8,9 @@ import { Memory, Tree } from "./environment.js";
 import { Transition } from "./host.js";
 import { componentPaths, MOVE_KINDS, movesAt, Weighted } from "./moves.js";
 import { NumberType, StringType } from "./schema.js";
-import { ActResult, CanAlways, LeadsTo, Names, Run, STORY_KINDS, Start, Story } from "./story.js";
+import { ActResult, Run, STORY_KINDS, Story } from "./story.js";
+import { Names, Start } from "./story-acts.js";
+import { CanAlways, LeadsTo } from "./story-rules.js";
 import { Values } from "./values.js";
 import { DATA, isA, Kind, listOf, orNull, Vocabulary } from "./vocabulary.js";
 

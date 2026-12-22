@@ -9,6 +9,16 @@
 - `stageElementIn(window)` (`bench/element`) is what the bench's elements and the playground are
   made from. `elementsIn` and `disabledAt` are `util/find`'s.
 
+### Changed
+
+- `extra/story` is three modules: `extra/story-acts` (`Names`, starts, actions and claims),
+  `extra/story-rules` (the rules) and `extra/story` (stories, books and runs). `extra/lint` reads
+  the views, and stands on `extra/lint-spec`, `extra/lint-types` and `extra/lint-source`. The bundles
+  export what they did, but for the type `Led`: what changes is an import of a module of `src/`
+  by its path. Where a path leads is `lint.types.leadsTo`, in place of `lint.leadsTo`.
+- **What an instance is made with is frozen**: a list or a map given to `make` can't be changed
+  afterwards by whoever gave it, as what an `update` leaves can't. Before, only the instance was.
+
 ### Fixed
 
 - **A task that throws no longer holds up the others.** What ran before it in the same turn is

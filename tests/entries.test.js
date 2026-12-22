@@ -47,7 +47,9 @@ const assertExports = async (entry, entryName, modules) => {
 
 // What an app is looked at with while it is made.
 const DEV = ["src/extra/checks.js", "src/extra/check-cache.js", "src/extra/path-tree.js"];
-const LINT = ["src/extra/lint.js"];
+const LINT = ["src/extra/lint-spec.js", "src/extra/lint.js"];
+// What lint reads with, of no use to whoever runs it: no entry exports it.
+const LINT_READS = ["src/extra/lint-source.js", "src/extra/lint-types.js"];
 // What an app is tested with.
 const TEST = [
 	"src/extra/choice.js",
@@ -55,6 +57,8 @@ const TEST = [
 	"src/extra/environment.js",
 	"src/extra/explore.js",
 	"src/extra/moves.js",
+	"src/extra/story-acts.js",
+	"src/extra/story-rules.js",
 	"src/extra/story.js",
 	"src/extra/seeded.js",
 	"src/extra/values.js",
@@ -68,11 +72,14 @@ const OF_THE_DOM = ["src/extra/lowering.js", "src/porcelain/app.js"];
 const DRAG = "src/target/drag.js";
 // What an app runs with: every other module of the folders. A later folder's name is over an
 // earlier one's: an extra's over a module's.
-const REST = modulesIn(["src/util", "src/extra", "src/porcelain"], [...DEV, ...LINT, ...TEST]);
+const REST = modulesIn(
+	["src/util", "src/extra", "src/porcelain"],
+	[...DEV, ...LINT, ...LINT_READS, ...TEST],
+);
 // The markdown target: it takes no input, so it is in both, beside the one that does.
 const MD = "src/target/md.js";
-// What a target stands on and no entry exports.
-const STOOD_ON = ["src/target/vdom.js", "src/target/cells.js"];
+// What a target, or lint, stands on and no entry exports.
+const STOOD_ON = [...LINT_READS, "src/target/vdom.js", "src/target/cells.js"];
 
 test("the core exports every name of every module and of the DOM target, and no other", async () => {
 	await assertExports(core, "entries/tutuca.core.js", modulesIn(["src", "src/target/dom.js"]));
@@ -103,7 +110,7 @@ test("dev, lint and test export what an app is looked at, linted and tested with
 	await assertExports(testing, "entries/tutuca.test.js", TEST);
 });
 
-test("every module of src/ is exported by an entry, but what a target stands on", () => {
+test("every module of src/ is exported by an entry, but what a target or lint stands on", () => {
 	const exported = new Set([
 		...modulesIn(["src", "src/target/dom.js", "src/target/tui.js", DRAG, MD, ...REST]),
 		...[...DEV, ...LINT, ...TEST],
@@ -144,7 +151,11 @@ test("a bundle has one target that takes input in it, what it stands on, and mar
 
 test("what an app runs with has nothing it is looked at, linted or tested with", () => {
 	for (const bundle of ["tutuca.core", "tutuca.full", "tutuca.tui", "tutuca.effect"])
-		assert.deepEqual(has(bundle, [...DEV, ...LINT, ...TEST]), [], `${bundle} has these in it`);
+		assert.deepEqual(
+			has(bundle, [...DEV, ...LINT, ...LINT_READS, ...TEST]),
+			[],
+			`${bundle} has these in it`,
+		);
 });
 
 test("the core has no utility, extra, porcelain, bench or playground in it", () => {

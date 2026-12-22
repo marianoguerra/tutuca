@@ -10,43 +10,44 @@ import type {
 	Weighted,
 	When,
 } from "../extra/moves.js";
-import type { Action, Move } from "../extra/story.js";
+import type { Move } from "../extra/story.js";
+import { Book, type BookSaid, Story } from "../extra/story.js";
+import type { Action } from "../extra/story-acts.js";
 import {
 	type Act,
-	Agrees,
-	Always,
 	Answers,
 	Applies,
 	Arrives,
 	Asks,
-	Book,
-	type BookSaid,
-	CanAlways,
 	Changes,
 	type Claim,
-	type Within as Deadline,
 	Elapses,
-	EndsClean,
 	Fires,
-	Handled,
 	Has,
 	Holds,
 	Inside,
-	LeadsTo,
 	Makes,
 	type NamesSaid,
-	Never,
-	OnlyAfter,
 	Queries,
 	Receives,
-	type Rule,
 	Sends,
 	type Shown,
 	Shows,
 	ShowsNo,
 	type Start,
-	Story,
-} from "../extra/story.js";
+} from "../extra/story-acts.js";
+import {
+	Agrees,
+	Always,
+	CanAlways,
+	type Within as Deadline,
+	EndsClean,
+	Handled,
+	LeadsTo,
+	Never,
+	OnlyAfter,
+	type Rule,
+} from "../extra/story-rules.js";
 import type { Values } from "../extra/values.js";
 import type { HostHandlers } from "../host.js";
 import type { Message } from "../message.js";

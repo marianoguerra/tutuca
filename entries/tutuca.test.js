@@ -8,6 +8,8 @@ export * from "../src/extra/explore.js";
 export * from "../src/extra/moves.js";
 export * from "../src/extra/seeded.js";
 export * from "../src/extra/story.js";
+export * from "../src/extra/story-acts.js";
+export * from "../src/extra/story-rules.js";
 export * from "../src/extra/values.js";
 export * from "../src/extra/vocabulary.js";
 export * from "../src/porcelain/story.js";

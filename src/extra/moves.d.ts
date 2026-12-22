@@ -2,7 +2,8 @@ import { Path } from "../path.js";
 import type { Choices } from "./choice.js";
 import type { Driver } from "./driver.js";
 import type { Level } from "./environment.js";
-import { type Action, type Claim, Move, type Names, type Used } from "./story.js";
+import { Move } from "./story.js";
+import { type Action, type Claim, type Names, type Used } from "./story-acts.js";
 import type { Values } from "./values.js";
 import type { Kind } from "./vocabulary.js";
 

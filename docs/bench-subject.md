@@ -1,8 +1,8 @@
 # bench/subject
 
-What a bench has on it: an example, live, and what it says of itself as data. Imports
-`record`, `message`, `deliver`, `extra/environment`, `extra/story`, `extra/explore`, `extra/to-html`,
-`porcelain/app`, `porcelain/story` and `bench/example`.
+What a bench has on it: an example, live, and what it says of itself as data. Imports `record`,
+`message`, `deliver`, `extra/to-html`, `extra/environment`, `extra/story-acts`, `extra/story`,
+`extra/explore`, `porcelain/app`, `porcelain/story` and `bench/example`.
 
 A `Subject` is one run on one [`Driver`](extra-driver.md). The acts of a story are taken one
 at a time, forwards and back, and whatever is done by hand (an event on what is shown, a

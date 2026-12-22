@@ -11,37 +11,37 @@ import {
 	Weighted,
 	When,
 } from "../src/extra/moves.js";
+import { Book, STORY_KINDS, Story } from "../src/extra/story.js";
 import {
-	Agrees,
-	Always,
 	Answers,
 	Applies,
 	Arrives,
 	Asks,
-	Book,
-	CanAlways,
 	Changes,
 	Elapses,
-	EndsClean,
 	Fires,
-	Handled,
 	Has,
 	Holds,
 	Inside,
-	LeadsTo,
 	Makes,
 	NamedStart,
 	Names,
-	Never,
-	OnlyAfter,
 	Queries,
 	Receives,
 	Sends,
 	Shows,
 	ShowsNo,
-	STORY_KINDS,
-	Story,
-} from "../src/extra/story.js";
+} from "../src/extra/story-acts.js";
+import {
+	Agrees,
+	Always,
+	CanAlways,
+	EndsClean,
+	Handled,
+	LeadsTo,
+	Never,
+	OnlyAfter,
+} from "../src/extra/story-rules.js";
 import { Vocabulary } from "../src/extra/vocabulary.js";
 import { Message } from "../src/message.js";
 import { FieldStep, Path } from "../src/path.js";

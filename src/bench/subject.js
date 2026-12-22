@@ -7,7 +7,8 @@
 import { componentPathAt } from "../deliver.js";
 import { reaches, Tree } from "../extra/environment.js";
 import { check, Explorer, VOCABULARY } from "../extra/explore.js";
-import { Answers, Book, Elapses, Names, Sends, Start, Story } from "../extra/story.js";
+import { Book, Story } from "../extra/story.js";
+import { Answers, Elapses, Names, Sends, Start } from "../extra/story-acts.js";
 import { toHTML } from "../extra/to-html.js";
 import { Message } from "../message.js";
 import { registerAnswerers } from "../porcelain/app.js";

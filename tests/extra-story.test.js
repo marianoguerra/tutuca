@@ -4,41 +4,39 @@ import { Ask } from "../src/ask.js";
 import { ComponentScope } from "../src/component.js";
 import { Driver } from "../src/extra/driver.js";
 import { Dom, Memory, Tree } from "../src/extra/environment.js";
+import { ActResult, Book, Run, STORY_KINDS, Story } from "../src/extra/story.js";
 import {
 	Act,
-	ActResult,
-	Agrees,
-	Always,
 	Answers,
 	Applies,
 	Arrives,
 	Asks,
-	Book,
-	CanAlways,
 	Changes,
 	Claim,
 	Elapses,
-	EndsClean,
 	Fires,
-	Handled,
 	Has,
 	Holds,
 	Inside,
-	LeadsTo,
 	Makes,
 	NamedStart,
 	Names,
-	Never,
-	OnlyAfter,
 	Queries,
 	Receives,
-	Run,
 	Sends,
 	Shows,
 	ShowsNo,
-	STORY_KINDS,
-	Story,
-} from "../src/extra/story.js";
+} from "../src/extra/story-acts.js";
+import {
+	Agrees,
+	Always,
+	CanAlways,
+	EndsClean,
+	Handled,
+	LeadsTo,
+	Never,
+	OnlyAfter,
+} from "../src/extra/story-rules.js";
 import { TextTarget } from "../src/extra/to-html.js";
 import { Vocabulary } from "../src/extra/vocabulary.js";
 import { Message } from "../src/message.js";

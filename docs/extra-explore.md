@@ -1,8 +1,8 @@
 # extra/explore
 
 A book's rules, tried on runs nobody wrote: at random, and every way. Imports `record`,
-`extra/choice`, `extra/environment`, `extra/host`, `extra/moves`, `extra/schema`,
-`extra/story`, `extra/values` and `extra/vocabulary`.
+`extra/schema`, `extra/host`, `extra/choice`, `extra/values`, `extra/vocabulary`,
+`extra/environment`, `extra/story-acts`, `extra/story-rules`, `extra/story` and `extra/moves`.
 
 A story is one run somebody wrote. A book's rules are said of every run, so an
 **`Explorer`** makes others: from where each story starts and from where it ends, it does what

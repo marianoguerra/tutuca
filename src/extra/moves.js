@@ -19,7 +19,8 @@ import {
 } from "../util/find.js";
 import { describe } from "./describe.js";
 import { NumberType, StringType } from "./schema.js";
-import { Answers, Claim, Elapses, Fires, Move, Sends } from "./story.js";
+import { Move } from "./story.js";
+import { Answers, Claim, Elapses, Fires, Sends } from "./story-acts.js";
 import { DATA, isA, Kind, listOf } from "./vocabulary.js";
 
 // An object that is no list: a map, or a component.

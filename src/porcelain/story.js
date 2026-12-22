@@ -1,34 +1,35 @@
 import { Answering, Events, Messages, NamedMove, Time, Weighted, When } from "../extra/moves.js";
+import { Book, Story } from "../extra/story.js";
 import {
-	Agrees,
-	Always,
 	Answers,
 	Applies,
 	Arrives,
 	Asks,
-	Book,
-	CanAlways,
 	Changes,
 	Elapses,
-	EndsClean,
 	Fires,
-	Handled,
 	Has,
 	Holds,
 	Inside,
-	LeadsTo,
 	Makes,
 	NamedStart,
 	Names,
-	Never,
-	OnlyAfter,
 	Queries,
 	Receives,
 	Sends,
 	Shows,
 	ShowsNo,
-	Story,
-} from "../extra/story.js";
+} from "../extra/story-acts.js";
+import {
+	Agrees,
+	Always,
+	CanAlways,
+	EndsClean,
+	Handled,
+	LeadsTo,
+	Never,
+	OnlyAfter,
+} from "../extra/story-rules.js";
 import { Message } from "../message.js";
 import { EntryStep, FieldStep, IndexStep, KeyStep, Path } from "../path.js";
 import { isPlainObject } from "../schema.js";

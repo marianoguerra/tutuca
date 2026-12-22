@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { infoOf, isRecord, RecordInfo, RecordSpec, tutucaSym, update } from "../src/record.js";
-import { ArrayType, NumberType, RecordType, StringType } from "../src/schema.js";
+import { ArrayType, NumberType, RecordType, StringType, Type } from "../src/schema.js";
 
 const counterSpec = new RecordSpec(
 	"Counter",
@@ -117,4 +117,24 @@ test("a field may be named as a method of Object.prototype", () => {
 		constructor: new NumberType(),
 	});
 	assert.equal(spec.name, "Named");
+});
+
+test("what an instance is made with is frozen with it: whoever gave it can't change it after", () => {
+	class Anything extends Type {
+		is() {
+			return true;
+		}
+	}
+	const spec = new RecordSpec("Holder", { items: new ArrayType(new Anything()) });
+	const given = [{ deep: [1] }];
+	const instance = spec.make({ items: given });
+	assert.throws(() => given.push(2), TypeError);
+	assert.throws(() => given[0].deep.push(2), TypeError);
+	const next = update(instance, (draft) => {
+		draft.items.push(3);
+	});
+	assert.deepEqual(next.items, [{ deep: [1] }, 3]);
+	// What has a class of its own is left as it is.
+	const date = new Date(0);
+	assert.equal(Object.isFrozen(spec.make({ items: [date] }).items[0]), false);
 });

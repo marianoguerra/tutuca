@@ -1,4 +1,4 @@
-import { immerable, isDraft, produce } from "../deps/immer.js";
+import { freeze, immerable, isDraft, produce } from "../deps/immer.js";
 
 export const tutucaSym = Symbol("Tutuca");
 
@@ -46,7 +46,9 @@ export class RecordSpec {
 		const instance = Object.create(this.proto, props);
 		for (const [field, type] of Object.entries(this.fields))
 			instance[field] = type.make(values[field], scope);
-		return Object.freeze(instance);
+		// And the lists and maps in it, as `update` leaves them: what was given is no longer
+		// whoever gave it's to change.
+		return freeze(instance, true);
 	}
 }
 

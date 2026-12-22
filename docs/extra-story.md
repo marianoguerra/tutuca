@@ -1,9 +1,8 @@
 # extra/story
 
-Where something starts, what is done to it and what holds of it, as data: run in a test.
-Imports `message`, `node`, `path`, `record`, `target`, `util/find`, `extra/driver`,
-`extra/environment`, `extra/host`, `extra/schema`, `extra/sync-plain` and
-`extra/vocabulary`.
+Where something starts, what is done to it and what holds of it, as data: run in a test. Imports
+`path`, `message`, `target`, `util/find`, `extra/schema`, `extra/vocabulary`, `extra/environment`,
+`extra/driver`, `extra/story-acts` and `extra/story-rules`.
 
 A test of a component is a list of things done and things expected. Written as code, it is
 only a test. Written as data, a **`Story`** is also something to read ("a todo is done and
@@ -17,7 +16,8 @@ made again differ only in who chose its actions (`extra/explore`), and every one
 the same claims and rules.
 
 ```js
-import { Book, Fires, Has, Names, NamedStart, Shows, Story } from "./extra/story.js";
+import { Fires, Has, Names, NamedStart, Shows } from "./extra/story-acts.js";
+import { Book, Story } from "./extra/story.js";
 import { ByPlaceholder, ByText } from "./util/find.js";
 
 const box = new ByPlaceholder("What needs to be done?");
@@ -89,54 +89,10 @@ and the rest run in memory. What needs more than the run has is skipped, saying 
 tree`), and so is what follows something to do that was skipped, since it is said of where that
 would have led. Nothing fails for want of an environment: `run.skipped` is what was left out.
 
-## The acts
+## The acts and the rules
 
-What is done (an **`Action`**, with `run(driver)`):
-
-| Act | Does |
-|---|---|
-| `new Sends(message, path)` | a message from outside, at a path (the root's when none) |
-| `new Applies(path, name, args)` | a pure message applied to the component there |
-| `new Fires(locator, type, event)` | an event on something shown, with what it carries (`driver.fire`) |
-| `new Answers(ask, outcome, value)` | the answer to an ask the driver holds |
-| `new Elapses(milliseconds)` | time passes |
-| `new Inside(locator, acts)` | acts, each with what it finds looked for inside what the locator finds |
-
-What holds now (a **`Claim`**, with `check(driver, names)`, which gives why it doesn't hold or
-null, and throws when it can't tell):
-
-| Act | Says |
-|---|---|
-| `new Shows(locator, { text, value, attrs, count })` | one thing is shown, or `count` of them; with that text, that `value` attr and those attrs, when said |
-| `new ShowsNo(locator)` | nothing it finds is shown |
-| `new Has(expected, path)` | the component at a path, as plain data, says what is expected: every key of it, and others besides |
-| `new Queries(name, expected, { path, args })` | a query of the component at a path gives that |
-| `new Holds(name)` | a named check of the root, `(root, driver) => boolean` |
-| `new Changes(name)` | a named check of a step, `(before, after, act, driver) => boolean`: in a rule |
-| `new Receives(message)` | a message of that name reached the host, with those args when it has any |
-| `new Asks(ask, args)` | an ask waits for its answer, with those args when they are said |
-| `new Arrives(name, path)` | a message of that name was handled by now, at that path when it is said |
-
-A project adds its own by subclassing `Action` or `Claim`, and a `Kind` for it.
-
-## The rules
-
-A **`Rule`** is said of a run: `start(stage)` gives a monitor, which is told of each step and
-of the end, and remembers no more than its `state`. A monitor whose
-`end` lets time pass says `passesTime`, and is asked after the others.
-
-| Rule | Says |
-|---|---|
-| `new Always(claim)`, `new Never(claim)` | at the start and after every step |
-| `new LeadsTo(from, to, within)` | once `from` holds, `to` does: within `{ steps }` (a step that changes nothing isn't one), within `{ ms }` of the driver's clock, or by the end of the run, once what waits for time has run. A run that ends before a deadline in `ms` is judged as if that time had passed, and none is judged at its end while an ask waits |
-| `new OnlyAfter(claim, earlier)` | `claim` holds only once `earlier` has |
-| `new CanAlways(claim)` | from wherever a run is, something can be done that leads to it: told by `extra/explore`, from every run |
-| `new Agrees(other, view)` | the same done to another start leaves both the same, as plain data or by a named view. With no other, done twice: a handler that reads the world itself is told |
-| `new Handled()` | nothing sent is left unhandled |
-| `new EndsClean()` | nothing waits at the end: no ask, no timer |
-
-There is no "next" and no "the step before": both mean something else when a step that
-changes nothing is put in.
+The acts are [`extra/story-acts`](extra-story-acts.md)'s and the rules
+[`extra/story-rules`](extra-story-rules.md)'s: a table of each is there.
 
 ## With other views
 
@@ -155,10 +111,8 @@ Bombadil and Typed TLA+, rules said over time.
 
 ## Its types
 
-- `StorySaid`, `BookSaid`, `NamesSaid`: what each is made from. `RunOptions`: what a run may
+- `StorySaid`, `BookSaid`: what each is made from. `RunOptions`: what a run may
   say.
-- `Shown`: what a `Shows` expects. `ActOutcome` is `"ok"`, `"failed"`, `"error"` or
+- `ActOutcome` is `"ok"`, `"failed"`, `"error"` or
   `"skipped"`; `Verdict` is `"ok"`, `"broken"` or `"error"`; `Cover` is `"none"`,
   `"messages"` or `"fields"`.
-- `Monitor`, `Stage` and `Step`: what a rule is given and gives. `Used`: a name something
-  uses, with its section.

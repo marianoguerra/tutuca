@@ -1,9 +1,8 @@
 # extra/lint
 
-What is wrong in components and their views, found without running them. Imports `component`,
-`loop`, `message`, `node`, `path`, `provide`, `target`, `view`, `util/walk`, `util/margaui`,
-`extra/event-args`, `extra/files`, `extra/schema`, `extra/component` and
-`extra/uses`.
+What is wrong in components and their views, found without running them. Imports `message`, `node`,
+`view`, `provide`, `target`, `util/walk`, `util/margaui`, `extra/event-args`, `extra/files`,
+`extra/schema`, `extra/lint-types` and `extra/lint-spec`.
 
 A view names things as text: a field, a message, a loop, a view. A misspelled one is found
 when the view is evaluated, or when the button is pressed. `lint` reads every view of a target
@@ -25,6 +24,9 @@ when the view is evaluated, or when the button is pressed. `lint` reads every vi
   above, which component a field of any holds).
 - **`Lint`**: the `Walker` that does it. `new Lint(target, options).run()` gives the issues;
   a subclass adds a rule by overriding a visit and calling `report(level, code, message, node)`.
+  It goes over the views. What a component says of itself is `lint.specLint`'s
+  ([`extra/lint-spec`](extra-lint-spec.md)), and where a path leads `lint.types`'
+  ([`extra/lint-types`](extra-lint-types.md)).
 
 ```js
 import { lint } from "./extra/lint.js";
@@ -103,7 +105,4 @@ said here again, for a view written in JavaScript or given to `porcelain/compone
 ## Its types
 
 - `LintLevel` is `"error"` or `"warning"`.
-- `LintOptions`: the second argument of `lint` and of `Lint`. `Problematic` is what `metas`
-  holds: anything with `problems(spec)`.
-- `Led`: what `lint.leadsTo(spec, abstractPath)` gives, the type an abstract path leads to and what is
-  wrong with it.
+- `LintOptions`: the second argument of `lint` and of `Lint`.

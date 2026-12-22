@@ -2,15 +2,8 @@ import type { Driver } from "../extra/driver.js";
 import type { Environment, Level } from "../extra/environment.js";
 import type { Exploration, ExplorationMode, Report } from "../extra/explore.js";
 import type { LintIssue } from "../extra/lint.js";
-import {
-	type Act,
-	type Book,
-	type Names,
-	type Run,
-	type Session,
-	Start,
-	type Story,
-} from "../extra/story.js";
+import { type Book, type Run, type Session, type Story } from "../extra/story.js";
+import { type Act, type Names, Start } from "../extra/story-acts.js";
 import type { Example } from "./example.js";
 
 // A root that is given: where a run goes on from what was left.
