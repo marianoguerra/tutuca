@@ -60,7 +60,7 @@
 			}
 		},
 		{
-			"includes": ["gpui/src/shell.js", "gpui/src/backend-shell.js", "examples/sync/gpui-app.js"],
+			"includes": ["gtk/**", "gpui/**", "examples/sync/gpui-app.js"],
 			"linter": {
 				"rules": {
 					"correctness": {
