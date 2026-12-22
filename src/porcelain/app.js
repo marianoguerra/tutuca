@@ -21,12 +21,26 @@ export const answer = (ask, handler) => new Answerer(ask, handler);
 // Says, in the scope a root was made in, who answers each ask: what `app` does with `asks`.
 // It is `scope.registerAskHandler` for each, and no more: a scope further in may still say
 // another. A root made in no scope has nowhere to say it, and it is refused.
+// It gives what takes them out again: the scope may outlive the app they were said for.
 export const registerAnswerers = (root, answerers) => {
-	if (answerers.length === 0) return;
+	if (answerers.length === 0) return () => {};
 	const scope = infoOf(root)?.scope ?? null;
 	if (scope === null)
 		throw new Error("asks are answered in the scope the root was made in, and it was made in none");
-	for (const { ask, handler } of answerers) scope.registerAskHandler(ask, handler);
+	const said = [];
+	const forget = () => {
+		for (const { ask, handler } of said.splice(0)) scope.unregister("asks", ask.name, handler);
+	};
+	try {
+		for (const answerer of answerers) {
+			scope.registerAskHandler(answerer.ask, answerer.handler);
+			said.push(answerer);
+		}
+	} catch (error) {
+		forget();
+		throw error;
+	}
+	return forget;
 };
 
 // A page's app: a host and a DOM target, joined as every page joins them. The target is given
@@ -39,7 +53,8 @@ export const registerAnswerers = (root, answerers) => {
 // `views(target)` gives the target the views of specs written without them, the core's, with
 // `target.define(spec, { main: view })`: views belong to a target.
 // It gives the host, the target and `stop()`, what a page does with an app it no longer shows:
-// what waits is given up, and nothing that happens there is a message any more.
+// what waits is given up, nothing that happens there is a message any more, and the scope is
+// left as it was, for another app to be made in it.
 export const app = ({
 	root,
 	container,
@@ -50,14 +65,23 @@ export const app = ({
 	requestTurn = (run) => setTimeout(run, 0),
 	...hostOptions
 }) => {
-	registerAnswerers(root, asks);
-	const host = new Host(root, { requestTurn, ...hostOptions });
-	const target = defineViews(new DomTarget(container), specs);
-	views?.(target);
-	if (cache) {
-		target.cache = new IdentityCache();
-		target.lowering = new MemoLowering();
+	const forget = registerAnswerers(root, asks);
+	try {
+		const host = new Host(root, { requestTurn, ...hostOptions });
+		const target = defineViews(new DomTarget(container), specs);
+		views?.(target);
+		if (cache) {
+			target.cache = new IdentityCache();
+			target.lowering = new MemoLowering();
+		}
+		const leave = join(host, target);
+		const stop = () => {
+			leave();
+			forget();
+		};
+		return { host, target, stop };
+	} catch (error) {
+		forget();
+		throw error;
 	}
-	const stop = join(host, target);
-	return { host, target, stop };
 };

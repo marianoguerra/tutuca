@@ -84,3 +84,18 @@ test("a scope says where it is as names, which lead back to it from the root", (
 	// A name not there yet is made: what was saved can be read before its scope is set up.
 	assert.equal(app.descend(["later", "on"]).parent, app.child("later"));
 });
+
+test("what was registered is taken out by whoever has it, and by nobody else", () => {
+	const app = new Scope("app");
+	const inner = app.child("inner");
+	const [outerNow, innerNow] = [() => 1, () => 2];
+	app.register("asks", "now", outerNow);
+	inner.register("asks", "now", innerNow);
+	assert.equal(inner.unregister("asks", "now", outerNow), false, "another value");
+	assert.equal(inner.unregister("asks", "later", innerNow), false);
+	assert.equal(inner.unregister("components", "now", innerNow), false);
+	assert.equal(inner.find("asks", "now"), innerNow);
+	assert.equal(inner.unregister("asks", "now", innerNow), true);
+	assert.equal(inner.find("asks", "now"), outerNow);
+	assert.doesNotThrow(() => inner.register("asks", "now", innerNow));
+});

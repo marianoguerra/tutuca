@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { exampleOf } from "../src/bench/example.js";
 import { Subject } from "../src/bench/subject.js";
 import { ComponentScope } from "../src/component.js";
+import { answer } from "../src/porcelain/app.js";
+import { infoOf } from "../src/record.js";
 import { jarModule, WhatTime } from "./bench-jar.js";
 
 const subjectOf = (options = {}, given = {}) => {
@@ -189,4 +191,35 @@ test("it goes on from a root it is given, with no acts of its own", () => {
 test("nothing on it, nothing is done", () => {
 	const subject = new Subject(exampleOf(jarModule()));
 	assert.throws(() => subject.perform("step"), /Nothing is on the bench/);
+});
+
+// The jar in a scope of its own, with who answers it said by the example.
+const askingExample = () => {
+	const module = jarModule({ withBook: false });
+	const scope = new ComponentScope("jar");
+	scope.registerComponent(module.default.specs[0]);
+	const asks = [answer(WhatTime, () => "noon")];
+	return exampleOf({ default: { ...module.default, root: scope.make("Jar"), asks } });
+};
+
+test("an example's own answerers answer it at every run of it, and are gone after", () => {
+	const example = askingExample();
+	const subject = new Subject(example, { live: true }).start();
+	subject.perform("send", { name: "tell", args: {} });
+	subject.perform("back");
+	subject.perform("restart");
+	subject.perform("send", { name: "tell", args: {} });
+	assert.match(subject.said().text, /"time">noon</);
+	subject.leave();
+	const { scope } = infoOf(example.root);
+	assert.equal(scope.askHandlerFor(WhatTime), null);
+});
+
+test("let pass, time goes to the first thing that waits, whatever passed already", () => {
+	const subject = subjectOf({}, { live: true });
+	subject.perform("holding", { on: true });
+	subject.perform("send", { name: "tell", args: {} });
+	subject.tick(200);
+	assert.equal(subject.perform("letPass").now, 500);
+	subject.leave();
 });

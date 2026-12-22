@@ -44,6 +44,12 @@ export class Scope {
 		entries.set(name, value);
 		return value;
 	}
+	// Takes out of this scope what was registered in it: only that very value, so that whoever
+	// undoes what it did doesn't undo what another did after. Whether it was there.
+	unregister(section, name, value) {
+		const entries = this.sections.get(section);
+		return entries?.get(name) === value && entries.delete(name);
+	}
 	find(section, name) {
 		for (const scope of this.chain()) {
 			const entries = scope.sections.get(section);

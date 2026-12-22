@@ -15,6 +15,8 @@ mean one thing in each.
 - `scope.register(section, name, value)`: files the value in this scope. Once per name and
   section in a scope; a child may register the name again, and hides its parent's for itself
   and its own children.
+- `scope.unregister(section, name, value)`: takes out of this scope what was registered in it, if
+  it is still that value; whether it was. Its children find their parent's again.
 - `scope.find(section, name)`: the nearest value along the chain, or null.
 - `scope.chain()`: this scope, its parent, up to the root.
 - `String(scope)`: the names of the chain, from the root down, joined with `/`:

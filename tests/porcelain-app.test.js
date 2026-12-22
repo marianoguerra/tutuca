@@ -165,3 +165,32 @@ test("asks: who answers each ask, said in the scope the root was made in", async
 	assert.doesNotThrow(() => mount(jar.make(), []));
 	assert.throws(() => answer("jar/Save", () => 1), /answer takes an Ask/);
 });
+
+test("stop takes who answers out of the scope: another app can be made in it", () => {
+	const Now = ask("now");
+	const scope = new ComponentScope("app");
+	scope.registerComponent(counter);
+	const mount = (asks, options = {}) => {
+		const { document } = new JSDOM('<div id="app"></div>').window;
+		const container = document.getElementById("app");
+		const root = scope.make("Counter");
+		return app({ root, container, specs: [counter], asks, requestTurn: () => {}, ...options });
+	};
+	const [first, second] = [answer(Now, () => 1), answer(Now, () => 2)];
+	const one = mount([first]);
+	assert.throws(() => mount([second]), /already registered/, "one at a time");
+	assert.equal(scope.askHandlerFor(Now), first.handler);
+	one.stop();
+	assert.equal(scope.askHandlerFor(Now), null);
+	const two = mount([second]);
+	one.stop();
+	assert.equal(scope.askHandlerFor(Now), second.handler, "stopped again, it takes out nothing");
+	two.stop();
+	// One that couldn't be made, or said only in part, leaves nothing behind.
+	const views = () => {
+		throw new Error("no views");
+	};
+	assert.throws(() => mount([first], { views }), /no views/);
+	assert.throws(() => mount([first, second]), /already registered/);
+	assert.equal(scope.askHandlerFor(Now), null);
+});

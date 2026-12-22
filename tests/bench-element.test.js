@@ -3,7 +3,9 @@ import { test } from "node:test";
 // biome-ignore lint/correctness/noUnresolvedImports: jsdom uses conditional exports that Node resolves.
 import { JSDOM } from "jsdom";
 import { defineBenchElements, pageTheme } from "../src/bench/element.js";
-import { jarModule } from "./bench-jar.js";
+import { ComponentScope } from "../src/component.js";
+import { answer } from "../src/porcelain/app.js";
+import { jarModule, WhatTime } from "./bench-jar.js";
 
 // A page with the bench's elements defined in it, and a site of two modules: a jar, and one
 // with a mistake planted in it. Anything else is no module.
@@ -208,4 +210,26 @@ test("a place has the page's theme over the default the css gives it", () => {
 		":host { --color-base-100: inherit; --radius-box: inherit; }",
 	);
 	assert.equal(pageTheme(window, ".p-2 { padding: 0.5rem; }"), "");
+});
+
+test("an example that says who answers it is shown, and shown again when it is loaded again", async () => {
+	const { window } = new JSDOM("<body></body>", { url: "https://example.test/site/index.html" });
+	const made = jarModule({ withBook: false });
+	const scope = new ComponentScope("jar");
+	scope.registerComponent(made.default.specs[0]);
+	const asks = [answer(WhatTime, () => "noon")];
+	const module = { default: { ...made.default, root: scope.make("Jar"), asks } };
+	defineBenchElements(window, { importModule: () => Promise.resolve(module) });
+	const element = await put(window.document, '<tutuca-bench src="jar.js"></tutuca-bench>');
+	for (let load = 0; load < 2; load++) {
+		assert.equal(cookies(element), "0");
+		click(window, buttonCalled(place(element).shadowRoot, "Time"));
+		await settled(element);
+		assert.equal(place(element).shadowRoot.querySelector(".time").textContent, "noon");
+		await element.load("jar.js");
+		await settled(element);
+	}
+	element.remove();
+	await settled(element);
+	assert.equal(scope.askHandlerFor(WhatTime), null);
 });

@@ -119,6 +119,9 @@ export declare class Subject {
 	get isWaiting(): boolean;
 	start(title?: string, options?: StartOptions): this;
 	replay(count: number): this;
+	// The example's `asks`, said in the scope of the run's root while it is on the bench.
+	sayAnswerers(): void;
+	forgetAnswerers: () => void;
 	hold(): void;
 	step(): this;
 	back(): this;

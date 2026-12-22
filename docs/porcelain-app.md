@@ -22,8 +22,8 @@ A page's app: a host and a DOM target, joined. Imports `ask`, `record`, `target`
     `IdentityCache` and its `lowering` a `MemoLowering`. **`cache: false`** says not to: the
     target then keeps nothing, as a `DomTarget` made by hand does.
   - **`stop()`** is what a page does with an app it no longer shows: `host.stop()`, then
-    `target.detach()`. What waits is given up, and nothing that happens there is a message
-    any more.
+    `target.detach()`. What waits is given up, nothing that happens there is a message any
+    more, and who `asks` said answers is taken out of the scope: another app can be made in it.
 
 ```js
 import { app } from "./porcelain/app.js";
@@ -38,7 +38,8 @@ host.listen((record) => console.log(String(record)));
 
 - **`answer(ask, handler)`**: who answers an ask, to give to `app`. The handler is what a
   scope takes: `(args, { signal }) => value`, at once or as a promise. An `Answerer`.
-- **`registerAnswerers(root, answerers)`**: what `app` does with `asks`.
+- **`registerAnswerers(root, answerers)`**: what `app` does with `asks`. It gives a function that
+  takes them out of the scope again.
 
 Written out it is what every page's `main.js` has:
 
@@ -64,4 +65,5 @@ place where both are named.
 
 ## Its types
 
-`AppOptions<R>` is `host`'s `HostOptions` with `root`, `container`, `specs` and `views`.
+`AppOptions<R>` is `host`'s `HostOptions` with `root`, `container`, `specs`, `views`, `asks` and
+`cache`.

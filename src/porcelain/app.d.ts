@@ -29,7 +29,11 @@ export declare const answer: <A, R>(
 ) => Answerer<A, R | Promise<R>>;
 // Says, in the scope a root was made in, who answers each ask: what `app` does with `asks`.
 // A root made in no scope has nowhere to say it, and it is refused.
-export declare const registerAnswerers: (root: unknown, answerers: readonly Answerer[]) => void;
+// It gives what takes them out of the scope again.
+export declare const registerAnswerers: (
+	root: unknown,
+	answerers: readonly Answerer[],
+) => () => void;
 // What `app` gives: the host, its target, and what stops the one and detaches the other.
 export interface App<R extends AnyInstance = AnyInstance> {
 	host: Host<R>;

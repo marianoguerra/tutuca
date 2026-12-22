@@ -113,10 +113,19 @@ export class Stage {
 			requestTurn: (run) => this.window.setTimeout(run, 0),
 		});
 		const title = subject.titles.includes(before?.title) ? before.title : subject.titles[0];
-		if (carry && before?.session != null && before.isTouched && title === before.title) {
-			const from = { root: before.driver.root, example: before.example };
-			subject.start(title, example.start(title, from));
-		} else subject.start(title);
+		// Both may be in one scope, where one at a time says who answers.
+		before?.forgetAnswerers();
+		try {
+			if (carry && before?.session != null && before.isTouched && title === before.title) {
+				const from = { root: before.driver.root, example: before.example };
+				subject.start(title, example.start(title, from));
+			} else subject.start(title);
+		} catch (error) {
+			// The one before stays.
+			subject.leave();
+			before?.sayAnswerers();
+			throw error;
+		}
 		before?.leave();
 		subject.onChange = () => {
 			this.tell("look", {});

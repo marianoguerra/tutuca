@@ -12,5 +12,7 @@ export declare class Scope<S extends Record<string, unknown> = Record<string, un
 	get names(): string[];
 	toString(): string;
 	register<K extends keyof S & string, V extends S[K]>(section: K, name: string, value: V): V;
+	// Takes out of this scope that very value; whether it was there.
+	unregister<K extends keyof S & string>(section: K, name: string, value: S[K]): boolean;
 	find<K extends keyof S & string>(section: K, name: string): S[K] | null;
 }

@@ -119,6 +119,7 @@ export class Subject {
 		this.report = null; // The book, checked: made when it is first asked for.
 		this.found = []; // What exploring found, the last of each mode.
 		this.issues = example.lint();
+		this.forgetAnswerers = () => {}; // Takes who answers what the run asks out of its scope.
 	}
 	get stories() {
 		return [...this.book.stories, ...this.kept];
@@ -162,8 +163,7 @@ export class Subject {
 		this.cursor = 0;
 		this.pending = 0;
 		const { driver } = session;
-		if (driver.root !== null && driver.root !== undefined)
-			registerAnswerers(driver.root, this.example.hostOptions.asks ?? []);
+		this.sayAnswerers();
 		// What a page does to what is shown is done as an act: a message, where it arrived.
 		if (driver.target !== null && reaches(driver.level, "dom"))
 			driver.target.onMessage = (path, message) => {
@@ -181,6 +181,14 @@ export class Subject {
 		this.hold();
 		while (this.cursor < Math.min(count, this.acts.length)) this.step();
 		return this;
+	}
+	// The example's `asks` are said in the scope of the run's root while the run is on the bench,
+	// and one run at a time: the next may be in the same scope.
+	sayAnswerers() {
+		this.forgetAnswerers();
+		const root = this.driver?.root ?? null;
+		if (root !== null)
+			this.forgetAnswerers = registerAnswerers(root, this.example.hostOptions.asks ?? []);
 	}
 	// Which asks wait for the bench: every one when it holds; else those nobody answers, and
 	// with them the book's and those the acts answer, unless the acts are done and it is live.
@@ -238,6 +246,7 @@ export class Subject {
 	// Time passes until the first thing that waits for it is due.
 	letPass() {
 		const { driver } = this;
+		this.settleTime(); // The time that passed already is part of the wait.
 		if (driver.timers.length === 0) return this;
 		const due = Math.min(...driver.timers.map((timer) => timer.due));
 		return this.elapse(Math.max(0, due - driver.seeded.now()));
@@ -410,6 +419,7 @@ export class Subject {
 		if (this.session === null) return;
 		const { target } = this.session.driver;
 		this.session.stop();
+		this.forgetAnswerers();
 		target?.detach?.();
 		this.session = null;
 	}

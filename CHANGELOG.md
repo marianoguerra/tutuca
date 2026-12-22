@@ -17,6 +17,10 @@
   - Two people typing at once in an empty text both land (`extra/sync-automerge`).
   - A change made while engines are told of another is told after it, once, to every engine.
   - A `HistoryEngine` attached again has an entry for the root there is.
+- **Who `app` was given to answer its asks is taken out of the scope when it stops**
+  (`scope.unregister`): an app can be started again in the same scope, an Effect app isn't
+  answered by the services of the run before, and an example with `asks` shows on a bench.
+- A bench that is live lets pass only the time that is left until the first thing that waits.
 
 ## 2.0.0-beta.5
 

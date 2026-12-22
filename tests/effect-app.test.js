@@ -238,3 +238,14 @@ test("answererOf: the function a scope takes, of a runtime that has the service"
 	await assert.rejects(answering({ cookies: -1 }, { signal }), { reason: "negative" });
 	await runtime.dispose();
 });
+
+test("started again in the same scope, it is answered by the services of its own run", async () => {
+	const scope = new ComponentScope("app");
+	const layer = answer(SaveJar, ({ cookies }) => Effect.succeed({ at: cookies }));
+	for (let run = 0; run < 2; run++) {
+		const one = mount({ scope, app: { layer } });
+		one.send(Msg.Saved());
+		assert.equal(await one.settle(), "saved at 3");
+		await one.stop();
+	}
+});
