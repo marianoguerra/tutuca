@@ -759,7 +759,7 @@ In reading order.
 | [`component`](docs/component.md) | `ComponentSpec`, `query`, `canQuery`, `ComponentType`, `AnyComponentType`, `ComponentScope`, `isComponent` | `record`, `schema`, `scope`, `ask` |
 | [`provide`](docs/provide.md) | `ProvidedStep`, `Provided`, `providedAlong`, `providedAt` | `component`, `path`, `record`, `view` |
 | [`target`](docs/target.md) | `Target`, `TreeCache`, `TargetViewContext`, `Inherited`, `Render`, `RenderEach`, `RenderItem`, `PushView`; what every target shares: `join`, `itemsOf` and `TreeItem`, `focusedIn`, `Drag`, `TARGET_ATTRS` | `view`, `node`, `path`, `record`, `provide` |
-| [`deliver`](docs/deliver.md) | `deliverMessage`, `deliverAnswer`, `Delivery`, `componentPathAt`, `Address` | `component`, `record` |
+| [`deliver`](docs/deliver.md) | `deliverMessage`, `deliverAnswer`, `Delivery`, `componentPathAt`, `Address` | `component`, `path`, `record` |
 | [`state`](docs/state.md) | `State` | none |
 | [`task-group`](docs/task-group.md) | `TaskGroup`, `TaskGroups`, `Watcher` | none |
 | [`queue`](docs/queue.md) | `Task`, `TaskQueue` | none |
@@ -919,6 +919,8 @@ Things that surprise when writing a component:
 - **A handler that throws leaves the turn as it was.** With the core `Host` it is not an
   outcome. The complete host (`extra/host`) reports it as a `failed` transition to whoever
   listens.
+- **An answer finds who asked.** An item that moved while it waited (others left its list, or it
+  was sorted, or went to another) gets its answer where it is now.
 - **A removed component doesn't cancel its asks.** They go on and their answers are dropped on
   arrival. Call `cancelAsk` first if whoever answers should stop.
 - **A handler that changes nothing causes no display,** and a key nobody has a reaction for

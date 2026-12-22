@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Answer, AnswerHandler, Ask } from "../src/ask.js";
 import { ComponentType } from "../src/component.js";
-import { componentPathAt, deliverAnswer, deliverMessage } from "../src/deliver.js";
+import { Address, componentPathAt, deliverAnswer, deliverMessage } from "../src/deliver.js";
 import { PureChange, Replace } from "../src/extra/component.js";
 import { Message } from "../src/message.js";
 import { FieldStep, IndexStep, Path } from "../src/path.js";
 import { component } from "../src/porcelain/component.js";
 import { Schema } from "../src/porcelain/schema.js";
 import { infoOf } from "../src/record.js";
-import { ArrayType, NumberType, StringType } from "../src/schema.js";
+import { ArrayType, NumberType, StringType, Type } from "../src/schema.js";
 
 const counterSpec = component({
 	name: "Counter",
@@ -232,4 +232,39 @@ test("a pure change is delivered to as any other: the context isn't handed to it
 	assert.equal(before.tally.count, 0);
 	assert.notEqual(seen[0], context);
 	assert.equal(typeof seen[0].make, "function");
+});
+
+test("an address finds a component that moved, and none that is gone", () => {
+	const leaf = component({ name: "Leaf", model: Schema.Struct({}) }).make({});
+	// What a field of any type may hold: whatever it is given.
+	class AnyType extends Type {
+		is() {
+			return true;
+		}
+		makeDefault() {
+			return null;
+		}
+	}
+	const holder = component({
+		name: "Holder",
+		model: Schema.Struct({ held: new AnyType() }),
+	}).make({});
+	const one = leaf.make();
+	const address = Address.of(one, new Path());
+	// Data that isn't plain isn't looked into: it may lead back to itself.
+	const outside = new (class Outside {
+		self = this;
+	})();
+	const places = [
+		one,
+		[leaf.make(), one],
+		{ a: leaf.make(), b: one },
+		[{ kept: { deep: [one] } }],
+		[outside, null, 3, "text", holder.make({ held: [one] })],
+	];
+	for (const held of places) {
+		const root = holder.make({ held });
+		assert.equal(address.find(root).getIn(root), one);
+	}
+	assert.equal(address.find(holder.make({ held: [leaf.make(), outside] })), null);
 });

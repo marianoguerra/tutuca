@@ -32,7 +32,7 @@ const ALLOWED = {
 	provide: ["component", "path", "record", "view"],
 	target: ["node", "path", "provide", "view", "record"],
 	// A message changes the root.
-	deliver: ["component", "record"],
+	deliver: ["component", "path", "record"],
 	// Running: messages in turns, and what a handler asks for.
 	state: [],
 	"task-group": [],

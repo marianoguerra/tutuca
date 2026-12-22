@@ -52,8 +52,8 @@ record. `dist/tutuca.core.js` has `host`'s `Host`, and `dist/tutuca.full.js` has
 | `unhandled` | nobody handles it; for an ask, nobody answers it |
 | `asked` | an ask, handed to whoever answers; its answer is a task of its own |
 | `failed` | it threw; the root is as before |
-| `stale` | it was for one component, and another is where that was |
-| `orphaned` | it was for one component, and nothing is where that was |
+| `stale` | it was for one component, which was removed, and another is where that was |
+| `orphaned` | it was for one component, which was removed, and nothing is where that was |
 | `lost` | there was nowhere to deliver it: no component where its path leads |
 | `dropped` | its group was given up before it ran |
 

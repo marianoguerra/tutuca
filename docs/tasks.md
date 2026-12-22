@@ -41,7 +41,8 @@ notifications; where it was made says who answers its asks.
 - `notify` sends to the component this one is in, then the one that is in, up to the root, and
   then the host, each in its own task. All of them get it unless one calls `stopNotification()`. A
   component with no handler for it lets it pass.
-- `reply` reaches whoever sent the message being handled only if it is still where it was.
+- `reply` reaches whoever sent the message being handled, wherever it moved to meanwhile, if it is
+  still in the tree.
 - `ask` is for something this component can't know or do by itself. `ask` is the `Ask` (the
   `ask` module's): whoever answers is found by its name, going up the scopes the component
   was made in, not the tree it is in. The answer comes back to this component, to the handler
@@ -82,7 +83,7 @@ by the component that sent it, and the call returns the group's id. Otherwise it
 - `timeout`: the milliseconds after which the group is given up, as `"timeout"`.
 
 Both messages are tasks of the group around the watched one: that one isn't done until the
-watcher has heard. They aren't delivered when the watcher is no longer where it was.
+watcher has heard. They follow the watcher if it moved, and aren't delivered when it is no longer in the tree.
 
 - **`context.cancelGroup(id)`**: gives up the group of that id, once this handler has returned and
   what it asked for was pushed (so a group opened by the same handler can be given up). The
@@ -153,8 +154,8 @@ Also:
   its `notification`; its `groupOfEffects` is the one outside it. Once the notification was
   stopped the queue takes it and doesn't run it.
 - **`ReplyTask(host, to, message, from)`**: a reply, to the `Address` `to`. Its `shouldRun` is
-  false when, by its turn, `to` no longer leads where it did: the sender was removed, or
-  another component moved into its place: the reply was for that one.
+  false when, by its turn, the sender was removed: another component may be in its place, and
+  the reply wasn't for that one. A sender that only moved is found by its id (`address.find`).
 - **`HostReceiveTask`**: `host.receive(message)`. It is one of two: a **`HostReplyTask`**, a reply to
   the host, or a **`HostNotifyTask`**, the last hop of a notification.
 - **`AskTask(host, asker, name, args, timeout)`**: finds the ask's handler with
@@ -170,7 +171,7 @@ Also:
 
   The answer is itself a task, pushed now, or when a promise settles, or when the time limit is
   up. `signal` is an `AbortSignal`, aborted if the answer stops being wanted: the ask timed out
-  or was cancelled. The task isn't run when the asker is no longer where it asked from. Once it
+  or was cancelled. The task isn't run when the asker is no longer in the tree. Once it
   has run and found someone to answer, `task.pending` is the `PendingAsk`.
 
 - **`PendingAsk`**: an ask waiting for its answer, in `host.asks`. It keeps the group of its
@@ -188,14 +189,14 @@ Also:
 - **`CancelAskTask(host, asker, name)`**: gives up the waiting asks of that name whose asker has
   the same id.
 - **`AnswerTask(host, asker, answer)`**: delivers the `Answer` to the asker, to
-  the handler its spec's `AnswerHandler` for that ask has for the outcome. Like a reply, it isn't run when the
-  asker's address no longer leads to it. `outcome` is `ok`, `error`, `timeout` or `unhandled`
+  the handler its spec's `AnswerHandler` for that ask has for the outcome. Like a reply, it follows the
+  asker if it moved, and isn't run when the asker was removed. `outcome` is `ok`, `error`, `timeout` or `unhandled`
   (nobody answers that ask).
 
 - **`ComponentWatcher(host, address, settled, progress)`**: the `Watcher` of a group a
   component opened: it pushes a `SettledTask` or a `ProgressTask` to that address.
 - **`SettledTask(host, to, message, of)`**, **`ProgressTask`**: deliver `message` with the
-  report of the group `of`. Like a reply, not run when `to` no longer leads where it did.
+  report of the group `of`. Like a reply, they follow `to` if it moved, and aren't run when it was removed.
 
 ## Example: a save that can be given up
 

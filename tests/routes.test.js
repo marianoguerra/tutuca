@@ -394,7 +394,7 @@ test("cancelAsk then ask, in one handler: the latest ask is the one answered", a
 	assert.equal(items()[0].got, "tea");
 });
 
-test("an answer for a component that is no longer where it asked from isn't delivered", async () => {
+test("an answer for a component that was removed isn't delivered", async () => {
 	const { host, item, items, hanging } = start();
 	const second = infoOf(items()[1]);
 	host.send(item(0), new Message("askFor", { name: "hang" }));
@@ -412,7 +412,49 @@ test("an answer for a component that is no longer where it asked from isn't deli
 	assert.equal(items()[0].got, "");
 });
 
-test("a reply for a component that is no longer where it sent from isn't delivered", () => {
+test("an answer follows its asker when others leave its list or it is sorted", async () => {
+	const { host, item, items, hanging } = start();
+	const asker = infoOf(items()[1]);
+	host.send(item(1), new Message("askFor", { name: "hang" }));
+	host.turn();
+	host.send(new Path(), new Message("removeFirst"));
+	host.turn();
+	assert.equal(infoOf(items()[0]).sameAs(asker), true);
+	hanging[0].resolve("for the second");
+	await settle();
+	const answer = host.queue.tasks[0];
+	host.turn();
+	assert.equal(answer.handled, true);
+	// Where it was delivered is where the asker is now.
+	assert.equal(answer.path.equals(item(0)), true);
+	assert.deepEqual(
+		items().map((each) => each.got),
+		[
+			"for the second",
+			...items()
+				.slice(1)
+				.map(() => ""),
+		],
+	);
+	// What it changed is the same component still.
+	assert.equal(infoOf(items()[0]).sameAs(asker), true);
+});
+
+test("a reply follows its sender when others leave its list", () => {
+	const { host, item, items } = start();
+	host.send(item(2), new Message("wantPing"));
+	const next = () => host.queue.caused[0] ?? host.queue.tasks[0];
+	while (!(next() instanceof ReplyTask)) assert.equal(host.step(), true);
+	host.state.update((root) =>
+		update(root, (draft) => {
+			draft.items.splice(0, 1);
+		}),
+	);
+	host.turn();
+	assert.equal(items()[1].pongs, 1);
+});
+
+test("a reply for a component that was removed isn't delivered", () => {
 	const { host, item, items } = start();
 	// Item 2 asks the box to have the first item pinged, as item 2's. The pong comes back to
 	// item 2, unless by then something else is there.
@@ -627,6 +669,7 @@ test("an address through a provided path checks, by id, that it still leads to t
 	host.turn();
 	// Water went back to index 0: what is at index 2 now is another thing.
 	assert.equal(water.leadsTo(host.root), false);
+	assert.equal(water.find(host.root).getIn(host.root).id, "water");
 	assert.equal(componentPathAt(host.root, shown(0, 1)).equals(shown(0, 1)), true);
 });
 

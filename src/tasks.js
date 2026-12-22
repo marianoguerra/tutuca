@@ -24,7 +24,16 @@ export class DeliveryTask extends Task {
 	get notification() {
 		return null;
 	}
-	pathIn(_root) {
+	// The one component it is for, wherever that is by now; null when it is for whoever is at
+	// its path.
+	get addressee() {
+		return null;
+	}
+	get shouldRun() {
+		return this.addressee === null || this.addressee.find(this.host.state.get()) !== null;
+	}
+	pathIn(root) {
+		if (this.addressee !== null) this.path = this.addressee.find(root);
 		return this.path;
 	}
 	// The message its handler gets, said as the task runs: the one it has, unless it has more
@@ -113,8 +122,8 @@ export class ReplyTask extends SendTask {
 		super(host, to.path, message, from);
 		this.to = to;
 	}
-	get shouldRun() {
-		return this.to.leadsTo(this.host.state.get());
+	get addressee() {
+		return this.to;
 	}
 }
 
@@ -128,8 +137,8 @@ export class AnswerTask extends DeliveryTask {
 		this.path = asker.path;
 		this.answer = answer;
 	}
-	get shouldRun() {
-		return this.asker.leadsTo(this.host.state.get());
+	get addressee() {
+		return this.asker;
 	}
 	deliverIn(root, path, context) {
 		return deliverAnswer(root, path, this.answer, context);
@@ -198,10 +207,11 @@ export class AskTask extends Task {
 		this.pending = null; // The PendingAsk, once the task has run and found someone to answer.
 	}
 	get shouldRun() {
-		return this.asker.leadsTo(this.host.state.get());
+		return this.asker.find(this.host.state.get()) !== null;
 	}
 	run() {
-		const handler = infoOf(this.asker.path.getIn(this.host.state.get())).lookup("asks", this.name);
+		const root = this.host.state.get();
+		const handler = infoOf(this.asker.find(root).getIn(root)).lookup("asks", this.name);
 		const pending = new PendingAsk(this.host, this.asker, this.name, this.group);
 		// Nobody to wait for: it is settled before anything holds it.
 		if (handler === null) {
@@ -247,8 +257,8 @@ export class SettledTask extends DeliveryTask {
 		this.of = of; // The group it tells of. The task itself is in the one outside it.
 		this.group = of.outer;
 	}
-	get shouldRun() {
-		return this.to.leadsTo(this.host.state.get());
+	get addressee() {
+		return this.to;
 	}
 	report() {
 		return this.of.settledReport();

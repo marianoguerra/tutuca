@@ -21,6 +21,10 @@
 
 ### Fixed
 
+- **An answer, a reply and what a watcher is told follow a component that moved.** Whom each is
+  for is found by its id where it is now (`Address.find`). Before, one whose place in a list
+  changed while it waited, as when an item before it was removed, was never told, and stayed
+  waiting. For one that was removed they are dropped, as before.
 - **A bench leaves an example's controls to its class names.** What a bench gives every
   control (`placeStyles`) is in a layer, after Tailwind's base and before its components and
   utilities: a `btn` of an example is drawn as margaui draws one. Before, the bench's own

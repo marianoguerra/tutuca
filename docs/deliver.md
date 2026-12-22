@@ -1,7 +1,7 @@
 # deliver
 
 A message, delivered at a path: the one way a component tree becomes another. Imports
-`component` and `record`.
+`component`, `path` and `record`.
 
 ```js
 deliverMessage(root, path, message, context); // -> Delivery { root, handled }
@@ -50,9 +50,12 @@ ran.
 the address of the component at `path` in `root`, or null when none is there.
 `address.leadsTo(root)` says whether the path still leads, in `root`, to the instance with that
 id. A path alone says where; between being written down and being used, what is there may have
-been removed, or another component may have moved into its place. `tasks` remembers senders and
-askers by address, and doesn't deliver a reply or an answer to an address that no longer leads
-where it did.
+been removed, or another component may have moved into its place. `address.find(root)` is the
+path to that instance in `root`: the one it had, or, when that no longer leads to it, the one it
+has now (an item whose list lost, got or sorted others, or that went to another list), found by
+its id through the fields of components and the lists, maps and plain data in them. Null when it
+is no longer in the root. `tasks` remembers senders and askers by address: a reply or an answer
+follows whom it is for, and is dropped only when that one is gone.
 
 `componentPathAt(root, path)` is the path of the component a place belongs to: the place itself
 when a component is there, or else the nearest one above. A view's `Each` over plain data leaves

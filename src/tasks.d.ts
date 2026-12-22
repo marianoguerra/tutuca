@@ -58,6 +58,9 @@ export declare class DeliveryTask extends Task {
 	from: Sender;
 	path: Path | null;
 	message: Message | null;
+	// The one component it is for, wherever that is by now; null for whoever is at its path.
+	get addressee(): Address | null;
+	get shouldRun(): boolean;
 	handled: boolean | null;
 	constructor(host: TaskHost, from: Sender);
 	get groupOfEffects(): TaskGroup | null;
@@ -101,7 +104,7 @@ export declare class HostNotifyTask extends HostReceiveTask {}
 export declare class ReplyTask extends SendTask {
 	to: Address;
 	constructor(host: TaskHost, to: Address, message: Message, from: Sender);
-	get shouldRun(): boolean;
+	get addressee(): Address;
 }
 export declare class HostReplyTask extends HostReceiveTask {}
 export declare class AnswerTask extends DeliveryTask {
@@ -109,7 +112,7 @@ export declare class AnswerTask extends DeliveryTask {
 	path: Path;
 	answer: Answer;
 	constructor(host: TaskHost, asker: Address, answer: Answer);
-	get shouldRun(): boolean;
+	get addressee(): Address;
 	deliverIn(root: unknown, path: Path, context: HandlerContext): Delivery;
 }
 export declare class PendingAsk {
@@ -157,7 +160,7 @@ export declare class SettledTask extends DeliveryTask {
 	// The group it tells of. The task itself is in the one outside it.
 	of: TaskGroup;
 	constructor(host: TaskHost, to: Address, message: Message, of: TaskGroup);
-	get shouldRun(): boolean;
+	get addressee(): Address;
 	report(): SettledReport | ProgressReport;
 	messageNow(): Message;
 }

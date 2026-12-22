@@ -27,5 +27,7 @@ export declare class Address {
 	constructor(path: Path, id: number);
 	static of(root: unknown, path: Path): Address | null;
 	leadsTo(root: unknown): boolean;
+	// The path to it in this root, wherever it moved to; null when it is no longer there.
+	find(root: unknown): Path | null;
 	toString(): string;
 }
