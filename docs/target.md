@@ -115,7 +115,8 @@ Every component's tree is asked of the target's `cache`:
 
 - **`TreeCache`**: `treeOf(instance, view, inherited, evaluate)` gives the tree of `view` for
   `instance`, where `evaluate(inherited)` makes it. This one calls it every time: it keeps
-  nothing.
+  nothing. `clear()` forgets what it keeps: `define` calls it, as a tree may hold a view that is
+  defined again.
 - **`target.cache`** is a `TreeCache` unless whoever has the target sets another.
   `target.treeOf` finds the view and asks it, for the root and, through `Render`, `RenderEach`
   and `RenderItem`, for every component in it.

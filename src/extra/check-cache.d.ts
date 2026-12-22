@@ -10,6 +10,7 @@ export declare class CheckCache extends TreeCache {
 	isMakingAgain: boolean;
 	checked: number;
 	constructor(inner: TreeCache);
+	override clear(): void;
 	override treeOf(
 		instance: AnyInstance,
 		view: ViewChild,

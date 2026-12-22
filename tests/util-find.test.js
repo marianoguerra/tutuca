@@ -9,6 +9,7 @@ import {
 	ByRole,
 	ByTag,
 	ByText,
+	disabledAt,
 	Found,
 	isSaid,
 	Locator,
@@ -133,4 +134,24 @@ test("no role nor attr is known by a name Object.prototype has", () => {
 	const tree = div(input({ type: "constructor" }), new Element("constructor", {}, {}, []));
 	assert.equal(new ByRole("textbox").all(tree).length, 1);
 	assert.equal(new ByAttr("toString").all(tree).length, 0);
+});
+
+test("a pattern that goes on from its last match finds as one that doesn't", () => {
+	const tree = html.tags.ul(...["milk", "milk", "milk"].map((said) => html.tags.li(said)));
+	assert.equal(new ByText(/milk/g).all(tree).length, 3);
+	assert.equal(new ByText(/milk/y).all(tree).length, 3);
+});
+
+test("disabledAt: a control that is disabled, by itself or by the fieldset around it", () => {
+	const { fieldset, div, button, span } = html.tags;
+	const tree = div(
+		button({ disabled: true }, span("x")),
+		fieldset({ disabled: true }, span("y"), button("z")),
+		button({ disabled: false }, "w"),
+	);
+	assert.equal(disabledAt(tree, [0]).tag, "button");
+	assert.equal(disabledAt(tree, [0, 0]).tag, "button");
+	assert.equal(disabledAt(tree, [1, 0]), null);
+	assert.equal(disabledAt(tree, [1, 1]).tag, "button");
+	assert.equal(disabledAt(tree, [2]), null);
 });

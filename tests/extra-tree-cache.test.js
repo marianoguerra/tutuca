@@ -267,3 +267,30 @@ test("KeptTree: where it was made, and whether it still holds", () => {
 	});
 	assert.equal(kept.holds(later, { unit: "m" }), false);
 });
+
+test("a view defined again is shown wherever it is, whatever was kept of what is around", () => {
+	const inner = component({ name: "Inner", model: Schema.Struct({}) }).make();
+	const middle = component({
+		name: "Middle",
+		model: Schema.Struct({ inner: Schema.Component(inner) }),
+	}).make();
+	const outer = component({
+		name: "Outer",
+		model: Schema.Struct({ middle: Schema.Component(middle), n: Schema.Number }),
+	}).make();
+	const { b, i, p } = html.tags;
+	const target = new TextTarget();
+	target.cache = new IdentityCache();
+	target.define(inner, { main: i("old") });
+	target.define(middle, { main: p(render(abstractPath("inner"))) });
+	target.define(outer, { main: p(field("n"), render(abstractPath("middle"))) });
+	const root = outer.make({ n: 0 });
+	target.render(root);
+	target.define(inner, { main: b("new") });
+	target.render(
+		update(root, (draft) => {
+			draft.n = 1;
+		}),
+	);
+	assert.match(target.text, /<b>new<\/b>/);
+});

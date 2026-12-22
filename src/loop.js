@@ -1,5 +1,6 @@
+// A field that may be null and is holds nothing to go over.
 const entriesOf = (collection) =>
-	Array.isArray(collection) ? [...collection.entries()] : Object.entries(collection);
+	Array.isArray(collection) ? [...collection.entries()] : Object.entries(collection ?? {});
 
 export class Loop {
 	constructor(opts = {}) {

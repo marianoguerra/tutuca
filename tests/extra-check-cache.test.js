@@ -97,3 +97,7 @@ test("differenceOf: where two values differ, by the keys that lead there", () =>
 	assert.equal(differenceOf({ fn }, { fn }), null);
 	assert.equal(differenceOf({ fn }, { fn: () => {} }), ".fn");
 });
+
+test("NaN is the same as NaN", () => {
+	assert.equal(differenceOf({ n: Number.NaN }, { n: Number.NaN }), null);
+});

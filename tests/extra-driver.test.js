@@ -327,3 +327,78 @@ test("what happens on the target itself is driven the same, and a stopped driver
 	assert.equal(driver.root.items.length, 2);
 	assert.equal(HeldAskTask.name, "HeldAskTask");
 });
+
+test("a disabled control takes no event, and what an event doesn't say is null", () => {
+	const spec = component({
+		name: "Pad",
+		model: Schema.Struct({ off: Schema.Boolean, at: Schema.NullOr(Schema.String) }),
+	}).make({
+		on: {
+			press: (draft, { at }) => {
+				draft.at = at === null ? "nowhere" : "somewhere";
+			},
+		},
+		renders: {
+			text: button(
+				{ disabled: field("off"), on: { click: send("press", { at: eventValue() }) } },
+				span("go"),
+			),
+		},
+	});
+	const driven = (off) =>
+		new Driver(spec.make({ off, at: null }), {
+			environment: new Tree(() => {
+				const target = new TextTarget();
+				defineViews(target, [spec]);
+				return target;
+			}),
+		});
+	const on = driven(false);
+	on.fire(new ByText("go"), "click");
+	assert.equal(on.root.at, "nowhere");
+	assert.throws(() => driven(true).fire(new ByText("go"), "click"), /<button> is disabled/);
+});
+
+test("ids given are the same ids as a map's keys: two ways to one state say the same", () => {
+	const spec = component({
+		name: "Keyed",
+		model: Schema.Struct({ held: Schema.Record(Schema.String, Schema.Number) }),
+	}).make({
+		on: {
+			add: (draft, _args, context) => {
+				draft.held[context.uuid()] = 1;
+			},
+			waste: (_draft, _args, context) => {
+				context.uuid();
+			},
+		},
+	});
+	const after = (...names) => {
+		const driver = new Driver(spec.make({ held: {} }));
+		for (const name of names) driver.send(new Message(name));
+		return driver.signature();
+	};
+	assert.equal(after("add"), after("waste", "add"));
+	assert.notEqual(after("add"), after("add", "add"));
+});
+
+test("onTime calls after each thing that waited, at when it was due; stop lets the target go", () => {
+	const driver = new Driver(itemSpec.make({ title: "a", count: 1 }), {
+		environment: new Tree(() => {
+			const target = new TextTarget();
+			defineViews(target, [itemSpec]);
+			return target;
+		}),
+	});
+	const at = [];
+	driver.wait(10, () => {});
+	driver.wait(30, () => {});
+	const forget = driver.onTime(() => at.push(driver.seeded.now()));
+	driver.elapse(20);
+	assert.deepEqual(at, [10]);
+	forget();
+	driver.elapse(20);
+	assert.deepEqual(at, [10]);
+	driver.stop();
+	assert.equal(driver.target.onMessage, null);
+});

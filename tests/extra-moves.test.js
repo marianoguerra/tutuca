@@ -280,3 +280,29 @@ test("a move is a kind: it goes to plain data and back", () => {
 	assert.equal(String(back), String(moves));
 	assert.deepEqual(vocabulary.said(vocabulary.fromComponent(vocabulary.toComponent(moves))), said);
 });
+
+test("what is disabled is no event to choose", () => {
+	const { div, button } = html.tags;
+	const spec = component({ name: "Pair", model: Schema.Struct({}) }).make({
+		on: { go: () => {} },
+		renders: {
+			text: div(
+				button({ disabled: true, on: { click: send("go") } }, "off"),
+				button({ on: { click: send("go") } }, "on"),
+			),
+		},
+	});
+	const driver = new Driver(spec.make(), {
+		environment: new Tree(() => {
+			const target = new TextTarget();
+			defineViews(target, [spec]);
+			return target;
+		}),
+	});
+	const values = new Values({ scope: new ComponentScope("none"), size: "small" });
+	const made = every((choices) => String(new Events().next(driver, choices, values)));
+	assert.deepEqual(
+		[...made].map(({ value }) => value),
+		['fires click on the text "on"'],
+	);
+});

@@ -1,7 +1,7 @@
 # extra/driver
 
 A host and what it is given, joined for a test. Imports `message`, `node`, `path`, `record`,
-`tasks`, `extra/component`, `extra/checks`, `extra/environment`, `extra/host`, `extra/lint` and `extra/seeded`.
+`tasks`, `util/find`, `extra/component`, `extra/checks`, `extra/environment`, `extra/host`, `extra/lint` and `extra/seeded`.
 
 A test of a component needs a host, the time, someone to answer its asks, something to show
 it, and a way to tell what went wrong. A **`Driver`** is all of them, set so that a test says
@@ -35,15 +35,16 @@ const driver = new Driver(root, { environment, seeded, on, hold });
 | `driver.root`, `driver.tree` | the root now, and what the target shows of it |
 | `driver.send(message, path)` | a message from outside, at a path (the root's when none) |
 | `driver.apply(path, name, args)`, `driver.query(path, name, ...args)` | a pure message applied, a query read (`extra/host`) |
-| `driver.fire(locator, type, event)` | an event on something shown |
+| `driver.fire(locator, type, event)` | an event on something shown; on a disabled control it throws |
 | `driver.elapse(milliseconds)` | time passes, and what waited for it runs, the earliest first |
+| `driver.onTime(callback)` | calls back after each thing that waited for time has run, as time passes; gives how it stops |
 | `driver.asked` | the asks waiting for the test: `{ ask, args, path }` |
 | `driver.answer(ask, outcome, value)` | the answer to the first of them: `"ok"` and its value, `"error"` and what was thrown, `"unhandled"` (which says the ask's name, as when nobody answers) |
 | `driver.received` | the messages that reached the host: what the root notified and nobody stopped, the replies to what the host sent |
 | `driver.problems` | what went wrong, in order |
 | `driver.records`, `driver.lint` | every `Transition` and `HostEvent`; every issue lint found, warnings too |
 | `driver.signature()` | where it is, as a text: the root as plain data, what is asked and what waits for time. Two drivers in the same state say the same: keys are in order, an id the seeded gave is told by where it first appears, and a timer by the time left |
-| `driver.stop()` | the end: nothing more is checked or run |
+| `driver.stop()` | the end: nothing more is checked or run, and what is shown tells nothing |
 
 ```js
 import { Driver } from "./extra/driver.js";

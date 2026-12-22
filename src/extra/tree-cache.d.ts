@@ -37,6 +37,7 @@ export declare class IdentityCache extends TreeCache {
 	hits: number;
 	misses: number;
 	constructor(options?: { places?: number });
+	override clear(): void;
 	override treeOf(
 		instance: AnyInstance,
 		view: ViewChild,

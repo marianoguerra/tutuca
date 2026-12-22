@@ -32,6 +32,18 @@
   - Markdown escapes `---`, `===` and `## ` at the start of a line, `&copy;`, and a `!` before a
     link; where a link leads may have spaces and parentheses; a cell or a heading is one line; a
     literal's value may be a number; an item's `spread: false` holds its list tight.
+- **Tests say what is wrong.**
+  - `leadsTo` with `{ ms }` is broken when the second thing comes after its time, however far
+    time is let pass at once; what it lets pass at the end no longer changes what other rules say.
+  - A trial (`mustHold`, an exploration at random) whose every run was given up throws, as it
+    tried nothing; and numbers between two that have no whole one between them are made.
+  - A disabled control takes no event: `driver.fire` throws, and exploring doesn't choose it.
+  - `answers(ask, "ok", null)` answers null, a pattern with `g` finds all there is, an event
+    fired has the defaults a target gives, and two states that differ only in the ids given are
+    one when ids are a map's keys too.
+  - A stopped driver's target is let go of.
+- A handler that broke its contract cancels nothing, as it sends nothing. An `IdentityCache` shows
+  a view defined again wherever it is. A loop over a field that is null goes over nothing.
 - A bench that is live lets pass only the time that is left until the first thing that waits.
 
 ## 2.0.0-beta.5

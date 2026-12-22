@@ -1009,3 +1009,17 @@ test("what a handler applied is said with what it did, to whoever watches its ho
 	assert.deepEqual(told.here, [[infoOf(here.root.inner).id]]);
 	assert.deepEqual(told.there, []);
 });
+
+test("a handler that broke its contract cancels nothing", () => {
+	const spec = new ComponentSpec("Canceller", {
+		on: {
+			bad: new Contract(new Change((_draft, _args, context) => context.cancelGroup("g")), {
+				post: () => false,
+			}),
+		},
+	});
+	const root = spec.make();
+	const context = new HandlerContext(root, new Path(), new Message("bad"), {});
+	assert.throws(() => spec.handlerFor("bad").handle(root, new Path(), {}, context), ContractError);
+	assert.deepEqual(context.cancels, []);
+});

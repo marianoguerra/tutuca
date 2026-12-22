@@ -152,15 +152,22 @@ export const runWith = (body, list) => {
 
 // A body tried on many runs, each with choices of its own. A body that throws has failed
 // (one that throws a Discard is given up, and counts for nothing). The first that fails is
-// made as simple as can be, and given as a Failure; null when none did.
+// made as simple as can be, and given as a Failure; null when none did. When every run was given
+// up nothing was tried, and that is thrown: it isn't that none failed.
 export const trial = (body, { seed = 1, runs = 100, tries = 2000 } = {}) => {
+	let discarded = 0;
+	let lastDiscard = null;
 	for (let run = 0; run < runs; run += 1) {
 		const choices = Choices.random(seed * 7919 + run);
 		try {
 			body(choices);
 			continue;
 		} catch (error) {
-			if (error instanceof Discard) continue;
+			if (error instanceof Discard) {
+				discarded += 1;
+				lastDiscard = error;
+				continue;
+			}
 		}
 		const fails = (list) => {
 			const tried = runWith(body, list);
@@ -171,6 +178,8 @@ export const trial = (body, { seed = 1, runs = 100, tries = 2000 } = {}) => {
 		const simplest = [...shrink(choices.taken, fails, { tries, marks: choices.marks })];
 		return new Failure(simplest, runWith(body, simplest).error, { seed, run });
 	}
+	if (runs > 0 && discarded === runs)
+		throw new Error(`Nothing was tried: all ${runs} runs were given up: ${lastDiscard.message}`);
 	return null;
 };
 

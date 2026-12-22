@@ -140,3 +140,15 @@ test("an instance of a spec is made in the scope, with what it holds", () => {
 	assert.ok(held > 0);
 	assert.deepEqual(values.instance(listSpec, Choices.replay([])).items.length, 0);
 });
+
+test("numbers with no whole one between their bounds are made, unless they must be whole", () => {
+	const values = new Values({ scope: new ComponentScope("none") });
+	const between = Schema.isBetween({ minimum: 0.2, maximum: 0.8 });
+	const type = Schema.Number.check(between);
+	for (let seed = 0; seed < 50; seed += 1) {
+		const made = values.value(type, Choices.random(seed));
+		assert.ok(made >= 0.2 && made <= 0.8, String(made));
+	}
+	const whole = Schema.Number.check(between, Schema.isInt());
+	assert.throws(() => values.value(whole, Choices.random(1)), Discard);
+});

@@ -148,6 +148,7 @@ const ALLOWED = {
 		"path",
 		"record",
 		"tasks",
+		"util/find",
 		"extra/component",
 		"extra/checks",
 		"extra/environment",

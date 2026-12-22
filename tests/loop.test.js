@@ -82,3 +82,7 @@ test("a loop may say what it is of: a field, by name, or another source", () => 
 	const source = { collectionIn: () => [], stepFor: () => null };
 	assert.equal(new Loop({ of: source }).of, source);
 });
+
+test("a collection that is null has nothing to go over", () => {
+	assert.deepEqual(new Loop().entries(list, null), []);
+});

@@ -6,7 +6,16 @@ import { Message } from "../message.js";
 import { Element, textOf } from "../node.js";
 import { EntryStep, FieldStep, IndexStep, KeyStep, Path } from "../path.js";
 import { infoOf, isRecord } from "../record.js";
-import { ByAttr, ByLabel, ByPlaceholder, ByTag, ByText, Nth, shown } from "../util/find.js";
+import {
+	ByAttr,
+	ByLabel,
+	ByPlaceholder,
+	ByTag,
+	ByText,
+	disabledAt,
+	Nth,
+	shown,
+} from "../util/find.js";
 import { describe } from "./describe.js";
 import { NumberType, StringType } from "./schema.js";
 import { Answers, Claim, Elapses, Fires, Move, Sends } from "./story.js";
@@ -104,7 +113,7 @@ const carriedBy = (node, choices, values) => {
 		return { checked: choices.bool() };
 	if (node.tag === "select") {
 		const options = elementsIn(node)
-			.filter((found) => found.node.tag === "option")
+			.filter((found) => found.node.tag === "option" && !found.node.attrs.disabled)
 			.map((found) => String(found.node.attrs.value ?? textOf(found.node)));
 		return options.length === 0 ? {} : { value: choices.of(options) };
 	}
@@ -121,7 +130,7 @@ const carriedBy = (node, choices, values) => {
 
 // An event on something shown that reacts to it: each element, each type of event it reacts
 // to and each reaction is one that may be chosen, with what the reaction asks of the event (a
-// key, what is held) and what the element would carry. A drag isn't made: where it lands is
+// key, what is held) and what the element would carry. What is disabled takes none. A drag isn't made: where it lands is
 // read from a page. `types` are the types of event it fires: every one, when null.
 export class Events extends Move {
 	constructor(types = null) {
@@ -131,7 +140,8 @@ export class Events extends Move {
 	next(driver, choices, values) {
 		if (driver.target === null) return null;
 		const tree = driver.tree;
-		const reacting = elementsIn(tree).flatMap((found) =>
+		const enabled = elementsIn(tree).filter(({ location }) => disabledAt(tree, location) === null);
+		const reacting = enabled.flatMap((found) =>
 			Object.entries(found.node.events ?? {})
 				.filter(([type]) => !DRAG.test(type) && (this.types === null || this.types.includes(type)))
 				.flatMap(([type, reactions]) =>

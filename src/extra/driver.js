@@ -1,8 +1,9 @@
-import { EventContext, Message } from "../message.js";
+import { EventContext, eventData, Message } from "../message.js";
 import { Element, messageAt, nodeAt, pathAt } from "../node.js";
 import { Path } from "../path.js";
 import { infoOf } from "../record.js";
 import { AskTask, PendingAsk } from "../tasks.js";
+import { disabledAt } from "../util/find.js";
 import { Checks } from "./checks.js";
 import { watch } from "./component.js";
 import { Memory } from "./environment.js";
@@ -60,7 +61,8 @@ const canonical = (value, ids) => {
 	}
 	if (typeof value.toJSON === "function") return canonical(value.toJSON(), ids);
 	const plain = {};
-	for (const key of Object.keys(value).sort()) plain[key] = canonical(value[key], ids);
+	for (const key of Object.keys(value).sort())
+		plain[canonical(key, ids)] = canonical(value[key], ids);
 	if (![Object.prototype, null].includes(Object.getPrototypeOf(value)))
 		plain.$ = value.constructor?.name ?? "?";
 	return plain;
@@ -82,6 +84,7 @@ export class Driver {
 		this.level = environment.level;
 		this.target = target;
 		this.timers = []; // What waits for time to pass: when it is due, and what to call.
+		this.timeWatchers = new Set(); // Called after each thing that waited for time has run.
 		this.records = []; // Every Transition and HostEvent, as the host reported them.
 		this.problems = []; // Failed transitions, the checks' issues, and lint's errors.
 		// The pure messages handlers applied to what they hold: `{ spec, name }` each.
@@ -190,8 +193,17 @@ export class Driver {
 			this.seeded.advance(Math.max(0, next.due - this.seeded.now()));
 			next.callback();
 			this.settle();
+			for (const watcher of [...this.timeWatchers]) watcher();
 		}
 		this.seeded.advance(until - this.seeded.now());
+	}
+	// Calls back as time passes, after each thing that waited for it and what that caused, the
+	// clock at when it was due: what holds only for a while is seen. Gives how it stops.
+	onTime(callback) {
+		this.timeWatchers.add(callback);
+		return () => {
+			this.timeWatchers.delete(callback);
+		};
 	}
 	// The answer to an ask the driver holds, as whoever answers would have given it: "ok" with
 	// its value, "error" with what was thrown, "unhandled", which says the ask's name as it does
@@ -210,15 +222,19 @@ export class Driver {
 	// An event on something shown: the message the tree says for it there, or at the nearest
 	// element around it that reacts to it, delivered where that is. `event` is what it
 	// carries: `{ value }`, `{ key, ctrl }`, `{ checked }`. What reacts gives its own `value`
-	// and `checked` when the event doesn't say them. Nothing reacting throws.
+	// and `checked` when the event doesn't say them. Nothing reacting throws, and so does what is
+	// disabled: whoever uses it can't.
 	fire(locator, type, event = {}) {
 		const { location } = this.find(locator);
+		const disabled = disabledAt(this.tree, location);
+		if (disabled !== null)
+			throw new Error(`The <${disabled.tag}> is disabled: it takes no ${type} at ${locator}`);
 		for (let depth = location.length; depth >= 0; depth -= 1) {
 			const at = location.slice(0, depth);
 			const node = nodeAt(this.tree, at);
 			if (!(node instanceof Element)) continue;
 			const { value, checked } = node.attrs;
-			const context = new EventContext({ type, value, checked, ...event });
+			const context = new EventContext(eventData({ type, value, checked, ...event }));
 			const message = messageAt(this.tree, at, type, context);
 			if (message === null) continue;
 			this.host.arrive(pathAt(this.tree, at), message);
@@ -232,5 +248,8 @@ export class Driver {
 		this.unwatch();
 		this.checks.detach();
 		this.host.stop();
+		if (this.target === null) return;
+		this.target.onMessage = null;
+		this.target.detach();
 	}
 }

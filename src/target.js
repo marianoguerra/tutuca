@@ -59,6 +59,8 @@ export class TreeCache {
 	treeOf(_instance, _view, inherited, evaluate) {
 		return evaluate(inherited);
 	}
+	// Forgets the trees it keeps: a view was defined, and they may be made by the one before.
+	clear() {}
 }
 
 // What is being dragged: the component at a path, as it was shown, and as what (its dragtype,
@@ -95,6 +97,7 @@ export class Target {
 	}
 	define(spec, views) {
 		this.views.set(spec, views);
+		this.cache.clear();
 		for (const callback of [...this.defineCallbacks]) callback(spec, views);
 	}
 	// Called with (spec, views) after each define, the first ones and those defined later alike.

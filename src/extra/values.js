@@ -151,6 +151,11 @@ export class Values {
 				const range = this.numberRange;
 				const min = low ?? Math.min(-range, (high ?? 0) - range);
 				const max = high ?? Math.max(range, min + range);
+				// No whole number is between them: what is made is a part of the way from one to the other.
+				if (Math.ceil(min) > Math.floor(max)) {
+					if (hasCheck(type, "int")) throw new Discard(`no whole number is from ${min} to ${max}`);
+					return min + (max - min) * choices.of([0.5, 0, 1, 0.25, 0.75]);
+				}
 				const whole = nearZero(Math.ceil(min), Math.floor(max), choices);
 				// schema's own number has no checks to say it is whole: whole ones are made for it.
 				if (hasCheck(type, "int") || type.checks === undefined) return whole;

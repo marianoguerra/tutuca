@@ -115,19 +115,20 @@ null, and throws when it can't tell):
 | `new Changes(name)` | a named check of a step, `(before, after, act, driver) => boolean`: in a rule |
 | `new Receives(message)` | a message of that name reached the host, with those args when it has any |
 | `new Asks(ask, args)` | an ask waits for its answer, with those args when they are said |
-| `new Arrives(name, path)` | the last message handled is that one, at that path when it is said |
+| `new Arrives(name, path)` | a message of that name was handled by now, at that path when it is said |
 
 A project adds its own by subclassing `Action` or `Claim`, and a `Kind` for it.
 
 ## The rules
 
 A **`Rule`** is said of a run: `start(stage)` gives a monitor, which is told of each step and
-of the end, and remembers no more than its `state`.
+of the end, and remembers no more than its `state`. A monitor whose
+`end` lets time pass says `passesTime`, and is asked after the others.
 
 | Rule | Says |
 |---|---|
 | `new Always(claim)`, `new Never(claim)` | at the start and after every step |
-| `new LeadsTo(from, to, within)` | once `from` holds, `to` does: within `{ steps }` (a step that changes nothing isn't one), within `{ ms }` of the driver's clock, or by the end of the run, once what waits for time has run |
+| `new LeadsTo(from, to, within)` | once `from` holds, `to` does: within `{ steps }` (a step that changes nothing isn't one), within `{ ms }` of the driver's clock, or by the end of the run, once what waits for time has run. A run that ends before a deadline in `ms` is judged as if that time had passed, and none is judged at its end while an ask waits |
 | `new OnlyAfter(claim, earlier)` | `claim` holds only once `earlier` has |
 | `new CanAlways(claim)` | from wherever a run is, something can be done that leads to it: told by `extra/explore`, from every run |
 | `new Agrees(other, view)` | the same done to another start leaves both the same, as plain data or by a named view. With no other, done twice: a handler that reads the world itself is told |

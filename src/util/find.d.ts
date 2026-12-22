@@ -1,4 +1,4 @@
-import type { Element } from "../node.js";
+import type { Element, TreeNode } from "../node.js";
 export declare class Found {
 	node: Element;
 	location: number[];
@@ -8,6 +8,8 @@ export declare class Found {
 export type Asked = string | RegExp;
 export declare const shown: (text: unknown) => string;
 export declare const isSaid: (text: unknown, asked: Asked) => boolean;
+// The control at or around a location that is disabled, and so takes no event; null when none is.
+export declare const disabledAt: (tree: TreeNode, location: readonly number[]) => Element | null;
 // A value as an error or a title says it: a pattern as it is written, the rest as JSON.
 export declare const quoted: (asked: unknown) => string;
 export declare class Locator {

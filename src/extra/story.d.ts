@@ -251,6 +251,8 @@ export interface Monitor {
 	state: unknown;
 	after: (step: Step) => string | null;
 	end: () => string | null;
+	// Whether `end` lets time pass: it is asked after the others.
+	passesTime?: boolean;
 	stop?: () => void;
 }
 // What holds over a whole run.

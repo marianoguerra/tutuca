@@ -65,6 +65,11 @@ What one run can't tell is told from every run, and so only every way:
   did, and where what can be done goes round without getting there. What is done and changes
   nothing is no step. At random it isn't judged: a run that merely stops says nothing.
 
+What is judged at the end of a run (`endsClean`) is judged at random and in a story, and not by
+every way: a state passed through is no end.
+
+Runs that start `anywhere` count for no coverage: what they do may be where no story gets to.
+
 ## Coverage
 
 A **`Coverage`** says, by the name of each spec, the `messages` it handled and the `fields`

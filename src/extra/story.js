@@ -274,7 +274,7 @@ export class Answers extends Action {
 		this.value = value;
 	}
 	run(driver) {
-		driver.answer(this.ask, this.outcome, this.value ?? undefined);
+		driver.answer(this.ask, this.outcome, this.value);
 	}
 	toString() {
 		const value = this.value instanceof Error ? this.value.message : JSON.stringify(this.value);
@@ -556,7 +556,8 @@ export class Arrives extends Claim {
 
 // What holds over a whole run. `start(stage)` gives what follows one run: a monitor, with
 // `after(step)` for the start (`step.act` is null) and each thing done, and `end()`. Each
-// gives why the rule is broken, or null. One that drives something of its own says `stop()`. `state` is what the monitor remembers, as plain
+// gives why the rule is broken, or null. One whose `end` lets time pass says `passesTime`: it is
+// asked after the others. One that drives something of its own says `stop()`. `state` is what the monitor remembers, as plain
 // data: two runs at the same state of the driver are at the same place only when their
 // monitors remember the same.
 export class Rule {
@@ -611,7 +612,9 @@ export class Never extends Rule {
 
 // Once one claim holds, another comes to: within `{ steps }` things done that changed
 // something, or `{ ms }` of the driver's clock, when `within` says one. With none, it is
-// judged at the end, once what waits for time has run: and not at all while an ask waits.
+// judged at the end, once what waits for time has run. A run that ends before its deadline is
+// judged as if that time had passed; none is at its end while an ask waits, whose answer nobody
+// said.
 export class LeadsTo extends Rule {
 	constructor(from, to, within = null) {
 		super();
@@ -621,43 +624,64 @@ export class LeadsTo extends Rule {
 	}
 	start(stage) {
 		const { driver } = stage;
+		const { steps: mostSteps = null, ms: mostTime = null } = this.within ?? {};
+		// What is said of a step is judged only after one, and not as time passes.
+		const isOfStep = (claim) => claim instanceof Changes;
+		let late = null; // Why it is broken, when time passing within a step told it.
+		// While it waits: how many steps ago, or when, `from` held, as its deadline is said in.
+		// With none it only says that it waits, so that waiting longer is no other state.
+		const waiting = () => {
+			if (mostSteps !== null) return { steps: 0 };
+			return mostTime !== null ? { since: driver.seeded.now() } : {};
+		};
+		const elapsed = () => driver.seeded.now() - monitor.state.since;
+		const isLate = () => mostTime !== null && monitor.state !== null && elapsed() > mostTime;
+		// As time passes: a claim that holds for a while in the middle of a step is seen, and so
+		// is one that comes to hold too late.
+		const look = () => {
+			if (late !== null || isOfStep(this.to)) return;
+			if (isLate()) {
+				const did = holdsNow(this.to, stage, null);
+				late = did ? `it did only ${elapsed()} ms later` : `${elapsed()} ms later it hasn't`;
+				return;
+			}
+			if (monitor.state === null && mostTime !== null && !isOfStep(this.from))
+				if (holdsNow(this.from, stage, null)) monitor.state = waiting();
+			if (monitor.state !== null && holdsNow(this.to, stage, null)) monitor.state = null;
+		};
+		const isMet = () => monitor.state === null || holdsNow(this.to, stage, null);
 		const monitor = {
-			// While it waits: how many steps ago, or when, `from` held, as its deadline is said in.
-			// With none it only says that it waits, so that waiting longer is no other state.
 			state: null,
+			passesTime: true,
 			after: (step) => {
+				if (late !== null) return late;
 				if (monitor.state?.steps !== undefined && step.changed) monitor.state.steps += 1;
-				if (monitor.state === null && holdsNow(this.from, stage, step))
-					monitor.state =
-						this.within?.steps !== undefined
-							? { steps: 0 }
-							: this.within?.ms !== undefined
-								? { since: driver.seeded.now() }
-								: {};
+				if (monitor.state === null && holdsNow(this.from, stage, step)) monitor.state = waiting();
 				if (monitor.state === null) return null;
-				if (holdsNow(this.to, stage, step)) {
+				if (holdsNow(this.to, stage, step) && (isOfStep(this.to) || !isLate())) {
 					monitor.state = null;
 					return null;
 				}
-				const { steps, since } = monitor.state;
-				if (this.within?.steps !== undefined && steps >= this.within.steps)
-					return `${steps} steps later it hasn't`;
-				if (this.within?.ms !== undefined && driver.seeded.now() - since >= this.within.ms)
-					return `${driver.seeded.now() - since} ms later it hasn't`;
+				if (mostSteps !== null && monitor.state.steps >= mostSteps)
+					return `${monitor.state.steps} steps later it hasn't`;
+				if (mostTime !== null && elapsed() >= mostTime) return `${elapsed()} ms later it hasn't`;
 				return null;
 			},
 			end: () => {
-				if (monitor.state === null) return null;
+				if (late !== null || monitor.state === null) return late;
+				const until = mostTime === null ? Infinity : monitor.state.since + mostTime;
 				// What waits for time runs, the earliest first: a bound keeps what waits again from
 				// going on for ever.
 				for (let turns = 0; driver.timers.length > 0 && turns < 100; turns += 1) {
 					const next = Math.min(...driver.timers.map((timer) => timer.due));
+					if (next > until) break;
 					driver.elapse(Math.max(0, next - driver.seeded.now()));
-					if (holdsNow(this.to, stage, null)) return null;
+					if (isMet()) return null;
 				}
-				if (holdsNow(this.to, stage, null)) return null;
-				return driver.asked.length > 0 ? null : "it never did";
+				if (isMet() || driver.asked.length > 0) return null;
+				return mostTime === null ? "it never did" : `${mostTime} ms later it hasn't`;
 			},
+			stop: driver.onTime(look),
 		};
 		return monitor;
 	}
@@ -878,7 +902,15 @@ export class Session {
 	}
 	// The monitors are told of a step: the first that says its rule is broken fails it.
 	follow(step, number, at) {
-		for (const { rule, monitor } of this.monitors) {
+		// At the end, those that let time pass come last: the others say how the run left it.
+		const inOrder =
+			at === "end"
+				? [
+						...this.monitors.filter(({ monitor }) => monitor.passesTime !== true),
+						...this.monitors.filter(({ monitor }) => monitor.passesTime === true),
+					]
+				: this.monitors;
+		for (const { rule, monitor } of inOrder) {
 			let outcome = "failed";
 			let why;
 			try {

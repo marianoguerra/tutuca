@@ -627,3 +627,62 @@ test("everything a story is made of is a kind: it goes to plain data and back", 
 	// And each is a component, which gives the same data back.
 	assert.deepEqual(vocabulary.said(vocabulary.fromComponent(vocabulary.toComponent(ruled))), said);
 });
+
+// A component that asks, and is done once its ask's time has passed.
+const slow = new Ask("slow");
+const waiterSpec = component({
+	name: "Waiter",
+	model: Schema.Struct({ busy: Schema.Boolean, done: Schema.Boolean, found: Schema.Any }),
+}).make({
+	on: {
+		go: (draft, { timeout }, context) => {
+			draft.busy = true;
+			context.ask(slow, {}, { timeout });
+		},
+	},
+	answers: {
+		slow: {
+			ok: (draft, value) => {
+				draft.found = { value };
+			},
+			timeout: (draft) => {
+				draft.done = true;
+			},
+		},
+	},
+});
+const waits = (rules, acts, timeout = 5000) =>
+	new Story("waits", {
+		start: new NamedStart("waiter"),
+		acts: [new Sends(new Message("go", { timeout })), ...acts],
+		rules,
+		names: new Names({
+			starts: { waiter: () => waiterSpec.make({ busy: false, done: false, found: null }) },
+		}),
+	});
+const held = (story) => new Book("held", { stories: [story], hold: [slow] }).stories[0].run();
+const inTime = (ms) => new LeadsTo(new Has({ busy: true }), new Has({ done: true }), { ms });
+
+test("what comes after its time is late, however far time is let pass at once", () => {
+	const late = held(waits([inTime(100)], [new Elapses(5000)]));
+	assert.match(late.failure.why, /within 100 ms: it did only 5000 ms later$/);
+	assert.equal(held(waits([inTime(100)], [new Elapses(5000)], 100)).ok, true);
+	assert.equal(held(waits([inTime(100)], [new Elapses(5000)], 60)).ok, true);
+	assert.equal(held(waits([inTime(100)], [], 60)).ok, true);
+});
+
+test("what a rule lets pass at the end changes nothing for the others", () => {
+	const leads = new LeadsTo(new Has({ busy: true }), new Has({ done: true }));
+	for (const rules of [
+		[new EndsClean(), leads],
+		[leads, new EndsClean()],
+	])
+		assert.match(held(waits(rules, [])).failure.why, /still waits$/);
+	// One waiting for longer than another lets pass is judged by its own time.
+	assert.equal(held(waits([leads, inTime(6000)], [])).ok, true);
+});
+
+test("an answer of null is null", () => {
+	const run = held(waits([], [new Answers(slow, "ok", null)]));
+	assert.deepEqual(run.driver.root.found, { value: null });
+});

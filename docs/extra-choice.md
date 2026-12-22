@@ -32,7 +32,8 @@ failure.choices; // [1, 50]: one number, the lowest that is too high
 - **`trial(body, { seed, runs, tries })`** runs `body(choices)` `runs` times, each with numbers
   of its own. A body that throws has failed. It gives null when none did, and a **`Failure`**
   for the first that did, made as simple as `tries` runs can make it: its `choices`, the
-  `error` they give, the `seed`, and `run`, which of the runs failed first.
+  `error` they give, the `seed`, and `run`, which of the runs failed first. When every run was given up it
+  throws: nothing was tried.
 - **`mustHold(body, options)`** is `trial`, throwing what was found.
 - **`shrink(list, fails, { tries, marks })`** is how a list is made simple: parts of it are
   left out, then each number is lowered. `fails(list)` gives the numbers the list really took

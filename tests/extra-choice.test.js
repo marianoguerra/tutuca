@@ -196,3 +196,12 @@ test("a run that says its parts is made simpler a part at a time", () => {
 	assert.throws(() => body(first), /overdrawn/);
 	assert.deepEqual([...shrink(long, fails, { marks: first.marks })], [2, 5, 3, 7]);
 });
+
+test("a trial whose every run was given up tried nothing, and says so", () => {
+	const never = () => {
+		throw new Discard("there is none");
+	};
+	assert.throws(() => trial(never, { runs: 3 }), /all 3 runs were given up: there is none/);
+	assert.throws(() => mustHold(never), /Nothing was tried/);
+	assert.equal(trial(never, { runs: 0 }), null);
+});

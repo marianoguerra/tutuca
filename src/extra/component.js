@@ -381,6 +381,7 @@ export class Contract {
 		if (issues.length > 0) return refuse(issues);
 		this.tellMismatch(path, context);
 		const pushed = context?.tasks?.length ?? 0;
+		const cancelled = context?.cancels?.length ?? 0;
 		const next = this.handler.handle(root, path, args, context);
 		const afterIssues = [
 			...this.brokenAfter(before, path.getIn(next), args),
@@ -388,6 +389,7 @@ export class Contract {
 		];
 		if (afterIssues.length === 0) return next;
 		if (Array.isArray(context?.tasks)) context.tasks.length = pushed;
+		if (Array.isArray(context?.cancels)) context.cancels.length = cancelled;
 		return refuse(afterIssues);
 	}
 }

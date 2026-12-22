@@ -4,8 +4,14 @@ import { Element, textOf } from "../node.js";
 export const shown = (text) => String(text).replace(/\s+/g, " ").trim();
 
 // Whether text is what was asked for: the same text, or one a pattern matches.
-export const isSaid = (text, asked) =>
-	asked instanceof RegExp ? asked.test(shown(text)) : shown(text) === shown(asked);
+export const isSaid = (text, asked) => {
+	if (!(asked instanceof RegExp)) return shown(text) === shown(asked);
+	// One with `g` or `y` goes on from where it matched last: each text is looked at whole.
+	asked.lastIndex = 0;
+	const matches = asked.test(shown(text));
+	asked.lastIndex = 0;
+	return matches;
+};
 
 // What was asked for, or any value, as an error or a title says it: a pattern as it is
 // written, the rest as JSON.
@@ -23,6 +29,24 @@ export class Found {
 const elementsIn = (node, location = []) => {
 	const below = (node?.children ?? []).flatMap((child, i) => elementsIn(child, [...location, i]));
 	return node instanceof Element ? [new Found(node, location), ...below] : below;
+};
+
+// What takes no event while it is `disabled`, nor lets one on what is in it through.
+const DISABLEABLE = ["button", "input", "select", "textarea", "checkbox"];
+// The control a location is of or in that is disabled, by its own attr or by that of a
+// `fieldset` around it; null when none is.
+export const disabledAt = (tree, location) => {
+	let node = tree;
+	let isInDisabled = false;
+	for (const index of [...location, null]) {
+		if (node instanceof Element) {
+			const isDisabled = Boolean(node.attrs.disabled);
+			if (DISABLEABLE.includes(node.tag) && (isDisabled || isInDisabled)) return node;
+			if (node.tag === "fieldset" && isDisabled) isInDisabled = true;
+		}
+		if (index !== null) node = node.children[index];
+	}
+	return null;
 };
 
 const attrOf = (element, ...names) => {

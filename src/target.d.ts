@@ -49,6 +49,8 @@ export declare class TreeCache {
 		inherited: Inherited,
 		evaluate: (inherited: Inherited) => TreeNode,
 	): TreeNode;
+	// Forgets the trees it keeps.
+	clear(): void;
 }
 // What is being dragged: the component at a path, as it was shown, and as what.
 export declare class Drag<P = unknown> {

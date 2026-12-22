@@ -65,6 +65,9 @@ export class IdentityCache extends TreeCache {
 		this.hits = 0;
 		this.misses = 0;
 	}
+	clear() {
+		this.kept = new WeakMap();
+	}
 	treeOf(instance, view, inherited, evaluate) {
 		const info = infoOf(instance);
 		const keptOfIt = this.kept.get(info) ?? [];

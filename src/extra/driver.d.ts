@@ -54,6 +54,7 @@ export declare class Driver<R = unknown> {
 	level: Level;
 	target: Target | null;
 	timers: { due: number; callback: () => void }[];
+	timeWatchers: Set<() => void>;
 	records: HostRecord[];
 	// The pure messages handlers applied to what they hold.
 	applied: { spec: string; name: string }[];
@@ -78,6 +79,8 @@ export declare class Driver<R = unknown> {
 	query(path: Path, queryName: string, ...args: unknown[]): unknown;
 	// Time passes: the clock moves, and what was waiting for it runs.
 	elapse(milliseconds: number): void;
+	// Calls back as time passes, after each thing that waited for it. Gives how it stops.
+	onTime(callback: () => void): () => void;
 	// The answer to an ask the driver holds.
 	answer(ask: Asked, outcome?: string, value?: unknown): void;
 	find(locator: Locator | Found): Found;

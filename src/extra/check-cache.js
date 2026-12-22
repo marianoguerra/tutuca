@@ -6,7 +6,7 @@ const isObject = (value) => value !== null && typeof value === "object";
 // when they don't. The same is the very same, or two lists of the same, or two objects of one
 // class with the same under every key: what a tree is made of (nodes, steps, messages) is that.
 export const differenceOf = (a, b, where = "") => {
-	if (a === b) return null;
+	if (a === b || Object.is(a, b)) return null;
 	if (!isObject(a) || !isObject(b)) return where;
 	if (Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return where;
 	const keys = Object.keys(a);
@@ -28,6 +28,9 @@ export class CheckCache extends TreeCache {
 		this.depth = 0; // How many trees are being made inside one another.
 		this.isMakingAgain = false;
 		this.checked = 0;
+	}
+	clear() {
+		this.inner.clear();
 	}
 	treeOf(instance, view, inherited, evaluate) {
 		if (this.isMakingAgain) return evaluate(inherited);
