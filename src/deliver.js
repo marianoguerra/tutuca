@@ -37,35 +37,62 @@ const isPlain = (value) => {
 	return proto === Object.prototype || proto === null;
 };
 
+const mayHold = (value) => isRecord(value) || isPlain(value);
+
+// What a collection holds that may be or hold a component, each with its path.
+const entriesOf = (held, path, stepTo) =>
+	(Array.isArray(held) ? [...held.entries()] : Object.entries(held))
+		.filter(([, item]) => mayHold(item))
+		.map(([key, item]) => [item, path.append(stepTo(key))]);
+
+const inField = (record, path, field) => {
+	const held = record[field];
+	if (isPlain(held)) return entriesOf(held, path, (key) => stepOf(held, field, key));
+	return isRecord(held) ? [[held, path.append(new FieldStep(field))]] : [];
+};
+
+const contentsOf = (value, path) =>
+	isRecord(value)
+		? Object.keys(infoOf(value).spec.fields).flatMap((field) => inField(value, path, field))
+		: entriesOf(value, path, (key) => new EntryStep(key));
+
 // Where the component with that id is in the root, or null when it is nowhere in it: through
-// the fields of records, the lists and maps in them, and the plain data those hold.
-const pathToId = (root, id) => {
+// the fields of records, the lists and maps in them, and the plain data those hold. It is
+// looked for around `was`, where it used to be: in the list or map that was in, then in all
+// that what holds that has, and so on up to the root; in each, what is less deep first.
+const pathToId = (root, id, was) => {
 	const seen = new Set();
-	const visit = (value, path) => {
-		if (!(isRecord(value) || isPlain(value)) || seen.has(value)) return null;
-		seen.add(value);
-		if (!isRecord(value)) return visitEntries(value, path, (key) => new EntryStep(key));
-		if (infoOf(value).id === id) return path;
-		for (const field of Object.keys(infoOf(value).spec.fields)) {
-			const held = value[field];
-			const found = isPlain(held)
-				? visitEntries(held, path, (key) => stepOf(held, field, key))
-				: visit(held, path.append(new FieldStep(field)));
-			if (found !== null) return found;
+	const search = (level) => {
+		while (level.length > 0) {
+			const fresh = [];
+			for (const [value, path] of level) {
+				if (infoOf(value)?.id === id) return path;
+				// What is in many places is looked into once.
+				if (seen.has(value)) continue;
+				seen.add(value);
+				fresh.push([value, path]);
+			}
+			level = fresh.flatMap(([value, path]) => contentsOf(value, path));
 		}
 		return null;
 	};
-	const visitEntries = (held, path, stepTo) => {
-		for (const [key, item] of Array.isArray(held) ? held.entries() : Object.entries(held)) {
-			const found = visit(item, path.append(stepTo(key)));
-			if (found !== null) return found;
-		}
-		return null;
-	};
-	return visit(root, new Path());
+	// Its place in the root itself, when it was reached through what a component provides.
+	const place = was.walk(root).place ?? new Path();
+	for (let at = place; !at.isRoot; at = at.parent()) {
+		const above = at.parent();
+		const holder = above.getIn(root);
+		if (!mayHold(holder)) continue;
+		const { field } = at.steps.at(-1);
+		const beside = isRecord(holder) && field !== undefined ? inField(holder, above, field) : [];
+		const found = search(beside) ?? search([[holder, above]]);
+		if (found !== null) return found;
+	}
+	return place.isRoot ? search([[root, place]]) : null;
 };
 
 export class Address {
+	// What `find` found in the roots it looked in: who asks whether it is there asks next where.
+	#found = null;
 	constructor(path, id) {
 		this.path = path;
 		this.id = id;
@@ -80,7 +107,11 @@ export class Address {
 	// The path to it in this root: the one it had, or the one it has now if it moved (an item
 	// whose list lost, got or sorted others). Null when it is no longer there.
 	find(root) {
-		return this.leadsTo(root) ? this.path : pathToId(root, this.id);
+		if (this.leadsTo(root)) return this.path;
+		if (!mayHold(root)) return null;
+		this.#found ??= new WeakMap();
+		if (!this.#found.has(root)) this.#found.set(root, pathToId(root, this.id, this.path));
+		return this.#found.get(root);
 	}
 	toString() {
 		return `${this.path}#${this.id}`;

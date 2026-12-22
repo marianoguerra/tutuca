@@ -268,3 +268,61 @@ test("an address finds a component that moved, and none that is gone", () => {
 	}
 	assert.equal(address.find(holder.make({ held: [leaf.make(), outside] })), null);
 });
+
+test("an address looks nearest to where it was first, and once in each root", () => {
+	class AnyType extends Type {
+		is() {
+			return true;
+		}
+		makeDefault() {
+			return null;
+		}
+	}
+	const leaf = component({ name: "Leaf", model: Schema.Struct({}) }).make({});
+	const holder = component({
+		name: "Holder",
+		model: Schema.Struct({ aside: new AnyType(), held: new AnyType() }),
+	}).make({});
+	const one = leaf.make();
+	let looks = 0;
+	// Says when what is in it is looked at.
+	const watched = (value) =>
+		Object.defineProperty({}, "in", {
+			enumerable: true,
+			get() {
+				looks += 1;
+				return value;
+			},
+		});
+	const at = (...steps) => new Path(steps);
+	const address = new Address(at(new IndexStep("held", 1)), infoOf(one).id);
+
+	// Beside where it was: nothing else is looked into, neither the other field nor its siblings.
+	const sorted = holder.make({ aside: watched(one), held: [watched(null), leaf.make(), one] });
+	looks = 0;
+	assert.equal(address.find(sorted).equals(at(new IndexStep("held", 2))), true);
+	assert.equal(looks, 0);
+
+	// One that is in two places is found in the nearest, though the other comes first.
+	const inner = holder.make({ aside: one, held: [] });
+	const nested = holder.make({ aside: [one], held: inner });
+	const deep = new Address(at(new FieldStep("held"), new IndexStep("held", 0)), infoOf(one).id);
+	assert.equal(deep.find(nested).equals(at(new FieldStep("held"), new FieldStep("aside"))), true);
+
+	// Gone: all is looked into, once, however many times the same root is asked of.
+	const without = holder.make({ aside: watched(leaf.make()), held: [leaf.make()] });
+	looks = 0;
+	assert.equal(address.find(without), null);
+	const once = looks;
+	assert.equal(once > 0, true);
+	assert.equal(address.find(without), null);
+	assert.equal(looks, once);
+	// Of another root it looks anew.
+	assert.equal(address.find(sorted).getIn(sorted), one);
+	assert.equal(address.find(null), null);
+
+	// What is in many places is looked into once: these lead to the last in 2^40 ways.
+	let shared = [leaf.make()];
+	for (let i = 0; i < 40; i += 1) shared = [shared, shared];
+	assert.equal(address.find(holder.make({ held: shared })), null);
+});

@@ -53,8 +53,10 @@ id. A path alone says where; between being written down and being used, what is 
 been removed, or another component may have moved into its place. `address.find(root)` is the
 path to that instance in `root`: the one it had, or, when that no longer leads to it, the one it
 has now (an item whose list lost, got or sorted others, or that went to another list), found by
-its id through the fields of components and the lists, maps and plain data in them. Null when it
-is no longer in the root. `tasks` remembers senders and askers by address: a reply or an answer
+its id through the fields of components and the lists, maps and plain data in them. It is looked
+for around where it was first: in the same list or map, then in what holds that, and so on up to
+the root. Null when it is no longer in the root, which takes looking through all of it. What was
+found is remembered for each root, so asking again of the same one doesn't look again. `tasks` remembers senders and askers by address: a reply or an answer
 follows whom it is for, and is dropped only when that one is gone.
 
 `componentPathAt(root, path)` is the path of the component a place belongs to: the place itself
