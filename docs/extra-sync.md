@@ -58,6 +58,7 @@ A **`Link`** is an engine's side of the `Sync`:
 - `link.root`, `link.plain` (the `Plain` of the engine's level), `link.project()` (the root's
   plain data at that level).
 - `link.applyOps(ops)`: what came from elsewhere, applied to the root.
+- `link.diff(before, after)`: the ops between two trees of plain data.
 - `link.applyPlain(data)`: the root brought to that plain data. Only what differs is touched,
   and the fields the engine's level doesn't see stay.
 - `link.apply(change)`: the root becomes `change(root)`; the two above are this.
@@ -70,7 +71,8 @@ What an engine applies is shown at once (`host.change`), and the other engines a
 like any change. The engine it came from is not: it has it already. If another engine can't
 prepare it, that is given to `on.failed` and the change is still made, as it happened
 elsewhere already. What an engine applies while engines are being told of a change waits until
-all were told.
+all were told, and so does telling them of a change made meanwhile (in `on.failed`, say): each
+is told of every change once, in order.
 
 ## Sync
 

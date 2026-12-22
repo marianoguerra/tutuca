@@ -65,14 +65,25 @@ new Sync(host, { scope: app, on: { rejected } }).attach(engine);
   it (`link.applyPlain`). What wasn't confirmed is given to `on.rejected`. Messages that arrive
   during the load wait for it.
   A resync that can't load, or can't take what it loaded, is over and is given to `on.failed`.
+  After one that can't load, the next change or message tries again.
 - **Detaching** pushes what waited and unsubscribes. With a batch not confirmed yet, or a
   resync going on, what waited can't be pushed: it is given to `on.rejected`, and the resync
   is given up.
+- **Attached again**, or told by its transport that it lost messages and has its connection
+  again (**`engine.reconnected()`**), a client loads what the remote has. When nobody else
+  changed it, what changed here meanwhile is sent. When somebody did, theirs is taken, and
+  what changed here is given to `on.rejected`.
 
 Nothing is merged: of two changes made at once, to the same field or not, one is given up.
 The fields below the engine's level never leave, and what comes from afar leaves them as they
-are. Whether the connection is up is the transport's business: a client that missed messages
-finds out by the next version it sees, and resyncs.
+are. The items of a list are known by what they hold: when others leave the list, an item
+keeps its own such fields unless it changed at the same time.
+
+Whether the connection is up is the transport's business: a client that missed messages finds
+out by the next version it sees, and resyncs, but one that waits for a confirmation that was
+lost sees none. A transport that can lose messages calls `engine.reconnected()`. If somebody
+else's change came after the lost confirmation, the batch it was for is given to `on.rejected`
+though the remote took it: the remote doesn't say whose changes it has.
 
 It is an extra of its own and not part of `extra/sync`: a page that only keeps its root in a
 storage needs none of it.

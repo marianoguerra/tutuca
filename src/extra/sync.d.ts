@@ -31,6 +31,8 @@ export declare class Link<R = unknown> {
 	project(): PlainData;
 	apply(change: (root: R) => R): void;
 	applyOps(ops: readonly Op[]): void;
+	// The ops between two trees of plain data.
+	diff(before: PlainData, after: PlainData): Op[];
 	applyPlain(data: PlainData): void;
 	failed(error: unknown): void;
 	rejected(ops: OpData[]): void;
@@ -60,8 +62,8 @@ export declare class Sync<R = unknown> {
 	stops: (() => void)[];
 	// The engine the change being made came from: it isn't told of it.
 	source: Engine | null;
-	change: SyncChange<R> | null;
-	prepared: [Engine, unknown][];
+	// The changes made that engines are still to be told of, with what each prepared.
+	changes: { change: SyncChange<R>; prepared: [Engine, unknown][] }[];
 	isCommitting: boolean;
 	// What engines asked to apply while they were being told of a change.
 	deferred: (() => void)[];

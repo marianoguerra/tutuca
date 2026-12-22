@@ -354,3 +354,179 @@ test("whatever clients do, at once or not, once it is all through they hold what
 		}
 	}
 });
+
+test("attached again with a batch that wasn't confirmed: it goes on, and what changed meanwhile is sent", async () => {
+	const remote = new MemoryRemote();
+	const a = await connect(remote, "a");
+	a.send(rootPath, "add", { title: "milk" });
+	await Promise.resolve();
+	a.sync.detach();
+	assert.notEqual(a.engine.inflight, null);
+	await settle();
+	a.send(rootPath, "add", { title: "offline" });
+	a.sync.attach(a.engine);
+	await settle();
+	assert.deepEqual(remote.relay.value, plain.project(a.host.root));
+	a.send(rootPath, "add", { title: "eggs" });
+	await settle();
+	assert.deepEqual(a.titles(), ["milk", "offline", "eggs"]);
+	assert.deepEqual(remote.relay.value, plain.project(a.host.root));
+	assert.deepEqual([a.failed, a.engine.pending], [[], []]);
+});
+
+test("attached again, loaded first or not, when somebody else came first: theirs is taken, and it says so", async () => {
+	for (const loads of [false, true]) {
+		const remote = new MemoryRemote();
+		const a = await connect(remote, "a");
+		await settle();
+		const b = await connect(remote, "b");
+		a.sync.detach();
+		a.send(rootPath, "add", { title: "offline" });
+		b.send(rootPath, "add", { title: "theirs" });
+		await settle();
+		if (loads) await a.engine.load();
+		a.sync.attach(a.engine);
+		await settle();
+		assert.deepEqual(a.titles(), ["theirs"]);
+		assert.deepEqual(a.rejected, [
+			[{ op: "insert", path: ["todos"], index: 0, values: [{ $: "Todo", title: "offline" }] }],
+		]);
+		a.send(rootPath, "add", { title: "eggs" });
+		await settle();
+		assert.deepEqual(b.titles(), ["theirs", "eggs"]);
+	}
+});
+
+test("attached again when only others changed: nothing of here is given up", async () => {
+	const remote = new MemoryRemote();
+	const a = await connect(remote, "a");
+	await settle();
+	const b = await connect(remote, "b");
+	a.sync.detach();
+	b.send(rootPath, "add", { title: "theirs" });
+	await settle();
+	a.sync.attach(a.engine);
+	await settle();
+	assert.deepEqual(a.titles(), ["theirs"]);
+	assert.deepEqual(a.rejected, []);
+});
+
+test("reconnected: a confirmation, or a batch, that was lost stops nothing", async () => {
+	for (const lostOnTheWay of [false, true]) {
+		const remote = new MemoryRemote();
+		const a = await connect(remote, "a");
+		await settle();
+		const { transport } = a.engine;
+		const push = transport.push.bind(transport);
+		transport.push = (batch) => {
+			if (!lostOnTheWay) remote.relay.receive(structuredClone(batch));
+		};
+		a.send(rootPath, "add", { title: "milk" });
+		await settle();
+		transport.push = push;
+		a.send(rootPath, "add", { title: "eggs" });
+		await settle();
+		assert.notEqual(a.engine.inflight, null);
+		a.engine.reconnected();
+		await settle();
+		assert.deepEqual(a.titles(), ["milk", "eggs"]);
+		assert.deepEqual(remote.relay.value, plain.project(a.host.root));
+		assert.deepEqual([a.rejected, a.failed], [[], []]);
+	}
+});
+
+test("a resync that couldn't load is tried again at the next change, and gives up what it should", async () => {
+	const { a, b, release, restore } = await crossed();
+	release.reject(new Error("no remote"));
+	await settle();
+	restore();
+	b.send(rootPath, "add", { title: "tea" });
+	await settle();
+	assert.deepEqual(b.titles(), ["from a"]);
+	assert.equal(b.rejected.length, 1);
+	assert.deepEqual(plain.project(a.host.root), remoteValue(b));
+});
+const remoteValue = (client) => client.engine.transport.remote.relay.value;
+
+test("a push that throws is told, detaching or not, and the next change goes on", async () => {
+	const remote = new MemoryRemote();
+	const a = await connect(remote, "a");
+	await settle();
+	const { transport } = a.engine;
+	const push = transport.push.bind(transport);
+	transport.push = () => {
+		throw new Error("closed");
+	};
+	a.send(rootPath, "add", { title: "milk" });
+	await settle();
+	assert.deepEqual(
+		a.failed.map((error) => error.message),
+		["closed"],
+	);
+	transport.push = push;
+	a.send(rootPath, "add", { title: "eggs" });
+	await settle();
+	assert.deepEqual(remote.relay.value, plain.project(a.host.root));
+	transport.push = () => {
+		throw new Error("closed");
+	};
+	a.send(rootPath, "add", { title: "tea" });
+	a.sync.detach();
+	assert.equal(a.engine.link, null);
+	assert.equal(remote.subscribers.size, 0);
+});
+
+test("a resync leaves what isn't shared with the items it is of", async () => {
+	const remote = new MemoryRemote();
+	const a = await connect(remote, "a");
+	for (const title of ["one", "two", "three"]) a.send(rootPath, "add", { title });
+	await settle();
+	const b = await connect(remote, "b");
+	b.send(todoPath(1), "edit");
+	const kept = b.host.root.todos.slice(1);
+	a.send(rootPath, "remove", { index: 0 });
+	b.send(rootPath, "add", { title: "crossing" });
+	await settle();
+	assert.deepEqual(
+		b.host.root.todos.map((todo) => [todo.title, todo.editing]),
+		[
+			["two", true],
+			["three", false],
+		],
+	);
+	assert.deepEqual(
+		b.host.root.todos.map((todo) => infoOf(todo).id),
+		kept.map((todo) => infoOf(todo).id),
+	);
+});
+
+test("clients that come and go: attached again and all through, they hold what the remote does", async () => {
+	for (let run = 0; run < 60; run += 1) {
+		const choices = Choices.random(9000 + run);
+		const remote = new MemoryRemote();
+		const clients = [];
+		for (const name of ["a", "b"]) clients.push(await connect(remote, name));
+		await settle();
+		for (let left = 14; left > 0; left -= 1) {
+			const client = clients[choices.pick(2)];
+			const what = choices.pick(6);
+			const count = client.host.root.todos.length;
+			if (what === 0) await settle();
+			else if (what === 1) await Promise.resolve();
+			else if (what === 2) {
+				if (client.engine.link === null) client.sync.attach(client.engine);
+				else client.sync.detach();
+			} else if (what === 3 && count > 0)
+				client.send(rootPath, "remove", { index: choices.pick(count) });
+			else client.send(rootPath, "add", { title: `t${left}` });
+		}
+		for (const client of clients)
+			if (client.engine.link === null) client.sync.attach(client.engine);
+		await settle();
+		await settle();
+		for (const { host, failed } of clients) {
+			assert.deepEqual(failed, [], `run ${run}`);
+			assert.deepEqual(plain.project(host.root), remote.relay.value, `run ${run}`);
+		}
+	}
+});

@@ -26,6 +26,7 @@ back. It keeps roots as they are, not their plain data, which costs what immer k
 **`HistoryEngine({ max = 1000, clock, onChange, label })`**
 
 - `attach(link)`: the timeline starts with the root as it is then, its `"initial"` entry.
+  Attached again after the root changed, it has an `"external"` entry for the root there is.
 - Each change is an entry: `"change"` for one made here (its `label` is `label(change)`), and
   `"external"` for one that came from another engine (its label is that engine's name).
 - `history.back()`, `forward()`, `toStart()`, `toEnd()`, `goto(index)`: the move, shown. Each

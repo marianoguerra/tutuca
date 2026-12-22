@@ -149,3 +149,22 @@ test("detached, it doesn't travel", () => {
 	assert.equal(history.back(), null);
 	assert.equal(host.root.count, 1);
 });
+
+test("attached again after the root changed, the root there is has an entry", () => {
+	const history = new HistoryEngine();
+	const host = new Host(scope.make("Counter"));
+	const sync = new Sync(host, { scope });
+	const inc = () => {
+		host.send(new Path(), new Message("inc"));
+		host.turn();
+	};
+	sync.attach(history);
+	inc();
+	sync.detach();
+	inc();
+	sync.attach(history);
+	inc();
+	assert.deepEqual(counts(history.timeline), [0, 1, 2, 3]);
+	history.back();
+	assert.equal(host.root.count, 2);
+});

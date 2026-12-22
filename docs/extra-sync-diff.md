@@ -10,8 +10,8 @@ What it does with each thing it finds:
 
 - **The same object** in both is not gone into. After a message was delivered, the two roots
   share everything the handler didn't touch, so only what changed is walked.
-- **Text** that changed is a `TextOp`, the one splice between the two. When nothing of the old
-  text is left it is a `SetOp`: a new value, not an edit of the old one.
+- **Text** that changed is a `TextOp`, the one splice between the two. When there was text and
+  nothing of it is left it is a `SetOp`: a new value, not an edit of the old one.
 - **A component** with the same ref in both is compared field by field. With another ref, it is
   set whole.
 - **A map**: a key that left is a `DeleteOp`, one that came a `SetOp`, the rest are gone into.
@@ -35,7 +35,8 @@ diff(list, next, new Plain()).map((op) => op.toData());
 // ]
 ```
 
-Two trees of plain data are compared the same way, a component being an object with a `$`.
+Two trees of plain data are compared the same way, a component being an object with a `$`,
+and the items of a list being the same when they hold the same.
 Then the values the ops carry are already plain, and a fourth argument says so:
 
 ```js

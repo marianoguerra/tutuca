@@ -144,7 +144,7 @@ test("a component of another ref in its place is set whole", () => {
 	});
 	assert.deepEqual(
 		diff(holder, other, plain).map((op) => op.toData()),
-		[{ op: "set", path: ["item", "title"], value: "t" }],
+		[{ op: "text", path: ["item", "title"], index: 0, remove: 0, insert: "t" }],
 	);
 });
 
@@ -168,4 +168,26 @@ test("two trees of plain data are compared the same way", () => {
 		],
 	);
 	assert.deepEqual(applyOps(a, ops), b);
+});
+
+test("text put where there was none is an edit", () => {
+	assert.deepEqual(
+		diff({ a: "" }, { a: "hey" }, plain, structuredClone).map((op) => op.toData()),
+		[{ op: "text", path: ["a"], index: 0, remove: 0, insert: "hey" }],
+	);
+});
+
+test("in plain data, a list's items are the same when they hold the same", () => {
+	const item = (title) => ({ $: "Todo", title });
+	const before = { list: ["{}", item("a"), item("b"), item("c")] };
+	const after = { list: [{}, item("b"), item("c")] };
+	const ops = diff(before, after, plain, (value) => structuredClone(value));
+	assert.deepEqual(applyOps(structuredClone(before), ops), after);
+	assert.deepEqual(
+		ops.map((op) => op.toData()),
+		[
+			{ op: "set", path: ["list", 0], value: {} },
+			{ op: "remove", path: ["list"], index: 1, count: 1 },
+		],
+	);
 });

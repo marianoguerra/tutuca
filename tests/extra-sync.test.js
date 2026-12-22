@@ -93,7 +93,10 @@ test("an engine is told of each change, as the ops its level sees", () => {
 		values: [{ $: "Todo", title: "milk" }],
 	};
 	assert.deepEqual(shared.seen, [[insert], []]);
-	assert.deepEqual(local.seen, [[insert], [{ op: "set", path: ["draft"], value: "e" }]]);
+	assert.deepEqual(local.seen, [
+		[insert],
+		[{ op: "text", path: ["draft"], index: 0, remove: 0, insert: "e" }],
+	]);
 });
 
 test("an engine that can't prepare a task's change fails the task: nothing changed", () => {
@@ -278,4 +281,73 @@ test("loadRoot: remake says how what is kept is made again, with the level it ha
 	const make = () => "made";
 	const empty = [new StorageEngine(new MemoryStorage(), "list")];
 	assert.equal(await loadRoot(empty, { scope: ROOT_SCOPE, make, remake }), "made");
+});
+
+test("a change made as another is told is told after it, once, to every engine", () => {
+	const first = new Recorder("first");
+	const second = new Recorder("second");
+	const host = new Host(ROOT_SCOPE.make("List"));
+	const typed = (text) =>
+		host.change((root) =>
+			update(root, (draft) => {
+				draft.todos[0].title = text;
+			}),
+		);
+	// Heard before the Sync is: it changes the root again before the Sync tells of the first.
+	let again = true;
+	host.state.subscribe(() => {
+		if (!again) return;
+		again = false;
+		typed("second");
+	});
+	new Sync(host, { scope: ROOT_SCOPE, levels }).attach(first, second);
+	typed("first");
+	const titles = (engine) => engine.seen.map(([op]) => op.value ?? op.insert);
+	assert.deepEqual(
+		[titles(first), titles(second)],
+		[
+			["first", "second"],
+			["first", "second"],
+		],
+	);
+});
+
+test("a change made in on.failed, of an engine's change too, is what every engine ends with", () => {
+	const data = new Map();
+	const storage = {
+		getItem: (key) => data.get(key) ?? null,
+		setItem: (key, text) => data.set(key, text),
+	};
+	const host = new Host(ROOT_SCOPE.make("List"));
+	const [remote, failing] = [new Recorder("remote"), new Recorder("failing")];
+	const failed = () => {
+		failing.failAt = null;
+		host.change((root) =>
+			update(root, (draft) => {
+				draft.todos[0].title = "failed to save";
+			}),
+		);
+	};
+	const sync = new Sync(host, { scope: ROOT_SCOPE, levels, on: { failed } });
+	sync.attach(remote, failing, new StorageEngine(storage, "list"));
+	failing.failAt = "commit";
+	remote.link.applyOps([new SetOp(["todos", 0, "title"], "from afar")]);
+	assert.equal(host.root.todos[0].title, "failed to save");
+	assert.equal(JSON.parse(data.get("list")).todos[0].title, "failed to save");
+	assert.equal(remote.seen.length, 1, "what was changed here is told to the engine that began it");
+});
+
+test("a change refused after it was prepared is told to nobody", () => {
+	const engine = new Recorder("engine");
+	const { host } = setup(engine);
+	const stop = host.state.before(() => {
+		throw new Error("refused");
+	});
+	assert.throws(() => send(host, "add", { title: "milk" }), /refused/);
+	stop();
+	send(host, "add", { title: "eggs" });
+	assert.deepEqual(
+		engine.seen.map((ops) => ops.map((op) => op.values[0].title)),
+		[["eggs"]],
+	);
 });

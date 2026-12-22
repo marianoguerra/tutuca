@@ -6,6 +6,17 @@
 
 - **A task that throws no longer holds up the others.** What ran before it in the same turn is
   shown, and what waits after it gets a turn: before, both waited for the next message.
+- **Sync loses no change.**
+  - A `RemoteEngine` attached again goes on: it sends what changed meanwhile, or gives it to
+    `on.rejected` when somebody else came first. Before, one detached with a batch not
+    confirmed never pushed again, and what changed while detached was never sent.
+  - `engine.reconnected()` is for a transport that lost messages: a lost confirmation no longer
+    stops the client.
+  - A resync, or a peer's change, that takes an item out of a list leaves the fields that aren't
+    shared with the items they are of.
+  - Two people typing at once in an empty text both land (`extra/sync-automerge`).
+  - A change made while engines are told of another is told after it, once, to every engine.
+  - A `HistoryEngine` attached again has an entry for the root there is.
 
 ## 2.0.0-beta.5
 

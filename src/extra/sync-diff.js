@@ -16,6 +16,10 @@ const keysOf = (value, plain) =>
 		? plain.fieldsOf(infoOf(value).spec)
 		: Object.keys(value).filter((key) => key !== "$");
 
+// Two trees of plain data share no objects: what says an item of a list is the same in both is
+// all it holds, as text.
+const said = (item) => JSON.stringify(item);
+
 // How one list becomes another, as runs: ["keep"], or ["change", removed, inserted].
 const editRuns = (prev, next) => {
 	let head = 0;
@@ -68,13 +72,16 @@ const editRuns = (prev, next) => {
 
 export const diff = (prev, next, plain, toPlain = (value, path) => plain.project(value, path)) => {
 	const ops = [];
+	const isPlain = !isRecord(prev);
+	const itemsOf = (list) => (isPlain ? list.map(said) : list);
 	const set = (path, value) => ops.push(new SetOp(path, toPlain(value, path)));
 	const walk = (a, b, path) => {
 		if (a === b) return;
 		if (typeof a === "string" && typeof b === "string") {
 			const { index, remove, insert } = textSplice(a, b);
 			// Nothing of the old text is left: a new value, not an edit of the old one.
-			if (remove === a.length) set(path, b);
+			// One where there was no text yet is an edit: two made at once both land.
+			if (a.length > 0 && remove === a.length) set(path, b);
 			else ops.push(new TextOp(path, index, remove, insert));
 			return;
 		}
@@ -100,7 +107,7 @@ export const diff = (prev, next, plain, toPlain = (value, path) => plain.project
 		let i = 0; // The index in a, as the ops so far left it.
 		let ai = 0;
 		let bi = 0;
-		for (const [kind, removed, inserted] of editRuns(a, b)) {
+		for (const [kind, removed, inserted] of editRuns(itemsOf(a), itemsOf(b))) {
 			if (kind === "keep") {
 				i++;
 				ai++;

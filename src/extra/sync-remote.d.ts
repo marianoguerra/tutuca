@@ -56,22 +56,33 @@ export declare class RemoteEngine extends Engine {
 	pending: Op[];
 	seq: number;
 	isFlushAsked: boolean;
-	// A resync is going on: what arrives meanwhile is held, and nothing is pushed.
-	isResyncing: boolean;
+	// Resyncing, what arrives is held, and nothing is pushed.
+	state: "detached" | "live" | "resyncing";
+	// How many resyncs were started.
+	resyncs: number;
+	// Messages may have been missed, or changes made with nobody told: a resync is to look.
+	isAway: boolean;
 	// What arrived during a resync, or between load and attach.
 	held: RemoteMessage[];
 	constructor({ transport, level, clientId, later }: RemoteEngineOptions);
+	get isResyncing(): boolean;
 	load(): Promise<PlainData>;
 	attach(link: Link): void;
 	prepare(change: SyncChange): Op[];
 	commit(_change: SyncChange, ops: unknown): void;
 	detach(): void;
+	// The transport has its connection again: what was sent, or its answer, may be lost.
+	reconnected(): void;
 	askFlush(): void;
 	pushRoot(): void;
 	flush(): void;
 	resync(): void;
-	// What a resync does with what it loaded; discarded is the batch that wasn't confirmed.
-	resynced(stored: Stored | null, discarded: OpData[]): void;
+	// Whether the remote took nothing but what this engine sent.
+	hasOnlyOurs({ version, value }: Stored): boolean;
+	// What changed here that is given up for what the remote has.
+	lost(stored: Stored, isAway: boolean): OpData[];
+	// What a resync does with what it loaded.
+	resynced(stored: Stored | null): void;
 	receive(message: RemoteMessage): void;
 }
 export interface RelayOptions {

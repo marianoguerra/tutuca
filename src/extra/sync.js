@@ -51,10 +51,13 @@ export class Link {
 	applyOps(ops) {
 		this.apply((root) => this.plain.applyTo(root, ops, this.sync.scope, this.report));
 	}
+	// The ops between two trees of plain data.
+	diff(before, after) {
+		return diff(before, after, this.plain, (value) => structuredClone(value));
+	}
 	applyPlain(data) {
 		this.apply((root) => {
-			const copy = (value) => structuredClone(value);
-			const ops = diff(this.plain.project(root), data, this.plain, copy);
+			const ops = this.diff(this.plain.project(root), data);
 			return this.plain.applyTo(root, ops, this.sync.scope, this.report);
 		});
 	}
@@ -87,8 +90,9 @@ export class Sync {
 		this.engines = [];
 		this.stops = [];
 		this.source = null; // The engine the change being made came from: it isn't told of it.
-		this.change = null;
-		this.prepared = [];
+		// The changes made that engines are still to be told of, each with what they prepared: one
+		// made while they are told of another waits its turn.
+		this.changes = [];
 		this.isCommitting = false;
 		this.deferred = []; // What engines asked to apply while they were being told of a change.
 	}
@@ -117,31 +121,38 @@ export class Sync {
 		}
 	}
 	prepare(prev, next) {
-		const change = new SyncChange(prev, next, this.source);
+		const { source } = this;
+		// What is changed because of this one didn't come from there.
+		this.source = null;
+		const change = new SyncChange(prev, next, source);
 		const prepared = [];
 		for (const engine of this.engines) {
-			if (engine === this.source) continue;
+			if (engine === source) continue;
 			try {
 				prepared.push([engine, engine.prepare(change)]);
 			} catch (error) {
 				// A task's change it can't write down doesn't happen. One that came from an engine has
 				// happened elsewhere already.
-				if (this.source === null) throw error;
+				if (source === null) throw error;
 				this.on.failed({ engine, error });
 			}
 		}
-		this.change = change;
-		this.prepared = prepared;
+		// One prepared that didn't lead here was never made: something refused it after this.
+		while (this.changes.length > 0 && this.changes.at(-1).change.next !== prev) this.changes.pop();
+		this.changes.push({ change, prepared });
 	}
 	commit() {
-		const { change, prepared } = this;
+		if (this.isCommitting) return;
 		this.isCommitting = true;
 		try {
-			for (const [engine, made] of prepared) {
-				try {
-					engine.commit(change, made);
-				} catch (error) {
-					this.on.failed({ engine, error });
+			while (this.changes.length > 0) {
+				const { change, prepared } = this.changes.shift();
+				for (const [engine, made] of prepared) {
+					try {
+						engine.commit(change, made);
+					} catch (error) {
+						this.on.failed({ engine, error });
+					}
 				}
 			}
 		} finally {

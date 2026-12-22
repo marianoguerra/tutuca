@@ -396,3 +396,16 @@ test("whatever two peers do, and whenever they merge, they end the same", async 
 		assert.deepEqual(shared.project(a.host.root), new DocPlain(A).of(a.handle.doc()), said);
 	}
 });
+
+test("two people typing at once in an empty text both land", async () => {
+	const a = await peer();
+	a.send(rootPath, "add", { title: "" });
+	const b = await peer(A.clone(a.handle.doc()));
+	a.send(todoPath(0), "rename", { title: "hey" });
+	b.send(todoPath(0), "rename", { title: "yo" });
+	a.handle.merge(b.handle.doc());
+	b.handle.merge(a.handle.doc());
+	const [{ title }] = a.host.root.todos;
+	assert.equal(b.host.root.todos[0].title, title);
+	assert.ok(title.includes("hey") && title.includes("yo"), title);
+});

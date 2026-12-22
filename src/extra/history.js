@@ -110,6 +110,9 @@ export class HistoryEngine extends Engine {
 		this.link = link;
 		if (this.timeline.size === 0)
 			this.timeline.begin(new Entry(link.root, { at: this.clock(), origin: "initial" }));
+		else if (this.timeline.current.root !== link.root)
+			// Changed while nobody told it.
+			this.timeline.record(new Entry(link.root, { at: this.clock(), origin: "external" }));
 	}
 	detach() {
 		this.link = null;

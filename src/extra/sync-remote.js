@@ -21,12 +21,21 @@ export class RemoteEngine extends Engine {
 		this.pending = []; // The ops of the changes since the last push.
 		this.seq = 0;
 		this.isFlushAsked = false;
-		this.isResyncing = false; // What arrives meanwhile is held, and nothing is pushed.
+		// "detached"; "live", told of changes and hearing the remote; or "resyncing", loading what
+		// the remote has: what arrives meanwhile is held, and nothing is pushed.
+		this.state = "detached";
+		this.resyncs = 0; // How many were started: one given up knows it by this.
+		// Whether messages may have been missed, or changes made with nobody told: it says so from
+		// a detach, or a connection lost, until a resync has looked.
+		this.isAway = false;
 		this.held = []; // What arrived during a resync, or between load and attach.
+	}
+	get isResyncing() {
+		return this.state === "resyncing";
 	}
 	async load() {
 		// Subscribed before loading, so nothing sent meanwhile is missed: attach goes over it.
-		this.unsubscribe = this.transport.subscribe((message) => this.receive(message));
+		this.unsubscribe ??= this.transport.subscribe((message) => this.receive(message));
 		let stored;
 		try {
 			stored = await this.transport.load();
@@ -37,6 +46,8 @@ export class RemoteEngine extends Engine {
 			throw error;
 		}
 		if (stored === null) return null;
+		// What it had when it was detached is what tells what changed since: attach looks.
+		if (this.isAway) return stored.value;
 		this.acked = stored.version;
 		this.copy = structuredClone(stored.value);
 		return stored.value;
@@ -44,6 +55,11 @@ export class RemoteEngine extends Engine {
 	attach(link) {
 		this.link = link;
 		this.unsubscribe ??= this.transport.subscribe((message) => this.receive(message));
+		this.state = "live";
+		if (this.isAway) {
+			this.resync();
+			return;
+		}
 		// Nothing kept there yet: the remote starts from this root.
 		if (this.copy === null) this.pushRoot();
 		for (const message of this.held.splice(0)) this.receive(message);
@@ -59,14 +75,21 @@ export class RemoteEngine extends Engine {
 	// Pushes what waited. With a batch not confirmed yet, or a resync going on, it can't be: it
 	// is given up, and said so.
 	detach() {
-		this.flush();
+		if (!this.isAway) this.flush();
 		const dropped = this.pending.splice(0).map((op) => op.toData());
 		if (dropped.length > 0) this.link?.rejected(dropped);
 		this.unsubscribe?.();
 		this.unsubscribe = null;
 		this.held = [];
-		this.isResyncing = false;
+		this.state = "detached";
+		this.isAway = true;
 		this.link = null;
+	}
+	// For a transport that lost its connection and has it again: what was sent, or its answer, may
+	// be lost. What changed here goes on, unless the remote took something else meanwhile.
+	reconnected() {
+		this.isAway = true;
+		if (this.state !== "detached") this.resync();
 	}
 	askFlush() {
 		if (this.isFlushAsked) return;
@@ -80,7 +103,12 @@ export class RemoteEngine extends Engine {
 	}
 	flush() {
 		this.isFlushAsked = false;
-		if (this.link === null || this.inflight !== null || this.isResyncing) return;
+		if (this.state !== "live") return;
+		if (this.isAway) {
+			this.resync();
+			return;
+		}
+		if (this.inflight !== null) return;
 		if (this.pending.length === 0) return;
 		let ops = this.pending;
 		this.pending = [];
@@ -94,52 +122,84 @@ export class RemoteEngine extends Engine {
 		}
 		const { clientId, acked } = this;
 		this.inflight = { clientId, seq: ++this.seq, base: acked, ops: ops.map((op) => op.toData()) };
-		this.transport.push(this.inflight);
+		try {
+			this.transport.push(this.inflight);
+		} catch (error) {
+			// Whether it got there isn't known: the next change, or message, looks.
+			this.isAway = true;
+			this.link.failed(error);
+		}
 	}
-	// Takes what the remote has. What it didn't confirm is given up: what came first won.
-	// Detached meanwhile, it is given up.
+	// Loads what the remote has, and goes on from it. Detached meanwhile, or started again, it is
+	// given up. One that can't load leaves the engine away: the next change, or message, tries again.
 	resync() {
-		this.isResyncing = true;
-		const discarded = [...(this.inflight?.ops ?? [])];
-		this.inflight = null;
-		// What is left of one that failed, loading or taking what was loaded: it is over, and said.
-		const failed = (error) => {
-			this.held = [];
-			this.link?.failed(error);
-		};
+		this.state = "resyncing";
+		this.resyncs += 1;
+		const { resyncs } = this;
+		const isOver = () => this.state !== "resyncing" || this.resyncs !== resyncs;
 		Promise.resolve()
 			.then(() => this.transport.load())
 			.then(
 				(stored) => {
-					if (!this.isResyncing) return;
-					this.isResyncing = false;
+					if (isOver()) return;
+					this.state = "live";
 					try {
-						this.resynced(stored, discarded);
+						this.resynced(stored);
 					} catch (error) {
-						failed(error);
+						this.held = [];
+						this.link?.failed(error);
 					}
 				},
 				(error) => {
-					if (!this.isResyncing) return;
-					this.isResyncing = false;
-					failed(error);
+					if (isOver()) return;
+					this.state = "live";
+					this.held = [];
+					this.isAway = true;
+					this.link.failed(error);
 				},
 			);
 	}
-	resynced(stored, discarded) {
-		discarded.push(...this.pending.map((op) => op.toData()));
+	// Whether the remote took nothing but what this engine sent: what it has is what it had, or
+	// that with the batch in flight.
+	hasOnlyOurs({ version, value }) {
+		if (version === this.acked) return true;
+		const isNext = this.inflight !== null && version === this.acked + 1;
+		return isNext && this.link.diff(this.copy, value).length === 0;
+	}
+	// What changed here and the remote doesn't have, when it took something else: what waited for
+	// it, and what changed while nobody told this engine.
+	lost(stored, isAway) {
+		const inflight = this.inflight?.ops ?? [];
+		if (!isAway) return [...inflight, ...this.pending.map((op) => op.toData())];
+		const here = this.link.project();
+		if (this.copy === null || this.link.diff(stored.value, here).length === 0) return [];
+		return [...inflight, ...this.link.diff(this.copy, here).map((op) => op.toData())];
+	}
+	// The remote's is taken, and what it didn't confirm is given up: what came first won. After
+	// being away, when nobody else came first, what changed here is sent instead.
+	resynced(stored) {
+		const { isAway } = this;
+		const goesOn = isAway && stored !== null && this.hasOnlyOurs(stored);
+		const lost = stored === null || goesOn ? [] : this.lost(stored, isAway);
+		this.isAway = false;
+		this.inflight = null;
 		this.pending = [];
-		if (discarded.length > 0) this.link.rejected(discarded);
 		this.acked = stored?.version ?? 0;
 		this.copy = stored === null ? null : structuredClone(stored.value);
-		if (this.copy === null) this.pushRoot();
+		if (lost.length > 0) this.link.rejected(lost);
+		if (stored === null) this.pushRoot();
+		else if (goesOn) this.pending = this.link.diff(this.copy, this.link.project());
 		else this.link.applyPlain(this.copy);
 		for (const message of this.held.splice(0)) this.receive(message);
 		this.askFlush();
 	}
 	receive(message) {
-		if (this.link === null || this.isResyncing) {
+		if (this.state !== "live") {
 			if (this.unsubscribe !== null) this.held.push(message);
+			return;
+		}
+		if (this.isAway) {
+			this.resync();
 			return;
 		}
 		const isOurs = message.clientId === this.clientId && message.seq === this.inflight?.seq;
@@ -161,12 +221,16 @@ export class RemoteEngine extends Engine {
 			this.resync();
 			return;
 		}
-		this.acked = message.version;
+		const { acked, copy } = this;
 		try {
 			const ops = message.ops.map(opFromData);
-			this.copy = applyOps(this.copy, ops);
+			this.copy = applyOps(structuredClone(copy), ops);
+			this.acked = message.version;
 			this.link.applyOps(ops);
 		} catch (error) {
+			// Not taken: a resync that fails too must not take the root for what is there.
+			this.acked = acked;
+			this.copy = copy;
 			this.link.failed(error);
 			this.resync();
 		}
