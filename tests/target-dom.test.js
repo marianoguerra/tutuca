@@ -739,3 +739,15 @@ test("a DOM element that stands for the very tree element it stood for is not bo
 	click(container.querySelector("button"));
 	assert.deepEqual(arrived, ["go", "go"]);
 });
+
+test("what an input holds is written after what says what it may hold", () => {
+	const { document } = new JSDOM('<div id="app"></div>').window;
+	const container = document.getElementById("app");
+	const target = new DomTarget(container);
+	const range = (value, max) =>
+		new Element("input", { value: String(value), type: "range", max: String(max) }, {}, []);
+	target.display(range(150, 200));
+	assert.equal(container.firstChild.value, "150");
+	target.display(range(250, 300));
+	assert.equal(container.firstChild.value, "250");
+});

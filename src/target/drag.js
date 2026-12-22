@@ -27,6 +27,9 @@ export class DragTracker {
 	}
 	after(domEvent) {
 		if (domEvent.type === "dragend") this.end();
+		// What was dragged is gone from the page, taken out by what the drop did: its dragend
+		// is heard by nobody.
+		else if (domEvent.type === "drop" && this.dragged?.isConnected === false) this.end();
 	}
 	start(domEvent) {
 		const dragged = domEvent.target.closest?.('[draggable="true"]') ?? null;

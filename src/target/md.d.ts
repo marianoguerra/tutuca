@@ -68,6 +68,11 @@ export declare class MdPrinter {
 	print(node: MdNode): string;
 	blocks(nodes: readonly MdNode[]): string;
 	line(nodes: readonly MdNode[]): string;
+	isOneLine: boolean;
+	inCell: boolean;
+	oneLine(nodes: readonly MdNode[], { inCell }?: { inCell?: boolean }): string;
+	unbroken(text: string): string;
+	codeOf(text: string): string;
 	escape(text: string): string;
 }
 export declare const toMarkdown: (mdast: MdNode) => string;

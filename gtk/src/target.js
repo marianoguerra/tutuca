@@ -188,6 +188,8 @@ export class GtkTarget extends Target {
 		node.widget = old.widget;
 		this.shownOf.set(node.widget, node);
 		const [was, is] = [propsOf(old.element), propsOf(node.element)];
+		// Before its properties: one of them may be what says its text now.
+		if (old.text !== null && node.text === null) this.backend.setText(node.widget, "");
 		for (const [name, value] of Object.entries(is)) {
 			// Written only when it changed, and the widget doesn't hold it already: so what the
 			// user typed, and where the cursor is, stay when the view says what they did.

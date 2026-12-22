@@ -145,6 +145,7 @@ export declare class Laid {
 	y: number;
 	width: number;
 	height: number;
+	within: string | null;
 	key: string | null;
 	caret: number | null;
 	constructor(element: Element, path: Path, parent: Laid | null, style: Style);
@@ -274,8 +275,14 @@ export declare class TuiTarget extends Target {
 	resize(columns: number, rows: number): void;
 	// Build and lay out
 	layOut(tree: TreeNode): void;
-	build(element: Element, path: Path, parent: Laid | null, style: Style): Laid;
-	buildAll(treeNodes: readonly TreeNode[], path: Path, parent: Laid, style: Style): Laid[];
+	build(element: Element, path: Path, parent: Laid | null, style: Style, within?: string): Laid;
+	buildAll(
+		treeNodes: readonly TreeNode[],
+		path: Path,
+		parent: Laid,
+		style: Style,
+		within?: string,
+	): Laid[];
 	nodeOf(key: string | null): Laid | null;
 	nodeAt(x: number, y: number): Laid | null;
 	// Focus

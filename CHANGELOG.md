@@ -20,6 +20,18 @@
 - **Who `app` was given to answer its asks is taken out of the scope when it stops**
   (`scope.unregister`): an app can be started again in the same scope, an Effect app isn't
   answered by the services of the run before, and an example with `asks` shows on a bench.
+- **Targets.**
+  - In a terminal, what has the focus, is scrolled or is dragged is known by the components it is
+    in and not by where they are: the focus stays with its item when others leave the list, and
+    a `dragend` is told by what was dragged. A disabled button takes no click, Ctrl+C quits with
+    whatever it comes, and a sideways wheel or a fourth button is no event.
+  - `itemsOf` gives an id each to a component shown twice side by side and to items that are no
+    component; its `TreeItem`s say `within`, the ids of the components alone.
+  - On a page, a drag whose drop took what was dragged out of the page is over, so the next
+    drop, of a file say, isn't of it. An input's value is written after its type and range.
+  - Markdown escapes `---`, `===` and `## ` at the start of a line, `&copy;`, and a `!` before a
+    link; where a link leads may have spaces and parentheses; a cell or a heading is one line; a
+    literal's value may be a number; an item's `spread: false` holds its list tight.
 - A bench that is live lets pass only the time that is left until the first thing that waits.
 
 ## 2.0.0-beta.5

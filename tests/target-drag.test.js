@@ -95,3 +95,13 @@ test("what is dragged from outside the page is copied, and marked external", () 
 	assert.equal(dataTransfer.dropEffect, "copy");
 	assert.equal(byId("bin").getAttribute("data-draggingover"), "external");
 });
+
+test("a drop that takes what is dragged out of the page ends the drag, once it was told", () => {
+	const { tracker, fire, byId } = makePage();
+	fire("a", "dragstart");
+	fire("bin", "drop");
+	assert.equal(tracker.drag.path, "a", "still there: its dragend is to come");
+	byId("a").remove();
+	fire("bin", "drop");
+	assert.equal(tracker.drag, null);
+});

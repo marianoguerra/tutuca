@@ -33,7 +33,7 @@ and marks it.
 | `dragstart` | finds the nearest `[draggable="true"]`, makes the `Drag`, marks the element `data-dragging`, and gives the browser the empty data Firefox wants before it starts a drag |
 | `dragenter`, `dragover` | over an element that reacts to `drop`: prevents the event, which is how the browser is told a drop may happen here, sets the cursor (move; copy for what comes from outside the page), and marks the element `data-draggingover` with the drag's type (`"external"` from outside) |
 | `dragleave` | unmarks, when the pointer left the container |
-| `drop` | prevents the event (the browser would open a dropped file) and unmarks |
+| `drop` | prevents the event (the browser would open a dropped file) and unmarks; after its message, forgets the drag if what was dragged is no longer on the page: nobody would hear its `dragend` |
 | `dragend` | forgets the drag, after its message |
 
 A page styles the two marks: `[data-dragging]`, `[data-draggingover="todo"]`.
@@ -75,7 +75,7 @@ What a drop says beyond the drag is in the extras, as message arguments:
 
 - **`Drag<P>`**, **`DragTracker<P>`**: `P` is the path, whatever whoever owns the DOM says where
   an element is shown with.
-- **`DragOwner<P>`**: the three things only whoever owns the DOM can say (`pathOf`, `valueAt`,
+- **`DragOwner<P>`**: the three things only whoever owns the DOM can say (`pathOf`, `dragOf`,
   `dropElementOf`): the tracker's second argument.
 - **`DragDomEvent`**: a DOM event, as far as a drag reads one: any event, with what an event of
   a drag has (`dataTransfer`, `relatedTarget`).

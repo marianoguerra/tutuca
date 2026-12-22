@@ -107,7 +107,8 @@ export declare class TreeItem<N extends Element | Text = Element | Text> {
 	path: Path;
 	identity: string | null;
 	id: string;
-	constructor(node: N, path: Path, identity: string | null, id: string);
+	within: string;
+	constructor(node: N, path: Path, identity: string | null, id: string, within: string);
 }
 // The elements and texts of a tree's nodes, in order, with the components among them unwrapped.
 export declare const itemsOf: (

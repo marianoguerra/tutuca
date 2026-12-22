@@ -126,7 +126,7 @@ is the steps of the `PathNode`s around the element.
 
 | Member | What it is |
 |---|---|
-| `key` | which node it is, from one display to the next: its path, its tag, and which of the nodes of that tag at that path it is (`".todos[2] button 1"`) |
+| `key` | which node it is, from one display to the next: the ids of the components it is in (`within`), its tag, its element's `key` when it has one, and which of those in them it is (`"t/12/31 button 1"`) |
 | `holdsChildren` | whether its element's children are laid out in it. What only shows its text holds no nodes: its text is read from the element (`textOf(node)`, the text an element holds, whatever it is wrapped in) |
 | `isFocusable`, `isDraggable`, `scrolls` | whether it can have the focus, be dragged, and scrolls what it has |
 | `measure()` | sets `width` and `height` to what the node wants, its children's first |
@@ -177,7 +177,7 @@ target.
 ## Focus and keys
 
 One node has the focus. It is known, from one display to the next, by its `key`: so it stays on
-the same todo when the list is shown again, and when that node is gone it goes to the one now
+the same todo when the list is shown again, wherever the todo is in it then, and when that node is gone it goes to the one now
 where it was. A node whose `focused` attr is true takes it when a tree is
 shown, as on a page, and Tab or a click moves it from there.
 
@@ -310,7 +310,7 @@ screen as text, to look at and to compare), which is all a test needs.
   doesn't know is left out.
 - `attachTerminal(target, input, output, quit)` joins a target to `process.stdin` and
   `process.stdout`, or anything like them: raw input, the terminal's other screen, clicks
-  reported, the target resized with the terminal. Ctrl+C calls `quit`. It returns how to give
+  reported, the target resized with the terminal. Ctrl+C calls `quit`, once what was typed before it is done. It returns how to give
   the terminal back as it was: call it. `input` is anything that gives what was typed as
   `'data'` events, `output` anything with `write`, `columns` and `rows`. The terminal is shown
   with no cursor; the mouse is reported as it is pressed, moved while held and let go; the

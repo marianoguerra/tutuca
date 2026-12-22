@@ -795,3 +795,23 @@ test("dragOf: the component at a path as it is shown, and as what", () => {
 	assert.ok(Object.isFrozen(drag));
 	assert.deepEqual([...TARGET_ATTRS], ["key", "focused", "draggable", "dragtype"]);
 });
+
+test("itemsOf: a component shown twice side by side, and items that are none, have an id each", () => {
+	const shown = (step, identity) => new PathNode([step], [new Element("p", {}, {}, [])], identity);
+	const list = new FieldStep("list");
+	const ids = (nodes) => itemsOf(nodes).map(({ id, within }) => [id, within]);
+	assert.deepEqual(ids([shown(list, "c1"), shown(list, "c2"), shown(list, "c1")]), [
+		["t/c1.0", "t/c1"],
+		["t/c2.0", "t/c2"],
+		["t/c1~2.0", "t/c1~2"],
+	]);
+	const items = [0, 1].map((index) => shown(new IndexStep("words", index), null));
+	assert.deepEqual(
+		ids(items).map(([id]) => id),
+		["t/.words[0].0", "t/.words[1].0"],
+	);
+	// Inside an element, `within` is still that of the components.
+	const holder = new Element("div", {}, {}, [new Element("p", {}, {}, [])]);
+	const [item] = itemsOf([new PathNode([list], [holder], "c1")]);
+	assert.equal(itemsOf(item.node.children, item.path, item.id)[0].id, "t/c1.0.0");
+});

@@ -213,7 +213,9 @@ export class Laid {
 		this.y = 0;
 		this.width = 0;
 		this.height = 0;
-		// Which node it is, from one display to the next: see TuiTarget.layOut.
+		// The ids of the components it is in, and which node it is, from one display to the next:
+		// see TuiTarget.layOut.
+		this.within = null;
 		this.key = null;
 		// Where in it the caret is, when it has the focus and one.
 		this.caret = null;
@@ -320,6 +322,9 @@ export class LaidButton extends LaidText {
 	}
 	get baseStyle() {
 		return this.isFocusable ? this.style : this.style.with({ dim: true });
+	}
+	onClick(send, column) {
+		if (this.isFocusable) super.onClick(send, column);
 	}
 }
 
@@ -487,7 +492,7 @@ export class LaidBox extends Laid {
 		// All it may take: in a column that is the column's width, so borders line up; in a row
 		// it is what the box wanted, and what it was grown or shrunk by.
 		this.width = this.attrs.width ?? width;
-		const inner = this.width - 2 * this.inset;
+		const inner = Math.max(0, this.width - 2 * this.inset);
 		if (this.isRow) this.placeRow(inner);
 		else this.placeColumn(inner);
 		// What is in it may be taller than measured, now that it knows how wide it is.
@@ -676,11 +681,13 @@ export class TuiTarget extends Target {
 			null,
 			new Style(),
 		);
-		// A node is known, from one display to the next, by its path, its tag and which of the
-		// nodes of that tag at that path it is.
+		// A node is known, from one display to the next, by the components it is in, its tag, and
+		// its key or which of the nodes of that tag in them it is: so it is the same one when its
+		// component is elsewhere in a list, and when what is beside it comes and goes.
 		const seen = new Map();
 		for (const node of this.root.all()) {
-			const at = `${node.path} ${node.element.tag}`;
+			const { tag, attrs } = node.element;
+			const at = `${node.within} ${tag}${attrs.key == null ? "" : ` k${attrs.key}`}`;
 			seen.set(at, (seen.get(at) ?? 0) + 1);
 			node.key = `${at} ${seen.get(at)}`;
 			if (node.scrolls) node.scroll = this.scrolls[node.key] ?? 0;
@@ -688,19 +695,22 @@ export class TuiTarget extends Target {
 		this.root.measure();
 		this.root.place(0, 0, this.columns);
 	}
-	build(element, path, parent, style) {
+	build(element, path, parent, style, within = "t") {
 		const LaidClass = this.elements[element.tag] ?? LaidBox;
 		const node = new LaidClass(element, path, parent, style);
-		if (node.holdsChildren) node.children = this.buildAll(element.children, path, node, node.style);
+		node.within = within;
+		if (node.holdsChildren)
+			node.children = this.buildAll(element.children, path, node, node.style, within);
 		return node;
 	}
-	buildAll(treeNodes, path, parent, style) {
-		return itemsOf(treeNodes, path).map(({ node, path }) =>
+	buildAll(treeNodes, path, parent, style, within = "t") {
+		return itemsOf(treeNodes, path, within).map(({ node, path, within }) =>
 			this.build(
 				node instanceof Text ? new Element("text", {}, {}, [node], TUI_NS) : node,
 				path,
 				parent,
 				style,
+				within,
 			),
 		);
 	}
@@ -1001,12 +1011,15 @@ const SEQUENCES = {
 	[`${ESC}[6~`]: { key: "PageDown" },
 };
 // The mouse (SGR reports): what it did, and on which cell, counted from 1. Pressed or moved
-// is M, let go is m. Of the button's number, 32 says it moved, 64 that it is the wheel.
+// is M, let go is m. Of the button's number, 32 says it moved, 64 that it is the wheel (66 and 67
+// are the one that turns sideways), 128 that it is one of those past the third.
 // Sticky: each is tried where the data is read up to.
 const MOUSE = new RegExp(`${ESC}\\[<(\\d+);(\\d+);(\\d+)([Mm])`, "y");
 const ESCAPE_SEQUENCE = new RegExp(`${ESC}(?:\\[[0-9;<]*[A-Za-z~]|O[A-Za-z])`, "y");
 
 const mouseEvent = (button, x, y, isPress) => {
+	if ((button & 128) !== 0) return null;
+	if ((button & 64) !== 0 && (button & 2) !== 0) return null;
 	if ((button & 64) !== 0) return new Wheel(x, y, (button & 1) === 0 ? -WHEEL_ROWS : WHEEL_ROWS);
 	if ((button & 3) !== 0) return null;
 	if (!isPress) return new MouseUp(x, y);
@@ -1062,8 +1075,10 @@ export const attachTerminal = (target, input, output, quit) => {
 	// A terminal that doesn't say its size (it is 0 by 0) leaves the target the size it has.
 	const resize = () => target.resize(output.columns || target.columns, output.rows || target.rows);
 	const onData = (data) => {
-		if (String(data) === "\x03") quit();
-		else target.input(String(data));
+		// What came before it in the same data is done first: they were typed in that order.
+		const [typed, ...after] = String(data).split("\x03");
+		if (typed !== "") target.input(typed);
+		if (after.length > 0) quit();
 	};
 	input.setRawMode?.(true);
 	input.setEncoding?.("utf8");

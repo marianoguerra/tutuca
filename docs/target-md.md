@@ -71,10 +71,11 @@ node that holds only nodes.
 bullet, `1.` for a number, `[ ]` and `[x]` for tasks, what an item holds indented under its
 marker, `***` for a break, fences longer than any run of backticks inside, and tables with an
 align row. In text, what would mean something else (`*`, `_`, `` ` ``, `[`, `#` or `1.` at the
-start of a line, ...) is escaped.
+start of a line, ...) is escaped. A heading and a cell have one line: what is on more is put on
+one. An item whose `spread` is false has a list in it right under what is before.
 
 - **`toMdast(tree)`**: a static tree (of `node`) as mdast; **`MdLowering`** does it.
-- **`MdPrinter`**: `print(node)`, `blocks(nodes)`, `line(nodes)`, `escape(text)`.
+- **`MdPrinter`**: `print(node)`, `blocks(nodes)`, `line(nodes)`, `oneLine(nodes)`, `escape(text)`.
 - **`MdKind`**, and **`ParentKind`**, **`LiteralKind`** and **`VoidKind`**: each type of node,
   where it may be, the fields it takes, and how it prints. `kindOf(type)` finds one.
 

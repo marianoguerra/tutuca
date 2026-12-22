@@ -7,6 +7,7 @@ import { Element, pathAt } from "../src/node.js";
 import { component } from "../src/porcelain/component.js";
 import { Schema } from "../src/porcelain/schema.js";
 import { tui } from "../src/porcelain/tags.js";
+import { update } from "../src/record.js";
 import { ArrayType, BooleanType, StringType } from "../src/schema.js";
 import {
 	attachTerminal,
@@ -835,4 +836,109 @@ test("DropAmong: the nodes of a dragtype in the reacting one, where they are on 
 		arrived.map(({ name, at }) => [name, at]),
 		[["dropped", 2]],
 	);
+});
+
+test("a disabled button takes no click; what is around it that reacts to one isn't it", () => {
+	const buy = { on: { click: new Send("buy") } };
+	const { target, arrived } = show(
+		box({}, button({ ...buy, disabled: true }, "Buy"), button(buy, "Buy")),
+	);
+	target.click(1, 0);
+	assert.deepEqual(arrived, []);
+	target.click(1, 1);
+	assert.equal(arrived.length, 1);
+});
+
+test("an input in a screen too narrow for it is not shown, and nothing breaks", () => {
+	const { target } = show(box({ border: true, padding: 1 }, input({ value: "abc" })));
+	assert.doesNotThrow(() => target.resize(3, 10));
+	assert.doesNotThrow(() => target.resize(1, 1));
+});
+
+test("Ctrl+C quits with whatever it comes, after what was typed before it", () => {
+	const { target, arrived } = show(input({ on: { input: new Send("typed") } }));
+	const handlers = {};
+	const terminal = { on: (type, handler) => (handlers[type] = handler), off: () => {} };
+	let quits = 0;
+	attachTerminal(target, terminal, { write: () => {}, columns: 10, rows: 2 }, () => {
+		quits += 1;
+	});
+	handlers.data("a\x03b");
+	assert.equal(quits, 1);
+	assert.equal(arrived.length, 1);
+	handlers.data("\x03");
+	assert.equal(quits, 2);
+});
+
+test("eventsOf: a wheel that turns sideways and the buttons past the third are nothing", () => {
+	assert.deepEqual(eventsOf("\x1b[<66;1;1M\x1b[<67;1;1M\x1b[<128;1;1M\x1b[<128;1;1m"), []);
+});
+
+// A list of components, each with a button that takes the focus and can be dragged onto the end.
+const itemSpec = component({
+	name: "Item",
+	model: Schema.Struct({ name: new StringType() }),
+}).make();
+const queueSpec = component({
+	name: "Queue",
+	model: Schema.Struct({ items: new ArrayType(new ComponentType(itemSpec)) }),
+}).make({
+	on: {
+		toEnd: (draft) => {
+			draft.items.push(draft.items.shift());
+		},
+	},
+});
+const showQueue = (names) => {
+	const target = new TuiTarget({ columns: 20, rows: 8 });
+	target.define(itemSpec, {
+		main: box(
+			{ draggable: true, on: { dragend: new Send("ended") } },
+			button({}, new Field("name")),
+		),
+	});
+	target.define(queueSpec, {
+		main: box({}, new RenderEach("items"), text({ on: { drop: new Send("toEnd") } }, "end")),
+	});
+	const shown = { root: queueSpec.make({ items: names.map((name) => itemSpec.make({ name })) }) };
+	const arrived = [];
+	target.onMessage = (path, message) => {
+		arrived.push(`${message.name} ${path.getIn(shown.root).name ?? ""}`.trim());
+		const handler = queueSpec.handlerFor(message.name);
+		if (handler !== null) shown.root = handler.handle(shown.root, path, message.args, null);
+		target.render(shown.root);
+	};
+	target.render(shown.root);
+	const change = (edit) => {
+		shown.root = update(shown.root, edit);
+		target.render(shown.root);
+	};
+	return { target, arrived, change };
+};
+
+test("the focus stays with the component that has it, wherever it is in the list then", () => {
+	const { target, change } = showQueue(["a", "b", "c"]);
+	target.click(1, 1);
+	assert.equal(target.focused.lines[0], "[b]");
+	change((draft) => {
+		draft.items.shift();
+	});
+	assert.equal(target.focused.lines[0], "[b]");
+	change((draft) => {
+		draft.items.reverse();
+	});
+	assert.equal(target.focused.lines[0], "[b]");
+	// Gone, the focus is where it was.
+	change((draft) => {
+		draft.items.pop();
+	});
+	assert.equal(target.focused.lines[0], "[c]");
+});
+
+test("a dragend is told by what was dragged, wherever the drop put it", () => {
+	const { target, arrived } = showQueue(["a", "b", "c"]);
+	target.mouseDown(1, 0);
+	target.mouseMove(1, 3);
+	target.mouseUp(1, 3);
+	assert.deepEqual(arrived, ["toEnd", "ended a"]);
 });

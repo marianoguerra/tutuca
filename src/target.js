@@ -160,36 +160,49 @@ export const join = (host, target) => {
 // gone, and it says what they said. `path` is the path of the component it is in; `identity` the
 // id of the component it is the top of, null when it is inside an element of one; `id` where it
 // is, the same from one display to the next while it is there: its key, or its place, in what
-// holds it, after the ids of what holds it and of the components it is in.
+// holds it, after the ids of what holds it and of the components it is in. `within` is the ids of
+// the components alone, whatever elements they are in: a target that knows its elements another
+// way starts from it.
 export class TreeItem {
-	constructor(node, path, identity, id) {
+	constructor(node, path, identity, id, within) {
 		this.node = node;
 		this.path = path;
 		this.identity = identity;
 		this.id = id;
+		this.within = within;
 	}
 }
 
 // The elements and texts of a tree's nodes, in order, as TreeItems: those of the components
 // among them in their place. What is in an element is the target's to walk, with its item's
 // path and id: `itemsOf(element.children, item.path, item.id)`.
-export const itemsOf = (nodes, path = new Path(), id = "t", identity = null) =>
-	nodes.flatMap((node, index) => {
+export const itemsOf = (nodes, path = new Path(), id = "t", identity = null) => {
+	// A component is known by its id, and what is none by where it was found. One shown twice
+	// side by side is told apart by which of them it is.
+	const seen = new Map();
+	const nameOf = (pathNode) => {
+		const name = String(pathNode.identity ?? new Path(pathNode.steps));
+		const count = (seen.get(name) ?? 0) + 1;
+		seen.set(name, count);
+		return count === 1 ? name : `${name}~${count}`;
+	};
+	return nodes.flatMap((node, index) => {
 		if (node instanceof PathNode)
 			return itemsOf(
 				node.children,
 				path.concat(new Path(node.steps)),
-				`${id}/${node.identity}`,
+				`${id}/${nameOf(node)}`,
 				node.identity,
 			);
 		if (node instanceof Element) {
 			const { key } = node.attrs;
 			const place = key === undefined || key === null ? index : `k${key}`;
-			return [new TreeItem(node, path, identity, `${id}.${place}`)];
+			return [new TreeItem(node, path, identity, `${id}.${place}`, id)];
 		}
-		if (node instanceof Text) return [new TreeItem(node, path, identity, `${id}.${index}`)];
+		if (node instanceof Text) return [new TreeItem(node, path, identity, `${id}.${index}`, id)];
 		throw new TypeError(`Not a node of a static tree: ${node}`);
 	});
+};
 
 // The element of a tree that takes the focus: the first whose `focused` attr is true, or null.
 export const focusedIn = (nodes) => {

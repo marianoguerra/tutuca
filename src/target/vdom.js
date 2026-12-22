@@ -54,7 +54,7 @@ export class VElement {
 				: document.createElementNS(this.ns, this.tag);
 		dom.append(...createAll(document, this.children));
 		// After the children, as an element's value may depend on them.
-		for (const [name, value] of Object.entries(this.attrs)) setAttr(dom, name, value);
+		for (const [name, value] of inOrder(dom, this.attrs)) setAttr(dom, name, value);
 		return [dom];
 	}
 	patch(document, domNodes, old) {
@@ -102,6 +102,14 @@ const LIVE = {
 	value: new Set(["input", "textarea", "select"]),
 	checked: new Set(["input"]),
 };
+// The attrs, the live ones last: what an input holds depends on its others (its type, its max).
+const inOrder = (dom, attrs) => {
+	const entries = Object.entries(attrs);
+	return [
+		...entries.filter(([name]) => !isLive(dom, name)),
+		...entries.filter(([name]) => isLive(dom, name)),
+	];
+};
 const isLive = (dom, name) => LIVE[name]?.has(dom.localName) === true;
 const isOff = (value) => value === false || value === null || value === undefined;
 const isProperty = (dom, name) =>
@@ -132,7 +140,7 @@ const setAttr = (dom, name, value) => {
 const patchAttrs = (dom, oldAttrs, newAttrs) => {
 	for (const name of Object.keys(oldAttrs))
 		if (!Object.hasOwn(newAttrs, name)) setAttr(dom, name, undefined);
-	for (const [name, value] of Object.entries(newAttrs))
+	for (const [name, value] of inOrder(dom, newAttrs))
 		if (isLive(dom, name) || oldAttrs[name] !== value) setAttr(dom, name, value);
 };
 

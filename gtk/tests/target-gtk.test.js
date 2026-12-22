@@ -5,6 +5,7 @@ import { test } from "node:test";
 import {
 	component,
 	defineViews,
+	Element,
 	eventChecked,
 	eventValue,
 	Host,
@@ -319,4 +320,17 @@ test("a drag is let go of as it ends, and a drop with none is no move", async ()
 	assert.equal(target.drag, null);
 	assert.deepEqual(titles(host), before);
 	assert.ok(backend.log.some(([op]) => op === "drag source"));
+});
+
+test("a widget whose text is gone says none, or what a property says", () => {
+	const backend = new FakeBackend();
+	const window = backend.window();
+	const target = new GtkTarget(window, backend);
+	const label = (attrs, ...children) => new Element("GtkLabel", attrs, {}, children, "gtk");
+	target.display(label({}, new Text("hello")));
+	const [{ widget }] = window.children;
+	assert.equal(widget.text, "hello");
+	target.display(label({}));
+	assert.equal(widget.text, "");
+	assert.equal(window.children[0].widget, widget);
 });

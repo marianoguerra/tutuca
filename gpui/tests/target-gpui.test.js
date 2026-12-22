@@ -2,7 +2,7 @@
 // keeps, and the messages an element's events become.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ComponentScope, Host, html, join } from "tutuca";
+import { ComponentScope, Host, html, join, PathNode } from "tutuca";
 import { makeRoot } from "../../examples/counters/counters.js";
 import { defineGpuiViews } from "../../examples/counters/gpui-views.js";
 import { defineFormViews, formSpec, makeForm } from "../native/form.js";
@@ -257,4 +257,27 @@ test("what every target reads is no method of a builder", () => {
 	const { div } = gpui.tags;
 	target.display(div({ focused: true, key: "k", dragtype: "card", w: 4 }));
 	assert.deepEqual(target.describe().calls, [["w", 4]]);
+});
+
+test("an input that becomes a textarea in the same place has a state of its own kind", () => {
+	const backend = new FakeBackend();
+	const target = new GpuiTarget(backend, () => {});
+	const { Input, Textarea } = gpui.tags;
+	target.display(Input({ value: "a" }));
+	target.display(Textarea({ value: "b" }));
+	assert.deepEqual(
+		backend.states.map(({ kind, released }) => [kind, released]),
+		[
+			["InputState", true],
+			["TextareaState", false],
+		],
+	);
+});
+
+test("a component shown twice side by side is two elements, each with an id", () => {
+	const target = new GpuiTarget(new FakeBackend(), () => {});
+	const shown = () => new PathNode([], [gpui.tags.div("x")], "c1");
+	target.display(gpui.tags.div(shown(), shown()));
+	const ids = target.find((node) => node.text === "x").map((node) => node.id);
+	assert.equal(new Set(ids).size, 2);
 });

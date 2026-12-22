@@ -56,9 +56,10 @@ export class Shown {
 // The state of an element kept between renders: what the backend made, and the value the view
 // last said, so it is written again only when the view changes it.
 class Kept {
-	constructor(state, value) {
+	constructor(state, value, kind) {
 		this.state = state;
 		this.value = value;
+		this.kind = kind; // The kind of state: an element of another kind can't show it.
 	}
 }
 
@@ -134,7 +135,7 @@ export class GpuiTarget extends Target {
 	keepStates(byId) {
 		for (const [id, kept] of this.states) {
 			const node = byId.get(id);
-			if (node !== undefined && this.backend.stateOf(node.tag) !== null) continue;
+			if (node !== undefined && this.backend.stateOf(node.tag) === kept.kind) continue;
 			this.backend.releaseState(kept.state);
 			this.states.delete(id);
 		}
@@ -147,7 +148,7 @@ export class GpuiTarget extends Target {
 				const state = this.backend.makeState(node.tag, { value, placeholder });
 				for (const type of STATE_EVENTS)
 					this.backend.onState(state, type, (payload) => this.stateEvent(id, type, payload));
-				this.states.set(id, new Kept(state, value));
+				this.states.set(id, new Kept(state, value, this.backend.stateOf(node.tag)));
 				continue;
 			}
 			// Written only when the view changed it, and the state doesn't hold it already: so

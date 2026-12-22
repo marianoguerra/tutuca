@@ -74,7 +74,9 @@ export class ParentKind extends MdKind {
 export class LiteralKind extends MdKind {
 	lower(element, location, lowering) {
 		const node = this.fieldsOf(element, location);
-		if (node.value === undefined) node.value = lowering.textOf(element.children, location);
+		// A field that holds a number says a text too.
+		node.value =
+			node.value === undefined ? lowering.textOf(element.children, location) : String(node.value);
 		return node;
 	}
 }
@@ -87,15 +89,20 @@ export class VoidKind extends MdKind {
 	}
 }
 
-const fenceFor = (text, mark, least) => {
-	const longest = Math.max(
-		0,
-		...[...text.matchAll(new RegExp(`\\${mark}+`, "g"))].map((m) => m[0].length),
-	);
-	return mark.repeat(Math.max(least, longest + 1));
+const fenceFor = (text, least) => {
+	const longest = Math.max(0, ...[...text.matchAll(/`+/g)].map((m) => m[0].length));
+	return "`".repeat(Math.max(least, longest + 1));
 };
+// Where a link leads: between angles when it has what would end it, or mean something else.
+const destination = (url) =>
+	/^$|[\s()<>\\]/.test(url) ? `<${url.replace(/[<>\\]/g, "\\$&").replace(/\r?\n/g, "%0A")}>` : url;
 const titled = (url, title) =>
-	title === undefined ? url : `${url} "${title.replaceAll('"', '\\"')}"`;
+	title === undefined
+		? destination(url)
+		: `${destination(url)} "${title.replace(/["\\]/g, "\\$&")}"`;
+// Whether a block may come right after a paragraph and be no part of it: a list may, unless it
+// is a numbered one that doesn't start at 1.
+const mayFollow = (node) => node.type === "list" && (!node.ordered || (node.start ?? 1) === 1);
 const ALIGN = { __proto__: null, left: ":--", right: "--:", center: ":-:" };
 
 const KINDS = new Map(
@@ -110,7 +117,7 @@ const KINDS = new Map(
 			place: FLOW,
 			holds: PHRASING,
 			fields: ["depth"],
-			print: (node, p) => `${"#".repeat(node.depth ?? 1)} ${p.line(node.children)}`,
+			print: (node, p) => `${"#".repeat(node.depth ?? 1)} ${p.oneLine(node.children)}`,
 		}),
 		new VoidKind("thematicBreak", { place: FLOW, print: () => "***" }),
 		new ParentKind("blockquote", {
@@ -143,14 +150,18 @@ const KINDS = new Map(
 			fields: ["checked", "spread"],
 			print: (node, p) => {
 				const task = node.checked === true ? "[x] " : node.checked === false ? "[ ] " : "";
-				return task + p.blocks(node.children);
+				// Not spread, a list in it is right under what is before it.
+				return node.children.reduce((text, child, i) => {
+					const gap = i === 0 ? "" : node.spread === false && mayFollow(child) ? "\n" : "\n\n";
+					return text + gap + p.print(child);
+				}, task);
 			},
 		}),
 		new LiteralKind("code", {
 			place: FLOW,
 			fields: ["lang", "meta", "value"],
 			print: (node) => {
-				const fence = fenceFor(node.value, "`", 3);
+				const fence = fenceFor(node.value, 3);
 				const info = [node.lang, node.meta].filter((part) => part !== undefined).join(" ");
 				return `${fence}${info}\n${node.value}\n${fence}`;
 			},
@@ -178,7 +189,10 @@ const KINDS = new Map(
 			holds: ["tableCell"],
 			print: (node, p) => `| ${node.children.map((cell) => p.print(cell)).join(" | ")} |`,
 		}),
-		new ParentKind("tableCell", { holds: PHRASING, print: (node, p) => p.line(node.children) }),
+		new ParentKind("tableCell", {
+			holds: PHRASING,
+			print: (node, p) => p.oneLine(node.children, { inCell: true }),
+		}),
 		new LiteralKind("text", {
 			place: PHRASING,
 			fields: ["value"],
@@ -202,13 +216,14 @@ const KINDS = new Map(
 		new LiteralKind("inlineCode", {
 			place: PHRASING,
 			fields: ["value"],
-			print: (node) => {
-				const fence = fenceFor(node.value, "`", 1);
-				const pad = /^`|`$/.test(node.value) ? " " : "";
-				return `${fence}${pad}${node.value}${pad}${fence}`;
+			print: (node, p) => {
+				const value = p.codeOf(node.value);
+				const fence = fenceFor(value, 1);
+				const pad = /^`|`$/.test(value) ? " " : "";
+				return `${fence}${pad}${value}${pad}${fence}`;
 			},
 		}),
-		new VoidKind("break", { place: PHRASING, print: () => "\\\n" }),
+		new VoidKind("break", { place: PHRASING, print: (_node, p) => (p.isOneLine ? " " : "\\\n") }),
 		new ParentKind("link", {
 			place: PHRASING,
 			holds: PHRASING,
@@ -284,6 +299,11 @@ export const toMdast = (tree) => {
 // Printing mdast as markdown: blocks a blank line apart, phrasing on its line, and the text
 // with what would mean something else escaped.
 export class MdPrinter {
+	constructor() {
+		// Whether what is being printed has one line to be in (a heading, a cell), and is a cell's.
+		this.isOneLine = false;
+		this.inCell = false;
+	}
 	print(node) {
 		const kind = kindOf(node.type);
 		if (kind === null) throw new MdError(`There is no ${node.type} in markdown`);
@@ -293,14 +313,43 @@ export class MdPrinter {
 		return nodes.map((node) => this.print(node)).join("\n\n");
 	}
 	line(nodes) {
-		return nodes.map((node) => this.print(node)).join("");
+		return nodes
+			.map((node, i) => {
+				const text = this.print(node);
+				// A link after it would be an image.
+				const isBang = node.type === "text" && text.endsWith("!") && nodes[i + 1]?.type === "link";
+				return isBang ? `${text.slice(0, -1)}\\!` : text;
+			})
+			.join("");
+	}
+	// The same, where a line that ends would end what holds it: what is on two is on one.
+	oneLine(nodes, { inCell = false } = {}) {
+		const before = [this.isOneLine, this.inCell];
+		this.isOneLine = true;
+		this.inCell = inCell;
+		try {
+			return this.line(nodes);
+		} finally {
+			[this.isOneLine, this.inCell] = before;
+		}
+	}
+	unbroken(text) {
+		return this.isOneLine ? text.replace(/\s*\n\s*/g, " ") : text;
+	}
+	// What is in a code: nothing is escaped there, but what would end the cell it is in.
+	codeOf(text) {
+		return this.inCell ? this.unbroken(text).replaceAll("|", "\\|") : this.unbroken(text);
 	}
 	escape(text) {
-		return text
-			.replace(/[\\`*_[\]<>|~]/g, "\\$&")
-			.replace(/^([ \t]*)([#>+-]|\d+[.)])(?=[ \t]|$)/gm, (_, space, mark) =>
-				/\d/.test(mark) ? `${space}${mark.slice(0, -1)}\\${mark.at(-1)}` : `${space}\\${mark}`,
-			);
+		return (
+			this.unbroken(text)
+				.replace(/[\\`*_[\]<>|~]/g, "\\$&")
+				// What reads as a character said by its name: &copy;
+				.replace(/&(?=#?\w+;)/g, "\\&")
+				// What starts a line and says what it is: a heading, an item, a line under a title.
+				.replace(/^([ \t]*)(#{1,6}(?=[ \t]|$)|[+-](?=[ \t]|$)|-[- \t]*$|=+[ \t]*$)/gm, "$1\\$2")
+				.replace(/^([ \t]*\d+)([.)])(?=[ \t]|$)/gm, "$1\\$2")
+		);
 	}
 }
 export const toMarkdown = (mdast) => {

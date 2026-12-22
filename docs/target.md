@@ -42,10 +42,12 @@ by defining its views there, and with no target at all it still runs.
   (`type`, its element's dragtype, or null), and what was there as the drag started.
 - **`itemsOf(nodes, path = new Path(), id = "t")`**: the elements and texts of a tree's nodes,
   in order, with the components among them unwrapped, as **`TreeItem`s**: `{ node, path,
-  identity, id }`. `path` is the path of the component it is in, `identity` the id of the
+  identity, id, within }`. `path` is the path of the component it is in, `identity` the id of the
   component it is the top of (null inside an element of one), and `id` where it is, the same
   from one display to the next: its key (`k<key>`), or its place, after the ids of what holds it
-  and of the components it is in. What is in an element is the target's to walk:
+  and of the components it is in. A component shown twice side by side is told apart (`~2`), and
+  an item that is no component is known by its steps. `within` is the ids of the components
+  alone, for a target that knows its elements another way (`target/tui`). What is in an element is the target's to walk:
   `itemsOf(element.children, item.path, item.id)`.
 - **`focusedIn(nodes)`**: the element that takes the focus, the first whose `focused` attr is
   true, or null.
