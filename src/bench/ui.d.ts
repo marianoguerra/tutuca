@@ -18,6 +18,8 @@ export declare const storybookSpec: ComponentSpec;
 export declare const benchSpecs: ComponentSpec[];
 // How it looks, as the text of a stylesheet.
 export declare const benchStyles: string;
+// The colours and the faces of the page it is in, as what a bench and a playground are drawn with.
+export declare const paletteStyles: string;
 // What each app it shows starts from, before its example's own styles: its controls.
 export declare const placeStyles: string;
 // A scope with the bench's components, or with those given: what a root that asks is made in.

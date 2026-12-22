@@ -18,6 +18,8 @@ other: it runs on a driver in memory, it is tested by its own stories
   one, since who answers an ask is said in the scope its root was made in.
 - **`BenchAsk`**: `bench/Do`, `{ op, args }`, answered with a `SubjectSaid`.
 - **`BENCH_TABS`**: the names of the panels.
+- **`paletteStyles`**: the page's colours and faces, under the names the styles of a bench and
+  of a playground use.
 - **`benchStyles`** and **`placeStyles`**: how it looks, and what each app it shows starts
   from before its example's own styles.
 

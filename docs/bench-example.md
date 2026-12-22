@@ -95,5 +95,5 @@ knew (the focus, where it was scrolled), and what a module keeps outside its com
 ## Its types
 
 - `ExampleSaid`: what an example is made from, `host`'s `HostOptions` with `root`, `specs`,
-  `book` and `styles`.
+  `views`, `book` and `styles`.
 - `Left`: where a story was left, `{ root, example }`. `Started`: what `start` gives.

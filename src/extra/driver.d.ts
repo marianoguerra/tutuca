@@ -59,6 +59,8 @@ export declare class Driver<R = unknown> {
 	// The pure messages handlers applied to what they hold.
 	applied: { spec: string; name: string }[];
 	unwatch: () => void;
+	// Stops the host, and lets go of the target when there is one.
+	leave: () => void;
 	problems: Problem[];
 	host: DrivenHost<R>;
 	checks: Checks;

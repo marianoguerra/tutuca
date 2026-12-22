@@ -60,13 +60,13 @@ An app in a place is in a shadow root, and [`target/dom`](target-dom.md) works t
 anywhere: it listens on its container, and what has the focus is asked of the container's root.
 A place inside another shadow root asks through it, as the event is composed.
 
-It is in the playground and not a target: it shows nothing itself. It is where one is put.
+It is in the bench and not a target: it shows nothing itself. It is where one is put.
 
 ## Its types
 
 - `ShownApp`: what is shown in a place: a `host`, its `target` and `stop()`.
 - `AppElement`: the element, with `place`, `ask()` and `leave()`.
-- **`placeElementIn(window)`** gives the class `<tutuca-app>` and `<tutuca-playground>` are
-  made from, a `PlaceElement`: it calls its `leave()` when it is taken out of the page and not
+- **`placeElementIn(window)`** gives the class `<tutuca-app>` is made from, and what
+  `bench/element`'s `stageElementIn` starts from, a `PlaceElement`: it calls its `leave()` when it is taken out of the page and not
   put back in the same task, and `contain(...before)` gives a new container, alone in its
   shadow root but for what goes before it.

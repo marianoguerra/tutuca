@@ -1,5 +1,4 @@
-import type { PlaceElement, ShownApp } from "../bench/app-element.js";
-import type { Stage } from "../bench/element.js";
+import type { StageElement } from "../bench/element.js";
 import type { Example } from "../bench/example.js";
 import type { FetchText, Linked, Sources } from "./sources.js";
 // What a playground edits its files with.
@@ -42,21 +41,14 @@ export interface PlaygroundGiven {
 	dropUrl?: (url: string) => void;
 }
 // `<tutuca-playground>`, as a window has it defined.
-export interface PlaygroundElement extends PlaceElement {
-	// The playground's own app: null while it is out of a page.
-	ui: ShownApp | null;
+export interface PlaygroundElement extends StageElement {
 	editor: Editor | null;
 	sources: Sources | null;
 	linked: Linked | null;
-	// What has the example on it and shows it, and the example on it now.
-	stage: Stage | null;
+	// The example on the bench now.
 	readonly example: Example | null;
 	// Whether the next run goes on from where this one was left.
 	carries: boolean;
-	// What is being fetched and run.
-	ready: Promise<void>;
-	// Shows its own app and loads what `src` says: what joining a page does.
-	start(): void;
 	load(src: string): Promise<void>;
 	reset(): Promise<void>;
 	run(): Promise<void>;

@@ -34,6 +34,17 @@ export declare const registerAnswerers: (
 	root: unknown,
 	answerers: readonly Answerer[],
 ) => () => void;
+// What an app is shown on in a page: a DOM target with its views, that keeps what didn't change.
+export declare const pageTarget: (
+	container: globalThis.Element,
+	options?: {
+		specs?: readonly object[];
+		views?: ((target: Target) => void) | null;
+		cache?: boolean;
+	},
+) => DomTarget;
+// How time passes in a page: calls back in a while, and gives how it is told not to.
+export declare const waitWithTimeout: (milliseconds: number, callback: () => void) => () => void;
 // What `app` gives: the host, its target, and what stops the one and detaches the other.
 export interface App<R extends AnyInstance = AnyInstance> {
 	host: Host<R>;

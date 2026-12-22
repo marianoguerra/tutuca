@@ -3,9 +3,9 @@
 A page's app: a host and a DOM target, joined. Imports `ask`, `record`, `target`,
 `target/dom`, `extra/host`, `extra/tree-cache`, `extra/lowering` and `porcelain/component`.
 
-- **`app({ root, container, specs, views, asks, cache, requestTurn, ...hostOptions })`** gives `{ host, target, stop }`:
+- **`app({ root, container, specs, views, asks, cache, requestTurn, wait, ...hostOptions })`** gives `{ host, target, stop }`:
   - `host` is `extra/host`'s `Host` of `root`, made with what is left of the options (`on`,
-    `wait`, `budget`, `clock`).
+    `budget`, `clock`).
   - `target` is a `DomTarget` of `container`, given the views `specs` were written with
     (`defineViews`).
   - `views(target)`, when given, gives the target the views of specs written without them:
@@ -17,7 +17,8 @@ A page's app: a host and a DOM target, joined. Imports `ask`, `record`, `target`
     scope the root was made in, with `scope.registerAskHandler`, and no more: a scope further
     in may say another, and saying it by hand is the same. A root made in no scope has nowhere
     to say it, and `asks` is then refused.
-  - `requestTurn` runs a turn soon (`setTimeout`), unless another is given.
+  - `requestTurn` runs a turn soon (`setTimeout`), and `wait` is how an ask's time limit passes
+    (`waitWithTimeout`), unless others are given.
   - What didn't change is kept from one display to the next: the target's `cache` is an
     `IdentityCache` and its `lowering` a `MemoLowering`. **`cache: false`** says not to: the
     target then keeps nothing, as a `DomTarget` made by hand does.
@@ -38,13 +39,20 @@ host.listen((record) => console.log(String(record)));
 
 - **`answer(ask, handler)`**: who answers an ask, to give to `app`. The handler is what a
   scope takes: `(args, { signal }) => value`, at once or as a promise. An `Answerer`.
+- **`pageTarget(container, { specs, views, cache })`**: the target `app` makes, for whoever joins
+  it to a host another way.
+- **`waitWithTimeout(milliseconds, callback)`**: a host's `wait` with the page's timers. It gives
+  how the wait is given up.
 - **`registerAnswerers(root, answerers)`**: what `app` does with `asks`. It gives a function that
   takes them out of the scope again.
 
 Written out it is what every page's `main.js` has:
 
 ```js
-const host = new Host(root, { requestTurn: (run) => setTimeout(run, 0) });
+const host = new Host(root, {
+	requestTurn: (run) => setTimeout(run, 0),
+	wait: waitWithTimeout,
+});
 const target = defineViews(new DomTarget(container), specs);
 target.cache = new IdentityCache(); // unless cache: false
 target.lowering = new MemoLowering();

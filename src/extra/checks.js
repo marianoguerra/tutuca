@@ -1,6 +1,7 @@
 import { isComponent } from "../component.js";
 import { EntryStep, FieldStep, IndexStep, KeyStep, Path } from "../path.js";
 import { infoOf } from "../record.js";
+import { isPlainObject } from "../schema.js";
 import { brokenInvariants, watch } from "./component.js";
 
 // Something that doesn't hold: where the component is, its spec's name, and what is wrong.
@@ -22,13 +23,6 @@ export class Issue {
 		return `${this.component} at ${where}: ${this.reason}`;
 	}
 }
-
-// An object written as one, as `schema`'s isPlainObject says: what a Date, a Map or an
-// instance of a class holds isn't gone into.
-const isPlainObject = (value) =>
-	value !== null &&
-	typeof value === "object" &&
-	[Object.prototype, null].includes(Object.getPrototypeOf(value));
 
 const collect = (value, prev, path, checking, issues) => {
 	if (value === prev || value === null || typeof value !== "object") return;

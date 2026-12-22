@@ -2,6 +2,8 @@ import { EventContext, eventData, Message } from "../message.js";
 import { Element, messageAt, nodeAt, pathAt } from "../node.js";
 import { Path } from "../path.js";
 import { infoOf } from "../record.js";
+import { isPlainObject } from "../schema.js";
+import { join } from "../target.js";
 import { AskTask, PendingAsk } from "../tasks.js";
 import { disabledAt } from "../util/find.js";
 import { Checks } from "./checks.js";
@@ -63,8 +65,7 @@ const canonical = (value, ids) => {
 	const plain = {};
 	for (const key of Object.keys(value).sort())
 		plain[canonical(key, ids)] = canonical(value[key], ids);
-	if (![Object.prototype, null].includes(Object.getPrototypeOf(value)))
-		plain.$ = value.constructor?.name ?? "?";
+	if (!isPlainObject(value)) plain.$ = value.constructor?.name ?? "?";
 	return plain;
 };
 
@@ -105,13 +106,14 @@ export class Driver {
 			applied: (spec, name) => this.applied.push({ spec, name }),
 		});
 		this.checks = new Checks(this.host, { on: { issue: (issue) => this.problems.push(issue) } });
+		this.leave = () => this.host.stop(); // Stops the host, and lets go of the target when there is one.
 		// What lint found in the target's views: its errors are problems.
 		this.lint = target === null ? [] : lint(target, { scope: infoOf(root)?.scope ?? null });
 		for (const issue of this.lint) if (issue.level === "error") this.problems.push(issue);
 		if (target === null) return;
-		target.render(this.host.root);
-		this.host.afterTurn((shown) => target.render(shown));
-		// What happens on the target itself (a page's own events) is driven the same.
+		this.leave = join(this.host, target);
+		// What happens on the target itself (a page's own events) is driven the same: what it
+		// causes is run at once.
 		target.onMessage = (path, message) => {
 			this.host.arrive(path, message);
 			this.settle();
@@ -247,9 +249,6 @@ export class Driver {
 	stop() {
 		this.unwatch();
 		this.checks.detach();
-		this.host.stop();
-		if (this.target === null) return;
-		this.target.onMessage = null;
-		this.target.detach();
+		this.leave();
 	}
 }

@@ -1,7 +1,9 @@
-import type { Answerer, App } from "../porcelain/app.js";
+import type { Path } from "../path.js";
+import type { Answerer, App, AppOptions } from "../porcelain/app.js";
+import type { AnyInstance } from "../record.js";
 import type { DomTarget } from "../target/dom.js";
 import type { MargauiStyles } from "../util/margaui.js";
-import type { AppPlace } from "./app-element.js";
+import type { AppPlace, PlaceElement } from "./app-element.js";
 import type { Example } from "./example.js";
 import type { Subject, SubjectSaid } from "./subject.js";
 
@@ -59,15 +61,35 @@ export declare class Stage {
 	tick(): void;
 	leave(): void;
 }
-export interface BenchHolder extends HTMLElement {
+// An element with a bench in it: an app of its own components, and the stage that has the example.
+export interface StageElement extends PlaceElement {
+	// Null while it is out of a page.
 	ui: App | null;
 	stage: Stage | null;
-	// What is being imported and put on: for whoever waits for it.
+	loads: number;
+	// What is being loaded and put on: for whoever waits for it.
 	ready: Promise<void>;
+	readonly benchPath: Path;
+	readonly tab: string;
+	connectedCallback(): void;
+	// Shows its app: what joining a page does.
+	start(): void;
+	showUi(
+		options: Omit<AppOptions<AnyInstance>, "container" | "asks"> & {
+			styles: string;
+			classes?: ClassSheet | null;
+		},
+	): void;
+	urlOf(src: string): string;
+}
+// What such an element is made from, in a window.
+export declare const stageElementIn: (window: Window & typeof globalThis) => {
+	new (): StageElement;
+};
+export interface BenchHolder extends StageElement {
 	// The names of the views of every example it may show, read.
 	collected: Promise<void>;
 	load(src: string): Promise<void>;
-	leave(): void;
 }
 export interface BenchElementOptions {
 	importModule?: (url: string) => Promise<unknown>;

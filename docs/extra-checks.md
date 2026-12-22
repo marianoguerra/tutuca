@@ -1,7 +1,7 @@
 # extra/checks
 
 A tree checked against what its components say of themselves, alone or as a host runs.
-Imports `component`, `path`, `record` and `extra/component`.
+Imports `component`, `path`, `record`, `schema` and `extra/component`.
 
 - **`findInvalid(root, prev, { fields, invariants })`**: what doesn't hold in a tree, as
   `Issue`s:

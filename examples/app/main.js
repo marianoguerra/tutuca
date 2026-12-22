@@ -37,11 +37,6 @@ const { host, synced } = await styledPage({
 			document.title = `Order ${args.number} placed`;
 		},
 	},
-	// How an ask's time limit passes.
-	wait: (milliseconds, callback) => {
-		const timer = setTimeout(callback, milliseconds);
-		return () => clearTimeout(timer);
-	},
 });
 
 // The address bar: a change of hash is a message to the todo app, like any other.

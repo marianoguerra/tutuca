@@ -1,7 +1,7 @@
 # extra/driver
 
 A host and what it is given, joined for a test. Imports `message`, `node`, `path`, `record`,
-`tasks`, `util/find`, `extra/component`, `extra/checks`, `extra/environment`, `extra/host`, `extra/lint` and `extra/seeded`.
+`schema`, `target`, `tasks`, `util/find`, `extra/component`, `extra/checks`, `extra/environment`, `extra/host`, `extra/lint` and `extra/seeded`.
 
 A test of a component needs a host, the time, someone to answer its asks, something to show
 it, and a way to tell what went wrong. A **`Driver`** is all of them, set so that a test says

@@ -1,15 +1,14 @@
 // An editor beside the app its source gives: `<tutuca-playground src="examples/tour/counter.js">`.
 // It joins what the modules before it are: the files of an example (./sources.js) in an
-// editor, the example they say when they are imported (./example.js), and a bench with that
+// editor, the example they say when they are imported (bench/example), and a bench with that
 // example on it (bench/element's `Stage`), in the playground's own app (./ui.js).
 //
 // What a page has is given: its window, what fetches, what edits. Nothing here reaches for one.
 
-import { APP_WANTED, defineAppElement, placeElementIn } from "../bench/app-element.js";
-import { Stage } from "../bench/element.js";
+import { defineAppElement } from "../bench/app-element.js";
+import { stageElementIn } from "../bench/element.js";
 import { exampleOf } from "../bench/example.js";
-import { BENCH_TABS, benchScope, benchStyles } from "../bench/ui.js";
-import { app } from "../porcelain/app.js";
+import { benchScope, benchStyles } from "../bench/ui.js";
 import { message } from "../porcelain/message.js";
 import { path } from "../porcelain/path.js";
 import { linkSources, loadSources } from "./sources.js";
@@ -91,73 +90,47 @@ export const definePlaygroundElement = (
 	const defined = window.customElements.get("tutuca-playground");
 	if (defined !== undefined) return defined;
 	defineAppElement(window);
-	class PlaygroundElement extends placeElementIn(window) {
-		ui = null; // The playground's own app: null while it is out of a page.
+	class PlaygroundElement extends stageElementIn(window) {
 		editor = null;
 		sources = null; // The files as they were fetched: what Reset goes back to.
 		linked = null; // The addresses the example shown was imported from.
-		// What has the example on it, and shows it: bench/element's. Whether the next run goes on
-		// from where this one was left: not the first, and not one after Reset.
-		stage = null;
+		// Whether the next run goes on from where this one was left: not the first, and not one
+		// after Reset.
 		carries = false;
 		started = 0; // How many runs were started: one that another overtook is left out.
-		loads = 0; // How many loads were started: one that another overtook is left out too.
-		// What is being fetched and run: for whoever waits for it (a test).
-		ready = Promise.resolve();
-		connectedCallback() {
-			if (this.ui === null) this.start();
+		get benchPath() {
+			return path("bench");
 		}
 		start() {
-			const document = this.ownerDocument;
-			const style = document.createElement("style");
-			style.textContent = `${playgroundStyles}\n${benchStyles}`;
-			const container = this.contain(style);
-			// The editor is the page's: it goes in the slot the playground's view leaves for it.
-			this.editor = editor(document);
-			this.editor.element.slot = "editor";
+			this.editor = editor(this.ownerDocument);
 			this.editor.onRun = () => this.run();
-			this.append(this.editor.element);
-			// The bench's panel that is open: by its name, and "app" for its stage.
-			const asked = this.getAttribute("tab") ?? "stage";
-			const tab = BENCH_TABS.includes(asked) ? asked : "stage";
-			this.stage = new Stage(window, {
-				live: !this.hasAttribute("paused"),
-				tell: (name, args) => this.ui?.host.send(path("bench"), message(name, args)),
-			});
 			const scope = benchScope(playgroundSpecs);
-			this.ui = app({
+			this.showUi({
 				root: scope.make("Playground", {
 					isCollapsed: this.hasAttribute("collapsed"),
-					bench: scope.make("Bench", { tab }),
+					bench: scope.make("Bench", { tab: this.tab }),
 				}),
-				container,
 				specs: playgroundSpecs,
-				asks: this.stage.asks,
-				requestTurn: (run) => window.setTimeout(run, 0),
+				styles: `${playgroundStyles}\n${benchStyles}`,
 				on: {
 					runWanted: () => this.run(),
 					resetWanted: () => this.reset(),
 					fileOpened: ({ name }) => this.editor.show(name),
 				},
 			});
-			// The place in the bench's view asks: it is answered here, and nowhere further out.
-			container.addEventListener(APP_WANTED, (event) => {
-				event.stopPropagation();
-				this.stage?.show(event.detail);
-			});
+			// The editor is the page's: it goes in the slot the playground's view leaves for it.
+			this.editor.element.slot = "editor";
+			this.append(this.editor.element);
 			const src = this.getAttribute("src");
 			if (src !== null) void this.load(src);
 		}
 		leave() {
 			if (this.ui === null) return;
-			this.ui.stop();
-			this.ui = null;
+			super.leave();
 			this.editor.destroy();
 			this.editor = null;
 			this.linked?.drop();
 			this.linked = null;
-			this.stage.leave();
-			this.stage = null;
 		}
 		// The example on the bench now: null when there is none.
 		get example() {
@@ -169,9 +142,8 @@ export const definePlaygroundElement = (
 		// Fetches the example at an address, relative to the page's, puts its files in the
 		// editor and runs it. Another load started meanwhile wins, whichever ends first.
 		load(src) {
-			const entry = new URL(src, this.ownerDocument.baseURI).href;
 			const at = ++this.loads;
-			this.ready = loadSources(entry, { fetch }).then(
+			this.ready = loadSources(this.urlOf(src), { fetch }).then(
 				(sources) => {
 					if (at !== this.loads) return;
 					this.sources = sources;

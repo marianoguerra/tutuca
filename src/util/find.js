@@ -26,7 +26,8 @@ export class Found {
 	}
 }
 
-const elementsIn = (node, location = []) => {
+// Every element in a tree, itself included, in the order they are shown.
+export const elementsIn = (node, location = []) => {
 	const below = (node?.children ?? []).flatMap((child, i) => elementsIn(child, [...location, i]));
 	return node instanceof Element ? [new Found(node, location), ...below] : below;
 };

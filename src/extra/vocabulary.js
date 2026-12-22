@@ -3,6 +3,7 @@
 // that shows it and back, with nothing written per class.
 import { ComponentScope } from "../component.js";
 import { infoOf, isRecord } from "../record.js";
+import { isPlainObject } from "../schema.js";
 import { AnyComponentType, Change, ComponentSpec } from "./component.js";
 import { AnyType, ArrayType, NullOrType, Type } from "./schema.js";
 import { hydrate, Plain } from "./sync-plain.js";
@@ -48,11 +49,6 @@ export class Kind {
 		this.make = make ?? ((values) => Object.assign(Object.create(cls.prototype), values));
 	}
 }
-
-const isPlain = (value) =>
-	value !== null &&
-	typeof value === "object" &&
-	[Object.prototype, null].includes(Object.getPrototypeOf(value));
 
 // Whether two pieces of plain data say the same.
 export const sameData = (a, b) => {
@@ -132,7 +128,7 @@ export class Vocabulary {
 				plain[field] = this.said(value[field], [...path, field]);
 			return plain;
 		}
-		if (!isPlain(value))
+		if (!isPlainObject(value))
 			throw new TypeError(
 				`${at()} is a ${value?.constructor?.name ?? typeof value}, which is of no kind: it can't be written down`,
 			);

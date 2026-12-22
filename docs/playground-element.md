@@ -1,7 +1,7 @@
 # playground/element
 
 An editor beside a bench with what its source says on it: `<tutuca-playground>`. Imports
-`porcelain/app`, `porcelain/message`, `porcelain/path`, `bench/app-element`, `bench/example`,
+`porcelain/message`, `porcelain/path`, `bench/app-element`, `bench/example`,
 `bench/ui`, `bench/element`, `playground/sources` and `playground/ui`.
 
 It joins what the modules before it are. The files of an example

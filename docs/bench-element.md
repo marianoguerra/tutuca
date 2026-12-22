@@ -1,8 +1,7 @@
 # bench/element
 
-A bench in a page: `<tutuca-bench>` and `<tutuca-storybook>`. Imports `target/dom`,
-`extra/environment`, `extra/lowering`, `extra/tree-cache`, `porcelain/app`,
-`porcelain/component`, `porcelain/message`, `porcelain/path`, `bench/app-element`,
+A bench in a page: `<tutuca-bench>` and `<tutuca-storybook>`. Imports
+`extra/environment`, `porcelain/app`, `porcelain/message`, `porcelain/path`, `bench/app-element`,
 `bench/example`, `bench/subject`, `bench/ui` and `util/margaui`.
 
 ```html
@@ -36,6 +35,10 @@ the stage, its state and its records; stories, rules and moves each add what the
   `stage.put(example, { carry })` puts an example on, `stage.show(place)` shows it in the
   place the bench left for it, and `stage.leave()` ends it. The playground is made with one
   ([`playground/element`](playground-element.md)).
+- **`stageElementIn(window)`** gives the class these and `<tutuca-playground>` are made from: it
+  shows an app of its own components with a `Stage` for its bench (`showUi({ styles, classes,
+  ...options })`, the rest `app`'s), answers the place the bench leaves, and stops both when it
+  leaves the page.
 - **`pageTheme(window, css)`**: the page's theme over the default the css gives a place (below).
 - **`TICK`**: how often the time that passed is told, in milliseconds.
 
@@ -176,5 +179,5 @@ defineBenchElements(window, { compileClasses: compile });
 
 ## Its types
 
-`StageOptions`, `BenchHolder` (the elements: `ui`, `stage`, `ready`, `collected`, `load`,
-`leave`), `BenchElementOptions`, `CompileClasses`.
+`StageOptions`, `StageElement` (`ui`, `stage`, `ready`, `showUi`, `leave`), `BenchHolder` (the
+elements: a `StageElement` with `collected` and `load`), `BenchElementOptions`, `CompileClasses`.

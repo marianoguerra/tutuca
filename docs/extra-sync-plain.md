@@ -1,6 +1,6 @@
 # extra/sync-plain
 
-A tree of components as plain data, and back. Imports `record` and `extra/sync-ops`.
+A tree of components as plain data, and back. Imports `record`, `schema` and `extra/sync-ops`.
 
 Plain data is what can be written down as JSON. A component is written as an object with its
 fields and, under `$`, its **ref**: the scope it was made in and the name it is found by there

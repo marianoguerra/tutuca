@@ -3,7 +3,7 @@
 // thing. A move looks and chooses, and changes nothing: what it gives is an Action, as a story
 // has them.
 import { Message } from "../message.js";
-import { Element, textOf } from "../node.js";
+import { textOf } from "../node.js";
 import { EntryStep, FieldStep, IndexStep, KeyStep, Path } from "../path.js";
 import { infoOf, isRecord } from "../record.js";
 import {
@@ -13,6 +13,7 @@ import {
 	ByTag,
 	ByText,
 	disabledAt,
+	elementsIn,
 	Nth,
 	shown,
 } from "../util/find.js";
@@ -76,10 +77,6 @@ export class Messages extends Move {
 	}
 }
 
-const elementsIn = (node, location = []) => {
-	const below = (node?.children ?? []).flatMap((child, i) => elementsIn(child, [...location, i]));
-	return node instanceof Element ? [{ node, location }, ...below] : below;
-};
 const sameLocation = (a, b) => a.length === b.length && a.every((index, i) => index === b[i]);
 
 // What finds an element again in its tree, as whoever uses it would name it when they can:

@@ -31,6 +31,7 @@ import {
 } from "../extra/story.js";
 import { Message } from "../message.js";
 import { EntryStep, FieldStep, IndexStep, KeyStep, Path } from "../path.js";
+import { isPlainObject } from "../schema.js";
 import { Drag } from "../target.js";
 import {
 	ByAttr,
@@ -60,7 +61,7 @@ const givenIn = (thing, found = []) => {
 	}
 	if (GIVEN.has(thing)) found.push(thing);
 	// Plain data holds nothing written with a function, and a book is gone into by its stories.
-	if ([Object.prototype, null].includes(Object.getPrototypeOf(thing))) return found;
+	if (isPlainObject(thing)) return found;
 	for (const [key, held] of Object.entries(thing))
 		if (key !== "book" && key !== "names") givenIn(held, found);
 	return found;

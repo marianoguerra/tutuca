@@ -1,7 +1,7 @@
 # extra/vocabulary
 
 Classes that go to plain data and back, and to components and back. Imports `component`,
-`record`, `extra/component`, `extra/schema` and `extra/sync-plain`.
+`record`, `schema`, `extra/component`, `extra/schema` and `extra/sync-plain`.
 
 Something that holds only data and others like it can be kept, sent, shown and edited, when
 there is a way to write it down. A **`Vocabulary`** is that way for a set of classes, said

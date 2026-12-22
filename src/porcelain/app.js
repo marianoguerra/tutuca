@@ -43,11 +43,31 @@ export const registerAnswerers = (root, answerers) => {
 	return forget;
 };
 
+// What an app is shown on in a page: a DOM target of a container, given the views the specs were
+// written with and those `views(target)` gives it. What didn't change is kept from one display
+// to the next, its tree and its vnodes, unless `cache: false` says not to.
+export const pageTarget = (container, { specs = [], views = null, cache = true } = {}) => {
+	const target = defineViews(new DomTarget(container), specs);
+	views?.(target);
+	if (cache) {
+		target.cache = new IdentityCache();
+		target.lowering = new MemoLowering();
+	}
+	return target;
+};
+
+// How time passes in a page: calls back in a while, and gives how it is told not to.
+export const waitWithTimeout = (milliseconds, callback) => {
+	const timer = setTimeout(callback, milliseconds);
+	return () => clearTimeout(timer);
+};
+
 // A page's app: a host and a DOM target, joined as every page joins them. The target is given
 // the views the specs were written with, shows the root now and after each turn, and what
 // happens on the page arrives at the host. `asks` says who answers each ask, in the scope
-// the root was made in. What is left is the host's to be given: `on`, `wait`, `budget`.
-// `requestTurn` runs a turn soon, unless another is given.
+// the root was made in. What is left is the host's to be given: `on`, `budget`.
+// `requestTurn` runs a turn soon, and `wait` is how an ask's time limit passes: the page's
+// timers, unless others are given.
 // What didn't change is kept from one display to the next, its tree and its vnodes, unless
 // `cache: false` says not to.
 // `views(target)` gives the target the views of specs written without them, the core's, with
@@ -63,17 +83,13 @@ export const app = ({
 	asks = [],
 	cache = true,
 	requestTurn = (run) => setTimeout(run, 0),
+	wait = waitWithTimeout,
 	...hostOptions
 }) => {
 	const forget = registerAnswerers(root, asks);
 	try {
-		const host = new Host(root, { requestTurn, ...hostOptions });
-		const target = defineViews(new DomTarget(container), specs);
-		views?.(target);
-		if (cache) {
-			target.cache = new IdentityCache();
-			target.lowering = new MemoLowering();
-		}
+		const host = new Host(root, { requestTurn, wait, ...hostOptions });
+		const target = pageTarget(container, { specs, views, cache });
 		const leave = join(host, target);
 		const stop = () => {
 			leave();

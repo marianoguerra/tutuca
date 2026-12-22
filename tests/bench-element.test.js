@@ -233,3 +233,12 @@ test("an example that says who answers it is shown, and shown again when it is l
 	await settled(element);
 	assert.equal(scope.askHandlerFor(WhatTime), null);
 });
+
+test("what a bench shows has its target, and a tab of no panel is the stage", async () => {
+	const { document } = page();
+	const element = await put(document, '<tutuca-bench src="jar.js" tab="nowhere"></tutuca-bench>');
+	assert.equal(element.ui.host.root.tab, "stage");
+	const { app } = place(element).place;
+	assert.equal(app.target, element.stage.subject.driver.target);
+	assert.equal(app.host, element.stage.subject.driver.host);
+});

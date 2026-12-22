@@ -179,31 +179,39 @@ const writeTypes = () => {
 	console.log(`dist/tutuca.*.d.ts: the types of ${bundles.length} bundles`);
 };
 
-// Automerge for the examples: one copy, which automerge-repo's documents are made with and the
-// engine is given. Its wasm is inlined (the base64 entry), so a page needs no loader.
-const buildAutomerge = async () => {
+// A file of the examples: what they use of packages that aren't Tutuca's, one copy of each.
+// `credit` is who it is of, said at its top.
+const bundleForExamples = async (name, { exports, credit, plugins = [] }) => {
+	const outfile = `dist/${name}.js`;
 	await esbuild.build({
-		stdin: {
-			contents: [
-				'export * from "@automerge/automerge";',
-				'export { isValidAutomergeUrl, Repo } from "@automerge/automerge-repo";',
-				'export { BroadcastChannelNetworkAdapter } from "@automerge/automerge-repo-network-broadcastchannel";',
-				'export { BrowserWebSocketClientAdapter } from "@automerge/automerge-repo-network-websocket";',
-				'export { IndexedDBStorageAdapter } from "@automerge/automerge-repo-storage-indexeddb";',
-			].join("\n"),
-			resolveDir: ".",
-			sourcefile: "automerge-entry.js",
-		},
-		outfile: "dist/automerge.js",
+		stdin: { contents: exports.join("\n"), resolveDir: ".", sourcefile: `${name}-entry.js` },
+		outfile,
 		bundle: true,
 		format: "esm",
 		platform: "browser",
 		target: "es2022",
 		minify: true,
 		legalComments: "none",
-		banner: {
-			js: `/*! @automerge/automerge ${versionOf("@automerge/automerge")}, @automerge/automerge-repo ${versionOf("@automerge/automerge-repo")} (MIT, Ink & Switch and the Automerge contributors), for the examples. Bundled by scripts/dist.js. */`,
-		},
+		banner: { js: `/*! ${credit}, for the examples. Bundled by scripts/dist.js. */` },
+		plugins,
+		logLevel: "warning",
+	});
+	console.log(`${outfile}: for the examples`);
+};
+const versioned = (...names) => names.map((name) => `${name} ${versionOf(name)}`).join(", ");
+
+// Automerge, which automerge-repo's documents are made with and the engine is given. Its wasm
+// is inlined (the base64 entry), so a page needs no loader.
+const buildAutomerge = () =>
+	bundleForExamples("automerge", {
+		exports: [
+			'export * from "@automerge/automerge";',
+			'export { isValidAutomergeUrl, Repo } from "@automerge/automerge-repo";',
+			'export { BroadcastChannelNetworkAdapter } from "@automerge/automerge-repo-network-broadcastchannel";',
+			'export { BrowserWebSocketClientAdapter } from "@automerge/automerge-repo-network-websocket";',
+			'export { IndexedDBStorageAdapter } from "@automerge/automerge-repo-storage-indexeddb";',
+		],
+		credit: `${versioned("@automerge/automerge", "@automerge/automerge-repo")} (MIT, Ink & Switch and the Automerge contributors)`,
 		plugins: [
 			{
 				name: "automerge-base64",
@@ -214,68 +222,33 @@ const buildAutomerge = async () => {
 				},
 			},
 		],
-		logLevel: "warning",
 	});
-	console.log("dist/automerge.js: for the examples");
-};
 
-// CodeMirror for the playground of the examples: one copy of each package, so that the state
-// an extension is made with is the one the view reads.
-const buildCodemirror = async () => {
-	await esbuild.build({
-		stdin: {
-			contents: [
-				'export { basicSetup, EditorView } from "codemirror";',
-				'export { Compartment, EditorState } from "@codemirror/state";',
-				'export { keymap } from "@codemirror/view";',
-				'export { indentWithTab } from "@codemirror/commands";',
-				'export { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language";',
-				'export { tags } from "@lezer/highlight";',
-				'export { javascript } from "@codemirror/lang-javascript";',
-			].join("\n"),
-			resolveDir: ".",
-			sourcefile: "codemirror-entry.js",
-		},
-		outfile: "dist/codemirror.js",
-		bundle: true,
-		format: "esm",
-		platform: "browser",
-		target: "es2022",
-		minify: true,
-		legalComments: "none",
-		banner: {
-			js: `/*! codemirror ${versionOf("codemirror")}, @codemirror/lang-javascript ${versionOf("@codemirror/lang-javascript")} (MIT, Marijn Haverbeke and others), for the examples. Bundled by scripts/dist.js. */`,
-		},
-		logLevel: "warning",
+// CodeMirror for the playground: the state an extension is made with is the one the view reads.
+const buildCodemirror = () =>
+	bundleForExamples("codemirror", {
+		exports: [
+			'export { basicSetup, EditorView } from "codemirror";',
+			'export { Compartment, EditorState } from "@codemirror/state";',
+			'export { keymap } from "@codemirror/view";',
+			'export { indentWithTab } from "@codemirror/commands";',
+			'export { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language";',
+			'export { tags } from "@lezer/highlight";',
+			'export { javascript } from "@codemirror/lang-javascript";',
+		],
+		credit: `${versioned("codemirror", "@codemirror/lang-javascript")} (MIT, Marijn Haverbeke and others)`,
 	});
-	console.log("dist/codemirror.js: for the examples");
-};
 
 // Effect for the examples written with it: what dist/tutuca.effect.js imports as "effect", and
-// what an example writes its schemas and layers with. One copy, which a page names in an import
-// map (`{ "imports": { "effect": "./dist/effect.js" } }`), so that both are made with the same.
-const buildEffect = async () => {
-	await esbuild.build({
-		stdin: {
-			contents:
-				'export { Cause, Context, Effect, Exit, Layer, ManagedRuntime, Option, Schema, SchemaAST } from "effect";',
-			resolveDir: ".",
-			sourcefile: "effect-entry.js",
-		},
-		outfile: "dist/effect.js",
-		bundle: true,
-		format: "esm",
-		platform: "browser",
-		target: "es2022",
-		minify: true,
-		legalComments: "none",
-		banner: {
-			js: `/*! effect ${versionOf("effect")} (MIT, Effectful Technologies Inc and the Effect contributors), for the examples. Bundled by scripts/dist.js. */`,
-		},
-		logLevel: "warning",
+// what an example writes its schemas and layers with. A page names it in an import map
+// (`{ "imports": { "effect": "./dist/effect.js" } }`), so that both are made with the same.
+const buildEffect = () =>
+	bundleForExamples("effect", {
+		exports: [
+			'export { Cause, Context, Effect, Exit, Layer, ManagedRuntime, Option, Schema, SchemaAST } from "effect";',
+		],
+		credit: `${versioned("effect")} (MIT, Effectful Technologies Inc and the Effect contributors)`,
 	});
-	console.log("dist/effect.js: for the examples");
-};
 
 // margaui for the examples that show with it: its one file, and the theme they use.
 const copyMargaui = () => {

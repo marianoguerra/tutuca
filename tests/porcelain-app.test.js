@@ -7,7 +7,7 @@ import { Host } from "../src/extra/host.js";
 import { MemoLowering } from "../src/extra/lowering.js";
 import { IdentityCache } from "../src/extra/tree-cache.js";
 import { Path } from "../src/path.js";
-import { Answerer, answer, app } from "../src/porcelain/app.js";
+import { Answerer, answer, app, pageTarget, waitWithTimeout } from "../src/porcelain/app.js";
 import { component } from "../src/porcelain/component.js";
 import { ask, message } from "../src/porcelain/message.js";
 import { abstractPath } from "../src/porcelain/path.js";
@@ -193,4 +193,45 @@ test("stop takes who answers out of the scope: another app can be made in it", (
 	assert.throws(() => mount([first], { views }), /no views/);
 	assert.throws(() => mount([first, second]), /already registered/);
 	assert.equal(scope.askHandlerFor(Now), null);
+});
+
+test("an ask's time limit passes with nothing said of how, and a target may be made alone", async () => {
+	const Never = ask("never/Comes", { success: Schema.String });
+	const waiting = component({
+		name: "Waiting",
+		model: Schema.Struct({ said: Schema.String }),
+		uses: { never: Never },
+	}).make({
+		on: { go: (_draft, _args, ctx) => ctx.uses.never({}, { timeout: 1 }) },
+		answers: {
+			never: {
+				timeout: (draft) => {
+					draft.said = "too late";
+				},
+			},
+		},
+		view: span(field("said")),
+	});
+	const { document } = new JSDOM('<div id="app"></div>').window;
+	const container = document.getElementById("app");
+	const scope = new ComponentScope("app");
+	scope.registerComponent(waiting);
+	const shown = app({
+		root: scope.make("Waiting", { said: "" }),
+		container,
+		specs: [waiting],
+		asks: [answer(Never, () => new Promise(() => {}))],
+	});
+	shown.host.send(new Path(), message("go", {}));
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	assert.equal(container.textContent, "too late");
+	shown.stop();
+	let isCalled = false;
+	waitWithTimeout(1, () => {
+		isCalled = true;
+	})();
+	await new Promise((resolve) => setTimeout(resolve, 10));
+	assert.equal(isCalled, false, "given up, it doesn't call");
+	assert.ok(pageTarget(container, { cache: false }).cache instanceof TreeCache);
+	assert.ok(pageTarget(container).cache instanceof IdentityCache);
 });

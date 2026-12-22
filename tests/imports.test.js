@@ -57,7 +57,7 @@ const ALLOWED = {
 	"extra/to-html": ["node", "target"],
 	// Sync: the root kept the same as what is kept elsewhere.
 	"extra/sync-ops": [],
-	"extra/sync-plain": ["record", "extra/sync-ops"],
+	"extra/sync-plain": ["record", "schema", "extra/sync-ops"],
 	"extra/sync-diff": ["record", "extra/sync-ops"],
 	"extra/sync": ["extra/sync-plain", "extra/sync-diff"],
 	"extra/sync-remote": ["extra/sync", "extra/sync-ops"],
@@ -102,7 +102,7 @@ const ALLOWED = {
 	// What a spec says, read in one place.
 	"extra/describe": ["extra/schema"],
 	"extra/interface": ["component", "record", "extra/describe", "extra/schema"],
-	"extra/checks": ["component", "path", "record", "extra/component"],
+	"extra/checks": ["component", "path", "record", "schema", "extra/component"],
 	// What is wrong in components and their views, found without running them.
 	"extra/lint": [
 		"component",
@@ -135,6 +135,7 @@ const ALLOWED = {
 	"extra/vocabulary": [
 		"component",
 		"record",
+		"schema",
 		"extra/component",
 		"extra/schema",
 		"extra/sync-plain",
@@ -147,6 +148,8 @@ const ALLOWED = {
 		"node",
 		"path",
 		"record",
+		"schema",
+		"target",
 		"tasks",
 		"util/find",
 		"extra/component",
@@ -244,7 +247,15 @@ const ALLOWED = {
 		"extra/lowering",
 		"porcelain/component",
 	],
-	"porcelain/story": ["message", "path", "target", "util/find", "extra/story", "extra/moves"],
+	"porcelain/story": [
+		"message",
+		"path",
+		"schema",
+		"target",
+		"util/find",
+		"extra/story",
+		"extra/moves",
+	],
 	// The bench, in src/bench/: components that host an example live, with what is known of it
 	// around it. It and the playground are the layers written as apps, so what is after
 	// porcelain may import them.
@@ -279,12 +290,8 @@ const ALLOWED = {
 		"porcelain/schema",
 	],
 	"bench/element": [
-		"target/dom",
 		"extra/environment",
-		"extra/lowering",
-		"extra/tree-cache",
 		"porcelain/app",
-		"porcelain/component",
 		"porcelain/message",
 		"porcelain/path",
 		"bench/app-element",
@@ -298,7 +305,6 @@ const ALLOWED = {
 	"playground/sources": [],
 	"playground/ui": ["porcelain/component", "porcelain/message", "porcelain/schema", "bench/ui"],
 	"playground/element": [
-		"porcelain/app",
 		"porcelain/message",
 		"porcelain/path",
 		"bench/app-element",

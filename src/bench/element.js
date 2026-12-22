@@ -11,18 +11,14 @@
 // the bench's components ask of it (`bench/ui`), shows it in the place they leave for it, and
 // lets time pass. What a page has is given: its window, and what imports a module.
 import { Dom } from "../extra/environment.js";
-import { MemoLowering } from "../extra/lowering.js";
-import { IdentityCache } from "../extra/tree-cache.js";
-import { answer, app } from "../porcelain/app.js";
-import { defineViews } from "../porcelain/component.js";
+import { answer, app, pageTarget } from "../porcelain/app.js";
 import { message } from "../porcelain/message.js";
 import { path } from "../porcelain/path.js";
-import { DomTarget } from "../target/dom.js";
 import { MargauiStyles } from "../util/margaui.js";
 import { APP_WANTED, defineAppElement, placeElementIn } from "./app-element.js";
 import { exampleOf } from "./example.js";
 import { Subject } from "./subject.js";
-import { BenchAsk, benchScope, benchSpecs, benchStyles, placeStyles } from "./ui.js";
+import { BENCH_TABS, BenchAsk, benchScope, benchSpecs, benchStyles, placeStyles } from "./ui.js";
 
 // How often the time that passed is told to what is on the bench, in milliseconds.
 export const TICK = 50;
@@ -148,16 +144,14 @@ export class Stage {
 		this.classes?.adoptBy(place);
 		subject.environment = new Dom(window, () => {
 			place.container.replaceChildren();
-			const target = defineViews(new DomTarget(place.container), example.specs);
+			const target = pageTarget(place.container, example);
 			this.unwatch?.();
 			this.unwatch = this.classes?.watch(target) ?? null;
-			example.views?.(target);
-			target.cache = new IdentityCache();
-			target.lowering = new MemoLowering();
 			return target;
 		});
 		subject.replay(subject.cursor);
-		place.show({ host: subject.driver.host, stop: () => subject.leave() });
+		const { host, target } = subject.driver;
+		place.show({ host, target, stop: () => subject.leave() });
 		this.tell("look", {});
 		this.tick();
 	}
@@ -185,6 +179,66 @@ export class Stage {
 	}
 }
 
+// What an element with a bench in it is made from, in a window: an app of its own components
+// and the stage that has the example, shown (`showUi`) when it joins a page and stopped when
+// it is out of it. One says what it shows in `start`, and where its bench is in `benchPath`.
+export const stageElementIn = (window) =>
+	class StageElement extends placeElementIn(window) {
+		ui = null; // The app of its own components: null while it is out of a page.
+		stage = null; // What has the example on it, and shows it.
+		loads = 0; // How many loads were started: one that another overtook is left out.
+		// What is being loaded and put on: for whoever waits for it (a test).
+		ready = Promise.resolve();
+		connectedCallback() {
+			if (this.ui === null) this.start();
+		}
+		start() {
+			throw new Error("It doesn't say what it shows");
+		}
+		// The path to the bench in the root.
+		get benchPath() {
+			return path();
+		}
+		// The bench's panel it starts on, by its name: the stage when it is of none.
+		get tab() {
+			const asked = this.getAttribute("tab");
+			return BENCH_TABS.includes(asked) ? asked : "stage";
+		}
+		// Shows an app of `root` with a stage for its bench, styled by `styles`. The rest is `app`'s.
+		showUi({ styles, classes = null, ...options }) {
+			const style = this.ownerDocument.createElement("style");
+			style.textContent = styles;
+			const container = this.contain(style);
+			this.stage = new Stage(window, {
+				live: !this.hasAttribute("paused"),
+				classes,
+				tell: (name, args) => this.ui?.host.send(this.benchPath, message(name, args)),
+			});
+			this.ui = app({
+				container,
+				asks: this.stage.asks,
+				requestTurn: (run) => window.setTimeout(run, 0),
+				...options,
+			});
+			// The place in the bench's view asks: it is answered here, and nowhere further out.
+			container.addEventListener(APP_WANTED, (event) => {
+				event.stopPropagation();
+				this.stage?.show(event.detail);
+			});
+		}
+		leave() {
+			if (this.ui === null) return;
+			this.stage.leave();
+			this.stage = null;
+			this.ui.stop();
+			this.ui = null;
+		}
+		// An address, relative to the page's.
+		urlOf(src) {
+			return new URL(src, this.ownerDocument.baseURI).href;
+		}
+	};
+
 // Defines `<tutuca-bench>` and `<tutuca-storybook>` in a window, once, and gives their
 // classes; and `<tutuca-app>`, which they show the subject in. `importModule(url)` imports a
 // module: `import()` unless given. `compileClasses(names)` gives the css of class names (what
@@ -202,63 +256,28 @@ export const defineBenchElements = (
 		};
 	defineAppElement(window);
 	const classes = compileClasses === null ? null : new ClassSheet(window, compileClasses);
-	// What both are: an app of the bench's components, a stage, and a module to load.
-	class Holder extends placeElementIn(window) {
-		ui = null; // The app of the bench's components: null while it is out of a page.
-		stage = null;
-		loads = 0; // How many loads were started: one that another overtook is left out.
-		// What is being imported and put on: for whoever waits for it (a test).
-		ready = Promise.resolve();
+	// What both are: an app of the bench's components, and a module to load.
+	class Holder extends stageElementIn(window) {
 		// The names of the views of every example it may show, read: what is shown waits for it.
 		collected = Promise.resolve();
-		connectedCallback() {
-			if (this.ui === null) this.start();
-		}
-		// The path to the bench in the root, and the root: each says its own.
-		get benchPath() {
-			return path();
-		}
+		// What it shows, and what it does first: each says its own.
 		makeRoot(_scope) {
 			throw new Error("It doesn't say what it shows");
 		}
+		begin() {}
 		start() {
-			const style = this.ownerDocument.createElement("style");
-			style.textContent = `:host { display: block; height: var(--bench-height, 32rem);
+			this.showUi({
+				root: this.makeRoot(benchScope()),
+				specs: benchSpecs,
+				classes,
+				styles: `:host { display: block; height: var(--bench-height, 32rem);
 	font: 14px/1.5 var(--font-sans, ui-sans-serif, system-ui, sans-serif); }
 :host > div { height: 100%; border: 1px solid var(--line, color-mix(in srgb, currentColor 12%, transparent));
 	border-radius: 8px; overflow: hidden; }
-${benchStyles}`;
-			const container = this.contain(style);
-			this.stage = new Stage(window, {
-				live: !this.hasAttribute("paused"),
-				classes,
-				tell: (name, args) => this.ui?.host.send(this.benchPath, message(name, args)),
-			});
-			this.ui = app({
-				root: this.makeRoot(benchScope()),
-				container,
-				specs: benchSpecs,
-				asks: this.stage.asks,
-				requestTurn: (run) => window.setTimeout(run, 0),
+${benchStyles}`,
 				on: { bookWanted: ({ src }) => void this.load(src) },
 			});
-			// The place in its view asks: it is answered here, and nowhere further out.
-			container.addEventListener(APP_WANTED, (event) => {
-				event.stopPropagation();
-				this.stage?.show(event.detail);
-			});
 			this.begin();
-		}
-		begin() {}
-		leave() {
-			if (this.ui === null) return;
-			this.stage.leave();
-			this.stage = null;
-			this.ui.stop();
-			this.ui = null;
-		}
-		urlOf(src) {
-			return new URL(src, this.ownerDocument.baseURI).href;
 		}
 		// Imports the example at an address, relative to the page's, and puts it on the bench,
 		// once its css is made. Another load started meanwhile wins, whichever ends first.
@@ -287,7 +306,7 @@ ${benchStyles}`;
 	}
 	class BenchElement extends Holder {
 		makeRoot(scope) {
-			return scope.make("Bench", { tab: this.getAttribute("tab") ?? "stage" });
+			return scope.make("Bench", { tab: this.tab });
 		}
 		begin() {
 			const src = this.getAttribute("src");

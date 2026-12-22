@@ -4,6 +4,8 @@ export declare class Found {
 	location: number[];
 	constructor(node: Element, location: number[]);
 }
+// Every element in a tree, itself included, in the order they are shown.
+export declare const elementsIn: (node: TreeNode, location?: number[]) => Found[];
 // Text asked for: the same text, or one a pattern matches.
 export type Asked = string | RegExp;
 export declare const shown: (text: unknown) => string;

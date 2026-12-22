@@ -587,12 +587,10 @@ export const benchScope = (specs = benchSpecs) => {
 	return scope;
 };
 
-// How it looks. It takes the colours and the faces of the page it is in, from the custom
-// properties a page may set (--fg, --bg, --muted, --line, --line-strong, --subtle, --hover,
-// --bad, --good, --font-sans, --font-mono), and from its text and scheme when the page sets none.
-export const benchStyles = `
-.bench {
-	--pg-fg: var(--fg, CanvasText);
+// The colours and the faces of the page it is in, from the custom properties a page may set
+// (--fg, --bg, --muted, --line, --line-strong, --subtle, --hover, --bad, --good, --font-mono), and
+// from its text and scheme when the page sets none. What a bench and a playground are drawn with.
+export const paletteStyles = `	--pg-fg: var(--fg, CanvasText);
 	--pg-bg: var(--bg, Canvas);
 	--pg-muted: var(--muted, color-mix(in srgb, currentColor 60%, transparent));
 	--pg-line: var(--line, color-mix(in srgb, currentColor 12%, transparent));
@@ -602,7 +600,12 @@ export const benchStyles = `
 	--pg-bad: var(--bad, light-dark(#d93036, #ff6166));
 	--pg-good: var(--good, light-dark(#297a3a, #62c073));
 	--pg-mono: var(--font-mono, ui-monospace, Menlo, Consolas, monospace);
-	display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%;
+`;
+
+// How it looks. Its text is in the page's --font-sans when it sets one.
+export const benchStyles = `
+.bench {
+${paletteStyles}	display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%;
 	color: var(--pg-fg); background: var(--pg-bg);
 }
 .bench * { box-sizing: border-box; }

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+
+- `app` passes an ask's time limit by itself: `wait` is the page's timers unless another is given
+  (`waitWithTimeout`). `pageTarget` is the target it makes, for whoever joins one another way.
+- `stageElementIn(window)` (`bench/element`) is what the bench's elements and the playground are
+  made from. `elementsIn` and `disabledAt` are `util/find`'s.
+
 ### Fixed
 
 - **A task that throws no longer holds up the others.** What ran before it in the same turn is
@@ -44,6 +51,8 @@
   - A stopped driver's target is let go of.
 - A handler that broke its contract cancels nothing, as it sends nothing. An `IdentityCache` shows
   a view defined again wherever it is. A loop over a field that is null goes over nothing.
+- An app shown on a bench has its `target`, as any app in a place. A `tab` that names no panel
+  starts a bench on its stage, as it does a playground.
 - A bench that is live lets pass only the time that is left until the first thing that waits.
 
 ## 2.0.0-beta.5

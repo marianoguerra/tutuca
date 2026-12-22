@@ -1,5 +1,6 @@
 // A tree of components as plain data, each component with a ref, and back.
 import { infoOf, isRecord, update } from "../record.js";
+import { isPlainObject } from "../schema.js";
 import { applyOps, DeleteOp, isObject, OpConflictError, setOwn, valueAt } from "./sync-ops.js";
 
 // From the one that goes furthest: to everyone, kept on this device, kept nowhere.
@@ -40,8 +41,6 @@ export class Levels {
 	}
 }
 
-const isPlainObject = (value) =>
-	isObject(value) && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 const refOf = (plain) => (isObject(plain) && Object.hasOwn(plain, "$") ? plain.$ : undefined);
 
 // The type of what is at key in a value of type: an item of a list or a map, a field of a

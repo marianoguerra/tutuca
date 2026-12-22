@@ -4,7 +4,7 @@
 // No DOM is touched here: it is an app as any other, shown by whoever has a page
 // (playground/element), which is told what it can't do itself with a notification:
 // `runWanted`, `resetWanted`, `fileOpened`.
-import { benchSpec, benchSpecs } from "../bench/ui.js";
+import { benchSpec, benchSpecs, paletteStyles } from "../bench/ui.js";
 import { component } from "../porcelain/component.js";
 import { messages } from "../porcelain/message.js";
 import { Schema } from "../porcelain/schema.js";
@@ -132,17 +132,7 @@ export const playgroundStyles = `
 /* What the app is shown in: as tall as the element, so a --playground-height of 100% fills it. */
 :host > div { height: 100%; }
 .playground {
-	--pg-fg: var(--fg, CanvasText);
-	--pg-bg: var(--bg, Canvas);
-	--pg-muted: var(--muted, color-mix(in srgb, currentColor 60%, transparent));
-	--pg-line: var(--line, color-mix(in srgb, currentColor 12%, transparent));
-	--pg-strong: var(--line-strong, color-mix(in srgb, currentColor 22%, transparent));
-	--pg-subtle: var(--subtle, color-mix(in srgb, currentColor 3%, transparent));
-	--pg-hover: var(--hover, color-mix(in srgb, currentColor 7%, transparent));
-	--pg-bad: var(--bad, light-dark(#d93036, #ff6166));
-	--pg-good: var(--good, light-dark(#297a3a, #62c073));
-	--pg-mono: var(--font-mono, ui-monospace, Menlo, Consolas, monospace);
-	display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+${paletteStyles}	display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	height: var(--playground-height, 24rem); overflow: hidden;
 	border: 1px solid var(--pg-line); border-radius: 8px; background: var(--pg-bg);
 }

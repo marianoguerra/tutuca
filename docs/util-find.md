@@ -25,6 +25,8 @@ A text asked for is a string, the same as what is shown once runs of space are o
 - **`locator.all(tree)`**: everything it finds, in the order it is shown, each a `Found`.
 - **`locator.one(tree)`**: the one it finds. None, or several, throws, and says what it looked
   for: `2 things shown are the button "Remove", not one`.
+- **`elementsIn(tree)`**: every element of a tree, each a `Found`. **`disabledAt(tree, location)`**:
+  the disabled control there or around it, which takes no event, or null.
 - **`Found`**: the `node`, and its `location` from the tree it was looked for in, which is what
   `node`'s `nodeAt`, `pathAt` and `messageAt` take: where the thing is in the root, and what
   an event there sends.
