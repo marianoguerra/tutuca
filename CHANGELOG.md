@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A task that throws no longer holds up the others.** What ran before it in the same turn is
+  shown, and what waits after it gets a turn: before, both waited for the next message.
+
 ## 2.0.0-beta.5
 
 ### Changed

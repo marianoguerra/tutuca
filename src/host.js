@@ -76,9 +76,17 @@ export class Host {
 			while (this.step() && (this.queue.hasCaused || this.clock() - start < this.budget));
 		} finally {
 			this.isInTurn = false;
+			this.endTurn();
 		}
-		this.callAfterTurn();
-		this.requestTurnIfNeeded();
+	}
+	// What was done is shown and what waits has its turn asked for, also when a task threw: one
+	// that fails doesn't hold up the others.
+	endTurn() {
+		try {
+			this.callAfterTurn();
+		} finally {
+			this.requestTurnIfNeeded();
+		}
 	}
 	requestTurnIfNeeded() {
 		if (this.requestTurn === null || this.isTurnRequested || this.isInTurn) return;
@@ -119,9 +127,8 @@ export class Host {
 			this.queue.runCaused();
 		} finally {
 			this.isInTurn = wasInTurn;
+			this.endTurn();
 		}
-		this.callAfterTurn();
-		this.requestTurnIfNeeded();
 	}
 	change(change) {
 		if (this.isStopped) return;

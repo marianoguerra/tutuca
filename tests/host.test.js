@@ -372,3 +372,62 @@ test("the session its groups' ids start with is an id the host was given the mea
 	assert.equal(host.send(counterPath(0), new Message("inc"), { settled: () => {} }), "first:1");
 	assert.equal(new Host(makeBoard(), { session: "mine", uuid: () => "x" }).groups.session, "mine");
 });
+
+// A tally that can fail, and a host whose turns are run by hand, one that was asked for at a time.
+const tallySpec = component({
+	name: "Tally",
+	model: Schema.Struct({ count: new NumberType() }),
+}).make({
+	on: {
+		inc: (draft) => {
+			draft.count += 1;
+		},
+		fail: () => {
+			throw new Error("it failed");
+		},
+		incThenFail: (draft, _args, context) => {
+			draft.count += 1;
+			context.sendAt(abstractPath(), new Message("fail"));
+			context.sendAt(abstractPath(), new Message("inc"));
+		},
+	},
+});
+const tallyHost = () => {
+	const asked = [];
+	const shown = [];
+	const host = new Host(tallySpec.make(), { requestTurn: (run) => asked.push(run) });
+	host.afterTurn((root) => shown.push(root.count));
+	return { host, asked, shown };
+};
+
+test("a task that throws ends its turn: what was done is shown, and what waits gets another", () => {
+	const { host, asked, shown } = tallyHost();
+	for (const name of ["inc", "fail", "inc"]) host.send(path(), new Message(name));
+	assert.throws(() => asked.shift()(), /it failed/);
+	assert.deepEqual(shown, [1]);
+	assert.equal(asked.length, 1);
+	asked.shift()();
+	assert.deepEqual(shown, [1, 2]);
+	assert.equal(asked.length, 0);
+});
+
+test("an event that causes a task that throws: what was done is shown, and the rest gets a turn", () => {
+	const { host, asked, shown } = tallyHost();
+	assert.throws(() => host.arrive(path(), new Message("incThenFail")), /it failed/);
+	assert.deepEqual(shown, [1]);
+	assert.equal(asked.length, 1);
+	asked.shift()();
+	assert.deepEqual(shown, [1, 2]);
+});
+
+test("a callback that throws after a turn doesn't keep what waits from its turn", () => {
+	const asked = [];
+	const host = new Host(tallySpec.make(), { budget: 0, requestTurn: (run) => asked.push(run) });
+	host.afterTurn(() => {
+		throw new Error("not shown");
+	});
+	host.send(path(), new Message("inc"));
+	host.send(path(), new Message("inc"));
+	assert.throws(() => asked.shift()(), /not shown/);
+	assert.equal(asked.length, 1);
+});

@@ -69,6 +69,7 @@ export declare class Host<R = unknown> implements TaskHost {
 	push(task: Task): boolean;
 	step(): boolean;
 	turn(): void;
+	endTurn(): void;
 	requestTurnIfNeeded(): void;
 	afterTurn(callback: (root: R) => void): () => void;
 	callAfterTurn(): void;

@@ -57,6 +57,9 @@ turn is some of them run together, with something done once at the end.
   went by on `clock()`. The budget is looked at only once all a task caused ran: a turn never
   ends, and nothing is shown, halfway through what a task caused. Then calls the `afterTurn` callbacks once, and asks for another turn if
   tasks are left.
+- **A task that throws** is thrown out of `turn()` or `arrive`, and ends it. The `afterTurn`
+  callbacks are still called, and another turn is asked for if tasks are waiting: what the
+  others did is shown, and what waits still runs.
 - **`host.afterTurn(callback)`**: `callback(root)` after each turn, and after each `arrive`.
   Returns a function that stops the calls.
 - **`host.push(task)`**: makes a task wait, and asks for a turn unless one is asked for already.
