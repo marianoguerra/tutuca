@@ -21,6 +21,10 @@
 
 ### Fixed
 
+- **A bench leaves an example's controls to its class names.** What a bench gives every
+  control (`placeStyles`) is in a layer, after Tailwind's base and before its components and
+  utilities: a `btn` of an example is drawn as margaui draws one. Before, the bench's own
+  padding, border and background were over it. An example with no class names looks as it did.
 - **A task that throws no longer holds up the others.** What ran before it in the same turn is
   shown, and what waits after it gets a turn: before, both waited for the next message.
 - **Sync loses no change.**

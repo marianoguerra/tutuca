@@ -698,8 +698,14 @@ ${paletteStyles}	display: flex; flex-direction: column; min-width: 0; min-height
 `;
 
 // What every app a bench shows starts from, before its example's own styles: its controls as
-// the page's (examples/site.css), so an example's styles say only how it is laid out.
+// the page's (examples/site.css), so an example's styles say only how it is laid out. In a
+// layer: what an app says of a control wins whatever its selector, and so does css made of its
+// class names, which is layered too (Tailwind's). The layer is after Tailwind's base, which
+// takes the look off every control, and before its components and utilities: an app with no
+// class names of its own still has these controls where that css is beside them.
 export const placeStyles = `
+@layer theme, base, place, components, utilities;
+@layer place {
 :host { display: block; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button, select {
@@ -717,4 +723,5 @@ input:not([type="checkbox"], [type="radio"]), textarea {
 input[type="checkbox"], input[type="radio"] { accent-color: var(--fg, currentColor); }
 :focus-visible { outline: 2px solid var(--fg, currentColor); outline-offset: 2px; }
 h1, h2, h3 { font-weight: 600; letter-spacing: -0.02em; }
+}
 `;
